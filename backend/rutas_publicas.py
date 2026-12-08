@@ -1,44 +1,29 @@
-# Rutas que usa el formulario del participante
-from datetime import datetime, timezone
+# Rutas de la app del participante (PWA y apps Android/iOS). El participante no tiene cuenta ni contrasena: se identifica con
+# un codigo al azar y una llave secreta que vive en su celular (el servidor guarda solo la huella de la llave).
+# Asi se cumple la minimizacion de datos (LOPDP): nada de correo, telefono ni nombre.
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query, Request, Response
+from fastapi import APIRouter, Header, HTTPException, Path, Query, Request, Response
 
-from backend import repositorio
+from backend import almacen, repositorio
 from backend.base import conexion
-from backend.config import CLAVE_ESCRITURA, CONFIG, IDS_CATEGORIAS
-from backend.esquemas import Encuesta, ReporteNuevo
+from backend.config import CONFIG, IDS_CATEGORIAS
+from backend.esquemas import PATRON_CODIGO, PATRON_TOKEN, Encuesta, ReporteNuevo
 from backend.fotos import revisar_foto
-from backend.seguridad import exigir_escritura, ip_del_cliente, limite_reportes, limite_similares
+from backend.seguridad import huella, ip_del_cliente, limite_consultas, limite_reportes
 
 router = APIRouter()
 
 
-# ---------- de quien es cada codigo ----------
-# El codigo del participante sale en las exportaciones y en el panel, asi que no basta para ver o borrar sus datos:
-# cada celular tambien manda una llave secreta (el servidor guarda solo su huella). Ver repositorio.comprobar_token.
-
-def _revisar_dueno(con, participante_id, token, registrar=False):
-    # al enviar: la primera llave que llega queda guardada para ese codigo; despues solo vale esa.
-    # Un codigo sin llave y un pedido sin llave (cliente de API o codigo antiguo) se dejan pasar.
-    if token and registrar:
-        if not repositorio.comprobar_token(con, participante_id, token, registrar=True):
-            raise HTTPException(status_code=403, detail="Este código pertenece a otro celular")
-    elif repositorio.hay_token(con, participante_id) and not repositorio.comprobar_token(con, participante_id, token):
-        raise HTTPException(status_code=403, detail="Este código pertenece a otro celular")
-
-
-def _exigir_dueno(con, participante_id, token):
-    # para ver o borrar lo de un codigo: la llave tiene que coincidir (sin excepciones)
-    if not repositorio.comprobar_token(con, participante_id, token):
+def _exigir_dueno(con, participante_id, token, registrar=False):
+    if not repositorio.comprobar_token(con, participante_id, token, registrar=registrar):
         raise HTTPException(status_code=403, detail="No pudimos comprobar que este código es tuyo en este celular")
 
 
 @router.get("/salud", tags=["Estado"])
 def salud(respuesta: Response, base: bool = False):
-    # a proposito dice poco: los detalles (version, PostGIS, hora) los ve solo el administrador en /servidor.
-    # Sin parametros solo confirma que el servidor esta vivo: asi el chequeo de Render (cada pocos segundos) no mantiene
-    # despierta la base gratuita de Neon. Con ?base=1 tambien prueba la conexion a la base.
+    # a proposito dice poco. Sin parametros solo confirma que el servidor esta vivo: asi el chequeo de Render (cada pocos
+    # segundos) no mantiene despierta una base "serverless". Con ?base=1 tambien prueba la conexion a la base.
     estado = {"estado": "ok"}
     if base:
         try:
@@ -54,24 +39,29 @@ def salud(respuesta: Response, base: bool = False):
 
 @router.get("/configuracion", tags=["Estado"])
 def configuracion():
-    # el formulario lee de aqui las categorias, la zona y los limites (una sola fuente de verdad)
-    # clave_formulario: es la clave del rol "participante". No es secreta (cualquiera que abre el formulario la recibe);
-    # solo sirve para escribir reportes y esta protegida por el limite de envios. Las claves de lectura y admin NUNCA salen.
-    # solo lo que el formulario necesita; metas del piloto y reglas de calidad no se publican
-    return {"clave_formulario": CLAVE_ESCRITURA or "", "categorias": CONFIG["categorias"], "zona": CONFIG["zona"],
-            "captura": CONFIG["captura"], "consentimiento": CONFIG["consentimiento"]}
+    # el formulario lee de aqui las categorias, la zona, los limites y la version del consentimiento (una sola fuente de verdad).
+    # Solo lo que el formulario necesita: ni metas del piloto, ni reglas de calidad, ni ninguna clave.
+    return {"version": CONFIG["version_api"], "categorias": CONFIG["categorias"], "zona": CONFIG["zona"], "captura": CONFIG["captura"],
+            "consentimiento": CONFIG["consentimiento"], "estados_atencion": CONFIG["incidencias"]["estados"]}
 
 
 @router.post("/reportes", status_code=201, tags=["Participante"])
-def crear_reporte(datos: ReporteNuevo, request: Request, respuesta: Response, rol: str = Depends(exigir_escritura)):
+def crear_reporte(datos: ReporteNuevo, request: Request, respuesta: Response):
     if not limite_reportes.permitir(ip_del_cliente(request)):
         raise HTTPException(status_code=429, detail="Enviaste muchos reportes en poco tiempo. Espera un minuto.")
     if datos.consentimiento is not True:
         raise HTTPException(status_code=400, detail="Se necesita el consentimiento para guardar el reporte")
-    foto_bytes = revisar_foto(datos.foto_base64)
+    if not datos.token_participante:
+        raise HTTPException(status_code=400, detail="Falta la llave del celular. Actualiza la app y vuelve a intentar.")
+    fotos = []
+    for numero, texto in enumerate(datos.fotos_base64, start=1):
+        try:
+            fotos.append(revisar_foto(texto))
+        except HTTPException as error:
+            raise HTTPException(status_code=error.status_code, detail="Foto " + str(numero) + ": " + str(error.detail))
     with conexion() as con:
-        _revisar_dueno(con, datos.participante_id, datos.token_participante, registrar=True)
-        nuevo_id, creado = repositorio.guardar_reporte(con, datos, foto_bytes)
+        _exigir_dueno(con, datos.participante_id, datos.token_participante, registrar=True)
+        nuevo_id, creado = repositorio.guardar_reporte(con, datos, [f for f in fotos if f])
     if not creado:
         respuesta.status_code = 200
     return {"id": nuevo_id, "estado": "creado" if creado else "ya_recibido"}
@@ -79,18 +69,16 @@ def crear_reporte(datos: ReporteNuevo, request: Request, respuesta: Response, ro
 
 @router.get("/reportes/similares", tags=["Participante"])
 def reportes_similares(request: Request, lat: float = Query(ge=-90, le=90), lon: float = Query(ge=-180, le=180),
-                       categoria: Optional[str] = None, rol: str = Depends(exigir_escritura)):
-    if not limite_similares.permitir(ip_del_cliente(request)):
+                       categoria: Optional[str] = None):
+    # antes de enviar: avisa si ya hay un reporte parecido muy cerca y muy reciente (evita duplicados). Solo devuelve cuantos.
+    if not limite_consultas.permitir(ip_del_cliente(request)):
         raise HTTPException(status_code=429, detail="Demasiadas consultas seguidas. Espera un minuto.")
-    # antes de enviar: avisa si ya hay un reporte parecido muy cerca y muy reciente (evita duplicados)
     if categoria is not None and categoria not in IDS_CATEGORIAS:
         raise HTTPException(status_code=422, detail="Categoría no permitida")
-    distancia = CONFIG["calidad"]["distancia_duplicado_m"]
-    minutos = CONFIG["calidad"]["minutos_duplicado"]
     with conexion() as con:
-        cercanos = repositorio.buscar_cercanos(con, lat, lon, distancia, categoria, minutos)
-    mas_cercano = round(cercanos[0]["distancia_m"]) if cercanos else None
-    return {"similares": len(cercanos), "mas_cercano_m": mas_cercano}
+        cercanos = repositorio.buscar_cercanos(con, lat, lon, CONFIG["calidad"]["distancia_duplicado_m"], categoria,
+                                               CONFIG["calidad"]["minutos_duplicado"])
+    return {"similares": len(cercanos), "mas_cercano_m": round(cercanos[0]["distancia_m"]) if cercanos else None}
 
 
 # ---------- lo que el participante puede hacer con lo suyo ----------
@@ -106,10 +94,10 @@ ESTADOS_SIMPLES = {"aceptar": "aceptado", "revisar": "en_revision", "descartar":
 
 
 @router.get("/mis-reportes", tags=["Participante"])
-def mis_reportes(request: Request, participante_id: str = Query(pattern=r"^[A-Za-z0-9_-]{3,40}$"),
-                 x_token_participante: Optional[str] = Header(default=None), rol: str = Depends(exigir_escritura)):
-    # el participante ve como le fue a cada reporte suyo. Los avisos antifraude no se explican: solo dicen "el equipo lo revisa".
-    if not limite_similares.permitir(ip_del_cliente(request)):
+def mis_reportes(request: Request, participante_id: str = Query(pattern=PATRON_CODIGO),
+                 x_token_participante: Optional[str] = Header(default=None, pattern=PATRON_TOKEN)):
+    # el participante ve como le fue a cada reporte y si el municipio ya lo atendio. Los avisos antifraude no se explican.
+    if not limite_consultas.permitir(ip_del_cliente(request)):
         raise HTTPException(status_code=429, detail="Demasiadas consultas seguidas. Espera un minuto.")
     with conexion() as con:
         _exigir_dueno(con, participante_id, x_token_participante)
@@ -120,31 +108,32 @@ def mis_reportes(request: Request, participante_id: str = Query(pattern=r"^[A-Za
         consejos = [CONSEJOS[m] for m in motivos if m in CONSEJOS]
         if any(m not in CONSEJOS for m in motivos):
             consejos.append("El equipo lo va a revisar.")
-        salida.append({"id": f["id"], "categoria": f["categoria"], "recibido_en": f["recibido_en"],
-                       "estado": ESTADOS_SIMPLES.get(f["estado_calidad"], "recibido"), "consejos": consejos})
+        salida.append({"id": f["id"], "categoria": f["categoria"], "recibido_en": f["recibido_en"], "fotos": f["num_fotos"],
+                       "estado": ESTADOS_SIMPLES.get(f["estado_calidad"], "recibido"), "atencion": f["estado_atencion"],
+                       "consejos": consejos})
     return salida
 
 
 @router.delete("/mis-datos/{participante_id}", tags=["Participante"])
-def retirarme(request: Request, participante_id: str = Path(pattern=r"^[A-Za-z0-9_-]{3,40}$"),
-              x_token_participante: Optional[str] = Header(default=None), rol: str = Depends(exigir_escritura)):
-    # derecho a retirarse: quien tiene su codigo puede borrar sus reportes, fotos y encuestas sin pedirselo al equipo
-    if not limite_similares.permitir(ip_del_cliente(request)):
+def retirarme(request: Request, participante_id: str = Path(pattern=PATRON_CODIGO),
+              x_token_participante: Optional[str] = Header(default=None, pattern=PATRON_TOKEN)):
+    # derecho a retirarse: quien tiene la llave de su celular borra sus reportes, fotos y encuesta sin pedirselo a nadie
+    if not limite_consultas.permitir(ip_del_cliente(request)):
         raise HTTPException(status_code=429, detail="Demasiadas consultas seguidas. Espera un minuto.")
     with conexion() as con:
         _exigir_dueno(con, participante_id, x_token_participante)
-        borrados = repositorio.retirar_participante(con, participante_id)
+        borrados, claves = repositorio.retirar_participante(con, participante_id)
         # de un participante no se guarda su direccion IP: en la auditoria queda solo una huella
-        repositorio.registrar_evento(con, "participante", "retiro_voluntario",
-                                     "codigo " + repositorio.huella(participante_id) + ": " + str(borrados) + " reportes",
-                                     repositorio.huella(ip_del_cliente(request)))
+        repositorio.registrar_evento(con, "participante", "retiro_voluntario", "código " + huella(participante_id) + ": " +
+                                     str(borrados) + " reportes", huella(ip_del_cliente(request)))
+    almacen.borrar_objetos(claves)
     return {"reportes_borrados": borrados}
 
 
 @router.post("/encuesta", status_code=201, tags=["Participante"])
-def enviar_encuesta(datos: Encuesta, request: Request, rol: str = Depends(exigir_escritura)):
-    if not limite_reportes.permitir(ip_del_cliente(request)):
+def enviar_encuesta(datos: Encuesta, request: Request):
+    if not limite_consultas.permitir(ip_del_cliente(request)):
         raise HTTPException(status_code=429, detail="Demasiados envíos seguidos. Espera un minuto.")
     with conexion() as con:
-        _revisar_dueno(con, datos.participante_id, datos.token_participante)
+        _exigir_dueno(con, datos.participante_id, datos.token_participante, registrar=True)
         return {"id": repositorio.guardar_encuesta(con, datos)}

@@ -1,86 +1,117 @@
-import csv
+# Tablero, exportaciones, capacidad, datos antiguos (archivo antes de borrar) y respaldo
 import io
+import json
+import zipfile
+from datetime import datetime, timedelta, timezone
 
-from backend.tests.conftest import A, E, L, PREFIJO, reporte
+import psycopg
 
-
-def crear(cliente, cuantos, **cambios):
-    ids = []
-    for i in range(cuantos):
-        r = cliente.post("/api/v1/reportes", json=reporte(descripcion="n" + str(i), **cambios), headers=E)
-        ids.append(r.json()["id"])
-    return ids
+from backend.tests.conftest import JPEG_B64, PREFIJO, URL, enviar
 
 
-def test_paginacion(cliente):
-    ids = crear(cliente, 5)
-    primera = cliente.get("/api/v1/reportes?limite=2", headers=L).json()
-    mios = [d for d in primera["datos"] if d["participante_id"].startswith(PREFIJO)]
-    assert primera["cantidad"] == 2
-    assert primera["siguiente"] is not None or len(ids) <= 2
-    todos = []
-    ultimo = 0
-    while True:
-        pagina = cliente.get("/api/v1/reportes?limite=2&despues_de_id=" + str(ultimo), headers=L).json()
-        todos.extend(pagina["datos"])
-        if pagina["siguiente"] is None:
-            break
-        ultimo = pagina["siguiente"]
-    mios = [d["id"] for d in todos if d["participante_id"].startswith(PREFIJO)]
-    assert sorted(mios) == sorted(ids)
+def test_estadisticas_con_filtros(anonimo, visual):
+    enviar(anonimo)
+    enviar(anonimo, lat=-3.995, categoria="basura", fotos_base64=[JPEG_B64, JPEG_B64])
+    todo = visual.get("/api/v1/estadisticas").json()
+    assert todo["reportes"] >= 2 and todo["fotos"] >= 2 and set(todo["dimensiones"]) and todo["por_hora"] and todo["por_dia_semana"]
+    basura = visual.get("/api/v1/estadisticas", params={"categoria": "basura"}).json()
+    assert set(basura["por_categoria"]) == {"basura"}
 
 
-def test_filtros(cliente):
-    crear(cliente, 2, categoria="basura", plataforma="ios")
-    crear(cliente, 1, categoria="bache", plataforma="android")
-    basura = cliente.get("/api/v1/reportes?categoria=basura&plataforma=ios", headers=L).json()["datos"]
-    assert len([d for d in basura if d["participante_id"].startswith(PREFIJO)]) == 2
-    assert all(d["categoria"] == "basura" for d in basura)
-    assert cliente.get("/api/v1/reportes?categoria=ruido", headers=L).status_code == 422
-    assert cliente.get("/api/v1/reportes?desde=basura", headers=L).status_code == 422
-    assert cliente.get("/api/v1/reportes?limite=999999", headers=L).status_code == 422
-    assert cliente.get("/api/v1/reportes?desde=2020-01-01T00:00:00Z&hasta=2100-01-01T00:00:00Z", headers=L).status_code == 200
+def test_csv_con_seudonimos_y_sin_formulas(anonimo, visual):
+    enviar(anonimo, participante_id=PREFIJO + "csv", descripcion="=HYPERLINK(\"http://malo\")")
+    texto = visual.get("/api/v1/exportar.csv").text
+    assert texto.startswith("﻿id,participante,")
+    assert PREFIJO + "csv" not in texto and "'=HYPERLINK" in texto and "\n=HYPERLINK" not in texto
 
 
-def test_un_reporte(cliente):
-    nuevo = crear(cliente, 1)[0]
-    assert cliente.get("/api/v1/reportes/" + str(nuevo), headers=L).json()["id"] == nuevo
-    assert cliente.get("/api/v1/reportes/99999999", headers=L).status_code == 404
-    assert cliente.get("/api/v1/reportes/abc", headers=L).status_code == 422
+def test_geojson_valido(anonimo, visual):
+    enviar(anonimo)
+    datos = json.loads(visual.get("/api/v1/exportar.geojson").text)
+    assert datos["type"] == "FeatureCollection" and datos["features"][0]["geometry"]["type"] == "Point"
+    assert len(datos["features"][0]["geometry"]["coordinates"]) == 2
 
 
-def test_estadisticas(cliente):
-    crear(cliente, 3, categoria="basura")
-    s = cliente.get("/api/v1/estadisticas", headers=L).json()
-    assert s["reportes"] >= 3
-    assert s["por_categoria"]["basura"] >= 3
-    assert s["participantes"] >= 1
-    assert sum(s["por_dia"].values()) == s["reportes"]
+def test_zip_versionado_y_publicable(anonimo, visual):
+    enviar(anonimo, participante_id=PREFIJO + "zip", fotos_base64=[JPEG_B64])
+    paquete = zipfile.ZipFile(io.BytesIO(visual.get("/api/v1/exportar.zip").content))
+    nombres = paquete.namelist()
+    assert "manifiesto.json" in nombres and "diccionario_datos.md" in nombres and not any(n.startswith("fotos/") for n in nombres)
+    publico = zipfile.ZipFile(io.BytesIO(visual.get("/api/v1/exportar.zip", params={"publico": "true"}).content))
+    crudo = [n for n in publico.namelist() if n.startswith("reportes_crudo")][0]
+    texto = publico.read(crudo).decode("utf-8")
+    assert "P-" not in texto and "P001" in texto and PREFIJO + "zip" not in texto
+    assert json.loads(publico.read("manifiesto.json"))["version_publicable"] is True
 
 
-def test_buscar_cercanos_ordenados_por_distancia(cliente):
-    cliente.post("/api/v1/reportes", json=reporte(lat=-3.9931, lon=-79.2042), headers=E)
-    cliente.post("/api/v1/reportes", json=reporte(lat=-3.9935, lon=-79.2042), headers=E)
-    r = cliente.get("/api/v1/reportes/cercanos?lat=-3.9931&lon=-79.2042&radio_m=200", headers=L).json()
-    distancias = [d["distancia_m"] for d in r["datos"] if True]
-    assert distancias == sorted(distancias)
-    assert r["cantidad"] >= 2
-    assert cliente.get("/api/v1/reportes/cercanos?lat=-3.9931&lon=-79.2042&radio_m=0", headers=L).status_code == 422
+def test_capacidad_y_servidor(admin):
+    cap = admin.get("/api/v1/capacidad").json()
+    assert cap["limite_bytes"] >= 30_000_000_000 and cap["nivel"] in ("ok", "aviso", "alerta") and cap["reportes_restantes_estimados"] > 0
+    servidor = admin.get("/api/v1/servidor").json()
+    assert servidor["version"] == "5.0.0" and servidor["postgis"] and servidor["zonas"] >= 1
 
 
-def test_exportar_csv_protege_contra_formulas(cliente):
-    cliente.post("/api/v1/reportes", json=reporte(descripcion="=HYPERLINK(\"http://malo\")"), headers=E)
-    r = cliente.get("/api/v1/exportar.csv", headers=L)
-    assert r.status_code == 200
-    filas = list(csv.DictReader(io.StringIO(r.text)))
-    mia = [f for f in filas if f["participante_id"].startswith(PREFIJO)][0]
-    assert mia["descripcion"].startswith("'=")
-    assert filas[0].keys() >= {"id", "lat", "lon", "puntaje_calidad", "estado_calidad", "consentimiento_version"}
+def test_revision_de_seguridad_responde(admin):
+    puntos = admin.get("/api/v1/seguridad").json()["puntos"]
+    nombres = {p["nombre"] for p in puntos}
+    assert "Secreto del servidor" in nombres and "Cuentas del equipo" in nombres
 
 
-def test_exportar_geojson_longitud_primero(cliente):
-    cliente.post("/api/v1/reportes", json=reporte(), headers=E)
-    r = cliente.get("/api/v1/exportar.geojson", headers=L).json()
-    assert r["type"] == "FeatureCollection"
-    mio = [f for f in r["features"] if f["properties"]["participante_id"].startswith(PREFIJO)][0]
-    assert mio["geometry"]["coordinates"] == [-79.2042, -3.9931]
+def test_auditoria_registra_quien_hizo_que(anonimo, operador, admin):
+    nuevo = enviar(anonimo)
+    operador.patch("/api/v1/incidencias/" + str(nuevo), json={"estado_atencion": "en_atencion"})
+    eventos = admin.get("/api/v1/auditoria").json()
+    hecho = [e for e in eventos if e["accion"] == "atender_incidencia" and str(nuevo) in e["detalle"]]
+    assert hecho and hecho[0]["usuario"] == "operador-pruebas"
+    assert all(e["ip"] == "" or len(e["ip"]) == 10 for e in eventos)       # IP como huella, nunca la direccion
+
+
+def _viejo(con, reporte_id, dias):
+    con.execute("UPDATE reportes SET recibido_en = now() - make_interval(days => %s) WHERE id = %s", (dias, reporte_id))
+
+
+def test_no_se_borra_nada_sin_archivo_previo(anonimo, admin):
+    viejo = enviar(anonimo, fotos_base64=[JPEG_B64])
+    with psycopg.connect(URL) as con:
+        _viejo(con, viejo, 400)
+    corte = (datetime.now(timezone.utc) - timedelta(days=365)).isoformat()
+    sin_archivo = admin.post("/api/v1/retencion/purgar", json={"antes_de": corte, "archivo_id": 999999, "confirmacion": "BORRAR"})
+    assert sin_archivo.status_code == 409
+    assert admin.post("/api/v1/retencion/archivo", json={"antes_de": datetime.now(timezone.utc).isoformat()}).status_code == 422
+
+
+def test_archivar_y_luego_borrar_datos_antiguos(anonimo, admin):
+    viejo = enviar(anonimo, fotos_base64=[JPEG_B64])
+    reciente = enviar(anonimo, lat=-3.995)
+    with psycopg.connect(URL) as con:
+        _viejo(con, viejo, 400)
+    corte = (datetime.now(timezone.utc) - timedelta(days=365)).isoformat()
+    r = admin.post("/api/v1/retencion/archivo", json={"antes_de": corte})
+    assert r.status_code == 200 and len(r.headers["x-archivo-sha256"]) == 64
+    archivo = zipfile.ZipFile(io.BytesIO(r.content))
+    assert any(n.startswith("fotos/reporte_" + str(viejo)) for n in archivo.namelist())
+    archivo_id = admin.get("/api/v1/retencion").json()["archivos"][0]["id"]
+    sin_confirmar = admin.post("/api/v1/retencion/purgar", json={"antes_de": corte, "archivo_id": archivo_id, "confirmacion": "si"})
+    assert sin_confirmar.status_code == 422
+    borrar = admin.post("/api/v1/retencion/purgar", json={"antes_de": corte, "archivo_id": archivo_id, "confirmacion": "BORRAR"})
+    assert borrar.status_code == 200 and borrar.json()["reportes_borrados"] >= 1
+    with psycopg.connect(URL) as con:
+        assert con.execute("SELECT count(*) FROM reportes WHERE id = %s", (viejo,)).fetchone()[0] == 0
+        assert con.execute("SELECT count(*) FROM reportes WHERE id = %s", (reciente,)).fetchone()[0] == 1
+
+
+def test_respaldo_completo_con_fotos(anonimo, admin):
+    nuevo = enviar(anonimo, fotos_base64=[JPEG_B64, JPEG_B64])
+    paquete = zipfile.ZipFile(io.BytesIO(admin.get("/api/v1/respaldo.zip").content))
+    assert "fotos/reporte_" + str(nuevo) + "_2.jpg" in paquete.namelist()
+    manifiesto = json.loads(paquete.read("manifiesto.json"))
+    assert manifiesto["fotos"] >= 2 and all(len(a["sha256"]) == 64 for a in manifiesto["archivos"].values())
+
+
+def test_importar_csv(admin, visual):
+    filas = ("participante_id,categoria,descripcion,lat,lon,precision_m,fecha_dispositivo,consentimiento\n"
+             + PREFIJO + "imp,bache,importado,-3.99,-79.201,10," + datetime.now(timezone.utc).isoformat() + ",true\n"
+             + PREFIJO + "imp,inventada,x,-3.99,-79.2,10," + datetime.now(timezone.utc).isoformat() + ",true\n")
+    r = admin.post("/api/v1/importar", content=filas.encode(), headers={"content-type": "text/csv"})
+    assert r.status_code == 200 and r.json()["importados"] == 1 and r.json()["rechazados"] == 1
+    assert visual.get("/api/v1/reportes", params={"texto": "importado"}).json()["total"] == 1

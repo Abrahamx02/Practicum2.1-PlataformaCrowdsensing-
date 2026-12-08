@@ -18,7 +18,7 @@ ZONA = CONFIG["zona"]
 ESTILOS = {"claro": "light_all", "oscuro": "dark_all"}       # Positron y Dark Matter de CARTO (fondos suaves para resaltar los puntos)
 URL_CARTO = "https://basemaps.cartocdn.com/rastertiles/{estilo}/{z}/{x}/{y}{r}.png?key={llave}"
 URL_OSM = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-AGENTE = "MCS-Loja/4.1 (proyecto academico UTPL; mapa de reportes urbanos de Loja)"
+AGENTE = "MCS-Loja/5.0 (proyecto academico UTPL; mapa de reportes urbanos de Loja)"
 ESPERA_S = 6
 MAXIMO_BYTES_MOSAICO = 400_000
 MAXIMO_BYTES_CACHE = 48_000_000

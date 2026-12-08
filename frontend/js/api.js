@@ -1,5 +1,7 @@
 // Comunicacion con el servidor. Todos los pedidos tienen limite de tiempo.
-const BASE = "/api/v1";
+import { SERVIDOR } from "./destino.js";
+
+export const BASE = SERVIDOR + "/api/v1";
 
 export class ErrorApi extends Error {
   constructor(mensaje, estado, codigo) {
@@ -38,17 +40,17 @@ export function obtenerConfiguracion() {
   return pedir("/configuracion", {}, 8000);
 }
 
-export function enviarReporte(datos, clave, token) {
+export function enviarReporte(datos, token) {
   // la llave del celular se agrega al enviar (no al guardar en la cola): asi tambien sirve para reportes guardados antes
   const cuerpo = token && !datos.token_participante ? { ...datos, token_participante: token } : datos;
   return pedir("/reportes", {
     method: "POST",
-    headers: { "Content-Type": "application/json", "x-clave": clave },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(cuerpo),
-  }, 45000);     // 45 s: el servidor gratuito puede tardar en despertar
+  }, 60000);     // 60 s: el servidor gratuito puede tardar en despertar y hay hasta 5 fotos
 }
 
-export function buscarSimilares(lat, lon, categoria, clave) {
+export function buscarSimilares(lat, lon, categoria) {
   const parametros = new URLSearchParams({ lat: String(lat), lon: String(lon), categoria });
-  return pedir("/reportes/similares?" + parametros.toString(), { headers: { "x-clave": clave } }, 6000);
+  return pedir("/reportes/similares?" + parametros.toString(), {}, 6000);
 }

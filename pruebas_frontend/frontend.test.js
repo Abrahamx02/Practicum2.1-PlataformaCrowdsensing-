@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { crearCodigoParticipante, crearUuid, dentroDeZona, detectarPlataforma, formatearBytes, guardarJson,
          leerJson, nivelDePrecision } from "../frontend/js/utilidades.js";
 import { ErrorApi, buscarSimilares, enviarReporte, obtenerConfiguracion } from "../frontend/js/api.js";
-import { agregarPendiente, enviarPendientes, leerPendientes } from "../frontend/js/cola.js";
+import { agregarPendiente, borrarCola, enviarPendientes, iniciarCola, leerPendientes } from "../frontend/js/cola.js";
 import { ErrorUbicacion, obtenerMejorUbicacion } from "../frontend/js/ubicacion.js";
 
 function almacenFalso() {
@@ -53,29 +53,31 @@ test("leerJson y guardarJson no fallan aunque el almacenamiento falle", () => {
 
 test("la API devuelve el mensaje del servidor en los errores", async () => {
   globalThis.fetch = async () => ({ ok: false, status: 422, json: async () => ({ error: { codigo: "datos_invalidos", mensaje: "Hay datos incorrectos" } }) });
-  await assert.rejects(() => enviarReporte({}, "k"), (e) => e instanceof ErrorApi && e.estado === 422 && e.codigo === "datos_invalidos" && e.message === "Hay datos incorrectos");
+  await assert.rejects(() => enviarReporte({}, "llave"), (e) => e instanceof ErrorApi && e.estado === 422 && e.codigo === "datos_invalidos" && e.message === "Hay datos incorrectos");
 });
 
 test("la API distingue 'sin conexion' de un error del servidor", async () => {
   globalThis.fetch = async () => { throw new TypeError("Failed to fetch"); };
   await assert.rejects(() => obtenerConfiguracion(), (e) => e.estado === 0 && e.codigo === "sin_conexion");
   globalThis.fetch = async () => ({ ok: false, status: 502, json: async () => { throw new Error("no es json"); } });
-  await assert.rejects(() => buscarSimilares(1, 2, "bache", "k"), (e) => e.estado === 502);
+  await assert.rejects(() => buscarSimilares(1, 2, "bache"), (e) => e.estado === 502);
 });
 
-test("la API envia la clave y el cuerpo correctos", async () => {
+test("la API envia el cuerpo correcto y ninguna clave", async () => {
   let visto = null;
   globalThis.fetch = async (url, op) => { visto = { url, op }; return { ok: true, status: 201, json: async () => ({ id: 7, estado: "creado" }) }; };
-  const r = await enviarReporte({ categoria: "bache" }, "mi-clave");
+  const r = await enviarReporte({ categoria: "bache", fotos_base64: ["a", "b"] }, "llave-del-celular-1234");
   assert.equal(r.id, 7);
   assert.equal(visto.url, "/api/v1/reportes");
-  assert.equal(visto.op.headers["x-clave"], "mi-clave");
-  assert.deepEqual(JSON.parse(visto.op.body), { categoria: "bache" });
+  assert.equal(visto.op.headers["x-clave"], undefined);
+  assert.deepEqual(JSON.parse(visto.op.body), { categoria: "bache", fotos_base64: ["a", "b"], token_participante: "llave-del-celular-1234" });
 });
 
 test("la cola envia en orden y descarta solo lo que el servidor rechaza", async () => {
   almacenFalso();
-  for (const n of [1, 2, 3, 4]) agregarPendiente({ n });
+  await iniciarCola();
+  await borrarCola();
+  for (const n of [1, 2, 3, 4]) await agregarPendiente({ n });
   const respuestas = { 1: null, 2: new ErrorApi("datos malos", 422, "datos_invalidos"), 3: null, 4: null };
   const enviados = [];
   const r = await enviarPendientes(async (d) => { if (respuestas[d.n]) throw respuestas[d.n]; enviados.push(d.n); });
@@ -86,15 +88,19 @@ test("la cola envia en orden y descarta solo lo que el servidor rechaza", async 
 
 test("la cola se detiene y conserva todo lo que sigue cuando no hay red", async () => {
   almacenFalso();
-  for (const n of [1, 2, 3]) agregarPendiente({ n });
+  await borrarCola();
+  for (const n of [1, 2, 3]) await agregarPendiente({ n });
   const r = await enviarPendientes(async (d) => { if (d.n === 2) throw new ErrorApi("sin red", 0, "sin_conexion"); });
   assert.deepEqual(r, { enviados: 1, descartados: 0, quedan: 2 });
   assert.deepEqual(leerPendientes().map((x) => x.n), [2, 3]);
 });
 
-test("la cola conserva los reportes si la clave vencio (401) o hay demasiados pedidos (429)", async () => {
+test("la cola conserva los reportes si la llave fue rechazada (403) o hay demasiados pedidos (429)", async () => {
   almacenFalso();
-  agregarPendiente({ n: 1 });
+  await borrarCola();
+  await agregarPendiente({ n: 1 });
+  let r0 = await enviarPendientes(async () => { throw new ErrorApi("llave", 403, "prohibido"); });
+  assert.equal(r0.quedan, 1);
   let r = await enviarPendientes(async () => { throw new ErrorApi("clave", 401, "no_autorizado"); });
   assert.equal(r.quedan, 1);
   r = await enviarPendientes(async () => { throw new ErrorApi("lento", 429, "demasiadas_solicitudes"); });
@@ -156,8 +162,17 @@ test("la llave del celular tiene 32 letras/numeros y no se repite", () => {
 test("enviarReporte agrega la llave al enviar y respeta la que ya trae", async () => {
   const cuerpos = [];
   globalThis.fetch = async (url, opciones) => { cuerpos.push(JSON.parse(opciones.body)); return { ok: true, json: async () => ({ id: 1 }) }; };
-  await enviarReporte({ categoria: "bache" }, "clave", "llave-del-celular-123456");
-  await enviarReporte({ categoria: "bache", token_participante: "ya-traia-su-llave-123456" }, "clave", "otra-llave-1234567890");
+  await enviarReporte({ categoria: "bache" }, "llave-del-celular-123456");
+  await enviarReporte({ categoria: "bache", token_participante: "ya-traia-su-llave-123456" }, "otra-llave-1234567890");
   assert.equal(cuerpos[0].token_participante, "llave-del-celular-123456");
   assert.equal(cuerpos[1].token_participante, "ya-traia-su-llave-123456");
+});
+
+test("la cola pasa a la nueva forma los reportes guardados por la version 4", async () => {
+  const datos = almacenFalso();
+  datos["mcs.pendientes.v3"] = JSON.stringify([{ n: "viejo", foto_base64: "abc" }]);
+  const cuantos = await iniciarCola();
+  assert.equal(cuantos >= 1, true);
+  assert.equal(leerPendientes().some((x) => x.n === "viejo"), true);
+  await borrarCola();
 });

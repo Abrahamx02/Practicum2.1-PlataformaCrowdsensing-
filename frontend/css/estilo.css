@@ -301,3 +301,45 @@ dialog::backdrop { background: rgba(0, 0, 0, .42); backdrop-filter: blur(6px); a
 
 .mini-atribucion { position: absolute; right: 6px; bottom: 4px; font-size: 10px; background: rgba(255,255,255,.75); color: #444; padding: 1px 5px; border-radius: 6px; pointer-events: none; }
 [data-tema="oscuro"] .mini-atribucion { background: rgba(0,0,0,.55); color: #ddd; }
+
+/* ---- varias fotos (hasta 5) ---- */
+.fotos { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
+.foto-mini { position: relative; aspect-ratio: 1; border-radius: 16px; overflow: hidden; background: var(--superficie-2); animation: pop .35s var(--suave); }
+.foto-mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.foto-mini .peso { position: absolute; left: 6px; bottom: 6px; background: var(--vidrio); backdrop-filter: blur(10px); padding: 1px 7px; border-radius: 999px; font-size: .68rem; }
+.foto-mini .quitar { position: absolute; top: 6px; right: 6px; width: 34px; height: 34px; border: 0; border-radius: 50%; background: var(--vidrio); backdrop-filter: blur(10px); color: var(--texto); display: grid; place-items: center; cursor: pointer; }
+.foto-agregar { aspect-ratio: 1; min-height: 96px; display: grid; place-content: center; justify-items: center; gap: 4px; border: 2px dashed color-mix(in srgb, var(--acento) 45%, transparent); border-radius: 16px;
+  background: color-mix(in srgb, var(--acento) 8%, var(--superficie)); color: var(--acento-oscuro); font: inherit; font-weight: 650; font-size: .85rem; cursor: pointer; transition: transform .2s var(--salto); }
+.foto-agregar:active { transform: scale(.95); }
+.foto-agregar .icono { width: 28px; height: 28px; }
+.foto-agregar small { color: var(--texto-suave); font-weight: 500; font-size: .72rem; }
+.foto-agregar.cargando::after { margin-top: 4px; }
+.resumen-fotos { display: flex; gap: 6px; flex-wrap: wrap; }
+.resumen-fotos img { width: 64px; height: 64px; object-fit: cover; border-radius: 10px; }
+
+/* ---- botones de cada paso: siempre a la vista, aunque el contenido sea largo o el teclado este abierto ---- */
+:root { --teclado: 0px; --alto-pestanas: calc(66px + env(safe-area-inset-bottom)); }
+.acciones.fija { position: sticky; bottom: calc(var(--alto-pestanas) + 8px); z-index: 6; margin: 20px -12px -10px; padding: 10px 12px; border-radius: 20px;
+  background: color-mix(in srgb, var(--superficie) 92%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  box-shadow: 0 -10px 24px -18px rgba(0, 0, 0, .45); transition: bottom .2s var(--suave); }
+body.teclado-abierto .pestanas { display: none; }
+body.teclado-abierto .acciones.fija { bottom: calc(var(--teclado) + 8px); }
+body.teclado-abierto main { padding-bottom: calc(var(--teclado) + 24px); }
+.ver-mas-abajo { position: fixed; right: 14px; bottom: calc(var(--alto-pestanas) + 86px); z-index: 25; display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px 14px; border: 0; border-radius: 999px; background: var(--texto); color: var(--superficie); font: inherit; font-size: .82rem; font-weight: 650; cursor: pointer;
+  box-shadow: 0 10px 24px -10px rgba(0, 0, 0, .5); animation: entra .35s var(--suave) both, rebote 2.4s 1s ease-in-out infinite; }
+.ver-mas-abajo .icono { width: 1.05em; height: 1.05em; }
+@keyframes rebote { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(4px); } }
+@media (max-height: 520px), (min-width: 900px) { .ver-mas-abajo { display: none; } }
+
+/* ---- estado de atencion del municipio (Mis reportes y panel) ---- */
+.pildoras-columna { display: grid; gap: 4px; justify-items: end; }
+.a-nuevo { background: var(--superficie-2); color: var(--texto-suave); }
+.a-en_atencion { background: color-mix(in srgb, #5b8def 18%, var(--superficie)); color: #3d6fd6; }
+.a-resuelto { background: var(--ok-fondo); color: var(--ok); }
+.a-no_procede { background: var(--superficie-2); color: var(--texto-suave); text-decoration: line-through; }
+:root[data-tema="oscuro"] .a-en_atencion { color: #9cb9ff; }
+.prioridad-alta { color: var(--error); font-weight: 700; } .prioridad-media { color: var(--aviso); } .prioridad-baja { color: var(--texto-suave); }
+
+/* botones mas faciles de tocar (minimo 44 x 44 px, pauta de accesibilidad WCAG 2.5.5) */
+.boton-icono, .boton-vidrio { min-width: 44px; min-height: 44px; }

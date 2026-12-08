@@ -12,10 +12,15 @@ Dirección probada: https://____________  ·  Versión: ____  ·  Fecha: ____  �
 | 5 | Obtener ubicación dentro de un edificio | Precisión baja avisada, se puede continuar | | | |
 | 6 | Enviar sin marcar el consentimiento | Mensaje claro y no se envía | | | |
 | 7 | Envío completo sin foto | «Reporte enviado» y número de reporte | | | |
-| 8 | Envío con foto (cámara y galería) | Vista previa, peso en KB y envío correcto | | | |
+| 8 | Envío con 5 fotos (cámara y galería) | Miniaturas con peso en KB; la 6.ª no se permite; envío correcto | | | |
 | 9 | Descripción de 280 letras | Se envía completa; el contador no pasa de 280 | | | |
 | 10 | Modo avión: abrir la página, reportar y reconectar | La página abre; «Guardado en tu celular»; llega solo al volver internet | | | |
 | 11 | Primer envío tras 20 min sin uso | Tarda hasta 1 min y no pierde datos | | | |
 | 12 | Reportar dos veces lo mismo en el mismo lugar | Aviso de «reporte similar» y, si se envía, la calidad lo marca como duplicado | | | |
 | 13 | Instalar como app (Compartir > Añadir a pantalla de inicio / Instalar app) | Abre a pantalla completa | | | |
 | 14 | Modo oscuro del teléfono | Colores legibles | | | |
+| 15 | Escribir la descripción con el teclado abierto | El botón «Continuar» sigue visible encima del teclado | | | |
+| 16 | Pantalla «Revisa y envía» en un celular pequeño | Aparece «Ver más» si hay contenido abajo; el botón «Enviar» siempre visible | | | |
+| 17 | App instalada (APK en Android / IPA en iPhone) | Abre, toma ubicación y envía al servidor público | | | |
+| 18 | «Mis reportes» después de que el operador cambie el estado | Muestra «En atención» o «Resuelto» | | | |
+| 19 | Entrar al panel con cada rol (visualizador, operador, administrador) | Cada uno ve solo sus vistas; el administrador no ve reportes | | | |

@@ -8,6 +8,13 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from backend.config import CONFIG, IDS_CATEGORIAS, LIMITES
 
+MAX_FOTOS = LIMITES["max_fotos"]
+LARGO_FOTO_B64 = int(LIMITES["tamano_maximo_foto_bytes"] * 4 / 3) + 100
+PATRON_CODIGO = r"^[A-Za-z0-9_-]{3,40}$"
+PATRON_TOKEN = r"^[A-Za-z0-9_-]{16,128}$"
+ESTADOS_ATENCION = tuple(e["id"] for e in CONFIG["incidencias"]["estados"])
+PRIORIDADES = tuple(p["id"] for p in CONFIG["incidencias"]["prioridades"])
+
 
 def limpiar_texto(texto):
     # quita caracteres de control (incluido el nulo, que la base de datos rechaza); deja salto de linea y tabulacion
@@ -16,7 +23,7 @@ def limpiar_texto(texto):
 
 class ReporteNuevo(BaseModel):
     id_cliente: Optional[UUID] = None
-    participante_id: str = Field(pattern=r"^[A-Za-z0-9_-]{3,40}$")
+    participante_id: str = Field(pattern=PATRON_CODIGO)
     categoria: str
     descripcion: str = Field(default="", max_length=CONFIG["captura"]["max_descripcion"])
     lat: float = Field(ge=-90, le=90, allow_inf_nan=False)
@@ -26,12 +33,15 @@ class ReporteNuevo(BaseModel):
     plataforma: Literal["ios", "android", "otro"] = "otro"
     navegador: str = Field(default="", max_length=200)
     consentimiento: bool
-    consentimiento_version: str = Field(default="v2", pattern=r"^v[0-9]{1,3}$")
-    foto_base64: Optional[str] = Field(default=None, max_length=int(LIMITES["tamano_maximo_foto_bytes"] * 4 / 3) + 100)
+    consentimiento_version: str = Field(default=CONFIG["consentimiento"]["version"], pattern=r"^v[0-9]{1,3}$")
+    # hasta 5 fotos JPEG en base64 (el servidor las revisa por dentro y les quita los metadatos)
+    fotos_base64: list[str] = Field(default_factory=list, max_length=MAX_FOTOS)
+    # version 4: una sola foto. Se sigue aceptando para los reportes que quedaron guardados en celulares sin internet.
+    foto_base64: Optional[str] = Field(default=None, max_length=LARGO_FOTO_B64)
     ubicacion_ajustada: bool = False      # el participante movio el pin en el mapa
     velocidad_ms: Optional[float] = Field(default=None, ge=0, le=400, allow_inf_nan=False)
     # llave secreta de este celular: el servidor guarda solo su huella. Sin ella nadie mas puede ver ni borrar lo de este codigo.
-    token_participante: Optional[str] = Field(default=None, pattern=r"^[A-Za-z0-9_-]{16,128}$")
+    token_participante: Optional[str] = Field(default=None, pattern=PATRON_TOKEN)
 
     @field_validator("categoria")
     @classmethod
@@ -45,6 +55,13 @@ class ReporteNuevo(BaseModel):
     def sin_caracteres_raros(cls, valor):
         return limpiar_texto(valor)
 
+    @field_validator("fotos_base64")
+    @classmethod
+    def fotos_de_tamano_razonable(cls, valor):
+        if any(not isinstance(f, str) or len(f) > LARGO_FOTO_B64 for f in valor):
+            raise ValueError("cada foto debe pesar como máximo " + str(LIMITES["tamano_maximo_foto_bytes"] // 1000) + " KB")
+        return valor
+
     @field_validator("fecha_dispositivo")
     @classmethod
     def fecha_razonable(cls, valor):
@@ -56,21 +73,26 @@ class ReporteNuevo(BaseModel):
             raise ValueError("la fecha está fuera del rango posible")
         return valor
 
-
     @model_validator(mode="after")
-    def otro_necesita_contenido(self):
+    def unir_fotos_y_revisar_otro(self):
+        # la foto suelta de la version 4 pasa a la lista; nunca mas de 5 en total
+        if self.foto_base64:
+            self.fotos_base64 = [self.foto_base64] + list(self.fotos_base64)
+            self.foto_base64 = None
+        if len(self.fotos_base64) > MAX_FOTOS:
+            raise ValueError("Máximo " + str(MAX_FOTOS) + " fotos por reporte")
         # un reporte de tipo "otro" sin texto ni foto no dice nada: se pide una de las dos cosas
         minimo = CONFIG["captura"]["min_descripcion_otro"]
-        if self.categoria == "otro" and len(self.descripcion) < minimo and not self.foto_base64:
+        if self.categoria == "otro" and len(self.descripcion) < minimo and not self.fotos_base64:
             raise ValueError("En «Otro» cuenta qué pasa (mínimo " + str(minimo) + " letras) o agrega una foto")
         return self
 
 
 class Encuesta(BaseModel):
-    participante_id: str = Field(pattern=r"^[A-Za-z0-9_-]{3,40}$")
+    participante_id: str = Field(pattern=PATRON_CODIGO)
     respuestas: list[int] = Field(min_length=5, max_length=5)
     comentario: str = Field(default="", max_length=280)
-    token_participante: Optional[str] = Field(default=None, pattern=r"^[A-Za-z0-9_-]{16,128}$")
+    token_participante: Optional[str] = Field(default=None, pattern=PATRON_TOKEN)
 
     @field_validator("respuestas")
     @classmethod
@@ -85,7 +107,93 @@ class Encuesta(BaseModel):
         return limpiar_texto(valor)
 
 
-class ResultadoCalidad(BaseModel):
-    id: int = Field(ge=1, le=2147483647)
-    puntaje_calidad: float = Field(ge=0, le=100, allow_inf_nan=False)
-    estado_calidad: Literal["aceptar", "revisar", "descartar"]
+# ---------- equipo ----------
+class Ingreso(BaseModel):
+    usuario: str = Field(min_length=1, max_length=40)
+    clave: str = Field(min_length=1, max_length=128)
+
+
+class CambioDeClave(BaseModel):
+    actual: str = Field(min_length=1, max_length=128)
+    nueva: str = Field(min_length=1, max_length=128)
+
+
+class UsuarioNuevo(BaseModel):
+    usuario: str = Field(pattern=r"^[A-Za-z0-9._-]{3,40}$")
+    nombre: str = Field(default="", max_length=80)
+    rol: Literal["visualizador", "operador", "administrador"]
+
+    @field_validator("nombre")
+    @classmethod
+    def nombre_limpio(cls, valor):
+        return limpiar_texto(valor)
+
+
+class CambioDeUsuario(BaseModel):
+    nombre: Optional[str] = Field(default=None, max_length=80)
+    rol: Optional[Literal["visualizador", "operador", "administrador"]] = None
+    activo: Optional[bool] = None
+
+    @field_validator("nombre")
+    @classmethod
+    def nombre_limpio(cls, valor):
+        return limpiar_texto(valor) if valor is not None else valor
+
+
+class CambioDeAtencion(BaseModel):
+    estado_atencion: Optional[Literal["nuevo", "en_atencion", "resuelto", "no_procede"]] = None
+    prioridad: Optional[Literal["baja", "media", "alta"]] = None
+    nota: str = Field(default="", max_length=500)
+
+    @field_validator("nota")
+    @classmethod
+    def nota_limpia(cls, valor):
+        return limpiar_texto(valor)
+
+    @model_validator(mode="after")
+    def algo_cambia(self):
+        if self.estado_atencion is None and self.prioridad is None and not self.nota:
+            raise ValueError("Indica un estado, una prioridad o una nota")
+        return self
+
+
+class Decision(BaseModel):
+    decision: Literal["aceptar", "revisar", "descartar", "auto"]
+
+
+class ZonaNueva(BaseModel):
+    nombre: str = Field(min_length=1, max_length=80)
+    # geometria GeoJSON (Polygon o MultiPolygon, en grados WGS84)
+    geometria: dict
+
+    @field_validator("nombre")
+    @classmethod
+    def nombre_limpio(cls, valor):
+        valor = limpiar_texto(valor)
+        if not valor:
+            raise ValueError("El nombre no puede quedar vacío")
+        return valor
+
+    @field_validator("geometria")
+    @classmethod
+    def es_poligono(cls, valor):
+        if valor.get("type") not in ("Polygon", "MultiPolygon") or not isinstance(valor.get("coordinates"), list):
+            raise ValueError("La geometría debe ser un Polygon o MultiPolygon de GeoJSON")
+        return valor
+
+
+class PedidoArchivo(BaseModel):
+    antes_de: datetime
+
+    @field_validator("antes_de")
+    @classmethod
+    def en_el_pasado(cls, valor):
+        valor = valor if valor.tzinfo else valor.replace(tzinfo=timezone.utc)
+        if valor > datetime.now(timezone.utc) - timedelta(days=30):
+            raise ValueError("Solo se archivan datos de hace más de 30 días")
+        return valor
+
+
+class PedidoPurga(PedidoArchivo):
+    archivo_id: int = Field(ge=1, le=2147483647)
+    confirmacion: Literal["BORRAR"]

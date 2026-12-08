@@ -1,0 +1,78 @@
+# Matriz de permisos: cada rol ve y hace solo lo suyo. El administrador NO ve el tablero ni el mapa de datos.
+import pytest
+
+from backend.permisos import PERMISOS
+from backend.tests.conftest import enviar
+
+# (metodo, ruta, cuerpo) -> roles que SI pueden. Todo lo demas debe responder 401 (sin sesion) o 403 (otro rol).
+RUTAS = [
+    ("get", "/api/v1/estadisticas", None, {"visualizador"}),
+    ("get", "/api/v1/participacion", None, {"visualizador"}),
+    ("get", "/api/v1/encuestas", None, {"visualizador"}),
+    ("get", "/api/v1/exportar.csv", None, {"visualizador"}),
+    ("get", "/api/v1/exportar.geojson", None, {"visualizador"}),
+    ("get", "/api/v1/exportar.zip", None, {"visualizador"}),
+    ("get", "/api/v1/encuestas.csv", None, {"visualizador"}),
+    ("get", "/api/v1/reportes", None, {"visualizador", "operador"}),
+    ("get", "/api/v1/mapa-datos", None, {"visualizador", "operador"}),
+    ("get", "/api/v1/reportes/cercanos?lat=-3.99&lon=-79.2", None, {"visualizador", "operador"}),
+    ("get", "/api/v1/zonas", None, {"visualizador", "operador", "administrador"}),
+    ("get", "/api/v1/diccionario", None, {"visualizador", "operador", "administrador"}),
+    ("get", "/api/v1/incidencias/resumen", None, {"operador"}),
+    ("get", "/api/v1/incidencias/informe", None, {"operador"}),
+    ("get", "/api/v1/incidencias/informe.csv", None, {"operador"}),
+    ("patch", "/api/v1/incidencias/{id}", {"estado_atencion": "en_atencion"}, {"operador"}),
+    ("put", "/api/v1/reportes/{id}/decision", {"decision": "aceptar"}, {"operador"}),
+    ("get", "/api/v1/usuarios", None, {"administrador"}),
+    ("get", "/api/v1/participantes", None, {"administrador"}),
+    ("get", "/api/v1/auditoria", None, {"administrador"}),
+    ("get", "/api/v1/capacidad", None, {"administrador"}),
+    ("get", "/api/v1/servidor", None, {"administrador"}),
+    ("get", "/api/v1/seguridad", None, {"administrador"}),
+    ("get", "/api/v1/retencion", None, {"administrador"}),
+    ("get", "/api/v1/especificacion", None, {"administrador"}),
+    ("post", "/api/v1/calidad/recalcular", None, {"administrador"}),
+]
+
+
+@pytest.mark.parametrize("metodo,ruta,cuerpo,permitidos", RUTAS)
+def test_matriz_de_permisos(metodo, ruta, cuerpo, permitidos, anonimo, admin, visual, operador):
+    reporte_id = enviar(anonimo)
+    ruta = ruta.replace("{id}", str(reporte_id))
+    clientes = {"administrador": admin, "visualizador": visual, "operador": operador}
+    sin_sesion = getattr(anonimo, metodo)(ruta, **({"json": cuerpo} if cuerpo is not None else {}))
+    assert sin_sesion.status_code == 401, (ruta, "sin sesión")
+    for rol, c in clientes.items():
+        r = getattr(c, metodo)(ruta, **({"json": cuerpo} if cuerpo is not None else {}))
+        if rol in permitidos:
+            assert r.status_code == 200, (ruta, rol, r.text)
+        else:
+            assert r.status_code == 403, (ruta, rol, r.status_code)
+
+
+def test_el_administrador_no_tiene_permisos_de_visualizador():
+    assert not PERMISOS["administrador"] & PERMISOS["visualizador"]
+    assert "ver_datos" not in PERMISOS["administrador"] and "ver_incidencias" not in PERMISOS["administrador"]
+
+
+def test_el_visualizador_no_cambia_nada():
+    assert not any(p.startswith(("gestionar", "decidir", "moderar")) for p in PERMISOS["visualizador"])
+
+
+def test_nadie_del_equipo_ve_el_codigo_real_del_participante(anonimo, visual, operador):
+    from backend.tests.conftest import PREFIJO
+    reporte_id = enviar(anonimo, participante_id=PREFIJO + "secreto")
+    for c in (visual, operador):
+        fila = c.get("/api/v1/reportes/" + str(reporte_id)).json()
+        assert "participante_id" not in fila and fila["participante"].startswith("P-")
+        assert PREFIJO + "secreto" not in c.get("/api/v1/reportes").text
+    assert PREFIJO + "secreto" not in visual.get("/api/v1/exportar.csv").text
+    assert PREFIJO + "secreto" not in visual.get("/api/v1/participacion").text
+
+
+def test_el_administrador_si_ve_los_codigos_para_atender_un_retiro(anonimo, admin):
+    from backend.tests.conftest import PREFIJO
+    enviar(anonimo, participante_id=PREFIJO + "retiro")
+    assert PREFIJO + "retiro" in admin.get("/api/v1/participantes").text
+    r = admin.delete("/api/v1/participantes/" + PREFIJO + "retiro")
+    assert r.status_code == 200 and r.json()["reportes_borrados"] == 1

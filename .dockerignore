@@ -8,3 +8,6 @@ pruebas_frontend/
 node_modules/
 __pycache__/
 *.pyc
+movil/
+backend/tests/
+.pytest_cache/

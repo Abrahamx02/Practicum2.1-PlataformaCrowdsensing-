@@ -4,6 +4,7 @@ import { pedir } from "./api.js";
 import { $, aviso, confirmar, el, icono, selectorTema } from "./interfaz.js";
 
 const NOMBRES_ESTADO = { recibido: "Recibido", aceptado: "Aceptado", en_revision: "En revisión", descartado: "Descartado" };
+const NOMBRES_ATENCION = { nuevo: "Pendiente", en_atencion: "En atención", resuelto: "Resuelto", no_procede: "No procede" };
 const PREGUNTAS = [
   "Me resultó fácil enviar un reporte.",
   "Tuve que pensar mucho para saber qué hacer.",
@@ -22,7 +23,7 @@ function hace(iso) {
 
 // ctx: { config(), codigo(), pendientes(), olvidarCodigo(), irA(vista) }
 export function iniciarParticipante(ctx) {
-  const cabecera = () => ({ headers: { "x-clave": ctx.config().clave_formulario, "x-token-participante": ctx.token() } });
+  const cabecera = () => ({ headers: { "x-token-participante": ctx.token() } });
 
   // ---------- Mis reportes ----------
   async function cargarMisReportes() {
@@ -44,8 +45,10 @@ export function iniciarParticipante(ctx) {
         lista.append(el("div", { class: "fila-reporte", style: "cursor:default" },
           el("span", { class: "ico-cat c-" + f.categoria }, icono(f.categoria)),
           el("span", { class: "fila-texto" }, el("strong", { text: (c ? c.nombre : f.categoria) + " · #" + f.id }),
-            el("small", { text: f.consejos.length ? f.consejos.join(" ") : hace(f.recibido_en) })),
-          el("span", { class: "pildora p-" + f.estado }, el("i"), NOMBRES_ESTADO[f.estado])));
+            el("small", { text: f.consejos.length ? f.consejos.join(" ") : hace(f.recibido_en) + (f.fotos ? " · " + f.fotos + (f.fotos === 1 ? " foto" : " fotos") : "") })),
+          el("span", { class: "pildoras-columna" },
+            el("span", { class: "pildora p-" + f.estado }, el("i"), NOMBRES_ESTADO[f.estado]),
+            f.atencion && f.atencion !== "nuevo" ? el("span", { class: "pildora a-" + f.atencion }, el("i"), NOMBRES_ATENCION[f.atencion]) : null)));
       }
     } catch (e) {
       const sinLlave = e.estado === 403;      // codigo de antes de la llave secreta: se activa con el siguiente reporte
@@ -62,7 +65,7 @@ export function iniciarParticipante(ctx) {
     const enviar = el("button", { type: "button", class: "boton boton-primario", text: "Enviar mis respuestas", disabled: true, onclick: async () => {
       enviar.disabled = true;
       try {
-        await pedir("/encuesta", { method: "POST", headers: { "Content-Type": "application/json", "x-clave": ctx.config().clave_formulario },
+        await pedir("/encuesta", { method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ participante_id: ctx.codigo(), respuestas, comentario: comentario.value.trim(), token_participante: ctx.token() }) });
         $("caja-encuesta").replaceChildren(el("div", { class: "alerta ok" }, icono("check"), el("p", { text: "¡Gracias! Tus respuestas ayudan a mejorar la app." })));
       } catch (e) { enviar.disabled = false; aviso(e.message || "No se pudo enviar", "error"); }
@@ -79,7 +82,7 @@ export function iniciarParticipante(ctx) {
     $("vista-ayuda").replaceChildren(
       el("div", { class: "encabezado-vista" }, el("h2", { text: "Ayuda" })),
       el("section", { class: "tarjeta" }, el("h2", { text: "Cómo se reporta" }),
-        el("ol", { class: "pasos-ayuda" }, el("li", { text: "Elige qué problema ves y, si quieres, cuéntalo o agrega una foto." }),
+        el("ol", { class: "pasos-ayuda" }, el("li", { text: "Elige qué problema ves y, si quieres, cuéntalo o agrega hasta 5 fotos." }),
           el("li", { text: "Toca «Ver dónde estoy». Espera a que el círculo se llene; si el pin no queda justo, mueve el mapa." }),
           el("li", { text: "Revisa, acepta y envía. Si no hay internet, se guarda y se manda solo después." }))),
       el("section", { class: "tarjeta" }, el("h2", { text: "Para que tu ubicación sea más exacta" }),
@@ -90,13 +93,13 @@ export function iniciarParticipante(ctx) {
           el("li", { text: "Deja la hora del celular en automático." }))),
       el("section", { class: "tarjeta" }, el("h2", { text: "Apariencia" }), el("p", { class: "paso-ayuda", text: "Elige cómo se ve la app." }), selectorTema()),
       el("section", { class: "tarjeta" }, el("h2", { text: "Instalar en tu celular" }),
-        el("p", { class: "paso-ayuda", text: "iPhone: toca Compartir y luego «Agregar a pantalla de inicio». Android: menú ⋮ y «Instalar app». Así abre como una app y también guarda tus reportes sin internet." })),
+        el("p", { class: "paso-ayuda", text: "iPhone: toca Compartir y luego «Agregar a pantalla de inicio». Android: menú ⋮ y «Instalar app», o instala la app de Android que te comparta el equipo. Así abre como una app y también guarda tus reportes sin internet." })),
       el("section", { class: "tarjeta" }, el("h2", { text: "Tu privacidad" }),
         el("ul", { class: "consejos" },
           el("li", { text: "Para qué: este es un estudio académico de la UTPL sobre problemas urbanos en Loja." }),
-          el("li", { text: "Qué se guarda: tipo de problema, descripción, ubicación y su precisión, fecha y hora, tipo de celular, cómo te movías (velocidad), si moviste el pin, tu foto (si la agregas) y un código al azar." }),
+          el("li", { text: "Qué se guarda: tipo de problema, descripción, ubicación y su precisión, fecha y hora, tipo de celular, cómo te movías (velocidad), si moviste el pin, hasta 5 fotos (si las agregas) y un código al azar." }),
           el("li", { text: "Qué NO se guarda: tu nombre, correo, teléfono ni cédula. La ubicación solo se toma al enviar un reporte, nunca en segundo plano." }),
-          el("li", { text: "Quién lo ve: solo el equipo del proyecto, con clave, para investigar. Participan personas de 18 años o más." }),
+          el("li", { text: "Quién lo ve: el equipo del proyecto y sus tutoras (para investigar) y el personal autorizado del municipio (para atender el problema), cada uno con su propia cuenta. Nadie ve tu código. Participan personas de 18 años o más." }),
           el("li", { text: "Puedes retirarte cuando quieras y se borra todo lo tuyo." })),
         el("p", { class: "paso-ayuda nota" }, "Tu código: ", el("span", { class: "codigo", text: ctx.codigo() })),
         recuperacion(),
@@ -120,7 +123,7 @@ export function iniciarParticipante(ctx) {
       const [codigo, token] = campo.value.trim().split(".");
       if (!/^p-[a-z0-9]{6,20}$/i.test(codigo || "") || !/^[0-9a-f]{32}$/.test(token || "")) { aviso("Ese código de recuperación no es válido.", "error"); return; }
       try {
-        await pedir("/mis-reportes?participante_id=" + encodeURIComponent(codigo), { headers: { "x-clave": ctx.config().clave_formulario, "x-token-participante": token } });
+        await pedir("/mis-reportes?participante_id=" + encodeURIComponent(codigo), { headers: { "x-token-participante": token } });
         ctx.restaurar(codigo, token);
         aviso("Listo: recuperaste tu identidad.");
         setTimeout(() => location.reload(), 600);

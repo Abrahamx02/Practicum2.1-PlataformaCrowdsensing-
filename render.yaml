@@ -1,25 +1,30 @@
 # Plantilla para publicar en Render ("Blueprint"). En Render: New > Blueprint > elegir este repositorio.
-# Los valores marcados sync:false los escribes tu en el panel de Render (nunca en este archivo).
+# Los valores marcados sync:false se escriben en el panel de Render (Environment), nunca en este archivo.
 services:
   - type: web
     name: mcs-loja
     runtime: python
     plan: free
+    region: oregon
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT --no-server-header
     healthCheckPath: /api/v1/salud
     envVars:
       - key: PYTHON_VERSION
-        value: 3.12.3
+        value: 3.12.8
       - key: CONFIAR_EN_PROXY
         value: "1"
+      - key: SECRETO_APP
+        generateValue: true
       - key: DATABASE_URL
         sync: false
-      - key: CLAVE_ESCRITURA
+      - key: ADMIN_USUARIO
         sync: false
-      - key: CLAVE_LECTURA
-        sync: false
-      - key: CLAVE_ADMIN
+      - key: ADMIN_CLAVE_INICIAL
         sync: false
       - key: CARTO_API_KEY
         sync: false
+      - key: LIMITE_BYTES_BASE
+        value: "32000000000"
+      - key: POOL_MAX
+        value: "5"

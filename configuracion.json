@@ -1,5 +1,5 @@
 {
-  "version_api": "4.1.0",
+  "version_api": "5.0.0",
   "categorias": [
     {
       "id": "bache",
@@ -23,7 +23,7 @@
     }
   ],
   "zona": {
-    "nombre": "Campus UTPL y alrededores (zona aproximada, ajustar en Google Maps)",
+    "nombre": "Campus UTPL y alrededores (zona del piloto)",
     "lat_min": -4.01,
     "lat_max": -3.975,
     "lon_min": -79.22,
@@ -41,7 +41,8 @@
     "precision_aceptable_m": 50,
     "espera_gps_s": 15,
     "foto_max_lado_px": 800,
-    "foto_calidad": 0.7
+    "foto_calidad": 0.7,
+    "max_fotos": 5
   },
   "calidad": {
     "pesos": {
@@ -69,14 +70,17 @@
     "minutos_duplicado": 10
   },
   "consentimiento": {
-    "version": "v2"
+    "version": "v3",
+    "cambios": "v3: hasta 5 fotos y acceso del personal autorizado del municipio para atender el problema"
   },
   "limites": {
     "reportes_por_minuto_por_ip": 30,
     "fallos_de_clave_por_minuto": 10,
     "fecha_minima": "2020-01-01",
     "dias_maximos_futuro": 365,
-    "tamano_maximo_foto_bytes": 500000
+    "tamano_maximo_foto_bytes": 500000,
+    "max_fotos": 5,
+    "logins_por_minuto_por_ip": 10
   },
   "piloto": {
     "meta_observaciones": 300,
@@ -86,9 +90,57 @@
     "prueba_de_humo": 50
   },
   "capacidad": {
-    "limite_bytes": 1000000000,
+    "limite_bytes": 32000000000,
     "aviso_porcentaje": 70,
     "alerta_porcentaje": 90,
-    "nota": "Plan gratuito de Neon (1 GB por proyecto). Ajustar si cambia el plan."
+    "nota": "Azure Database for PostgreSQL (Azure for Students): 32 GB. Se cambia con la variable LIMITE_BYTES_BASE si se usa otra base."
+  },
+  "incidencias": {
+    "estados": [
+      {
+        "id": "nuevo",
+        "nombre": "Nuevo"
+      },
+      {
+        "id": "en_atencion",
+        "nombre": "En atención"
+      },
+      {
+        "id": "resuelto",
+        "nombre": "Resuelto"
+      },
+      {
+        "id": "no_procede",
+        "nombre": "No procede"
+      }
+    ],
+    "prioridades": [
+      {
+        "id": "alta",
+        "nombre": "Alta"
+      },
+      {
+        "id": "media",
+        "nombre": "Media"
+      },
+      {
+        "id": "baja",
+        "nombre": "Baja"
+      }
+    ],
+    "dias_bandeja": 30
+  },
+  "cuentas": {
+    "sesion_horas": 8,
+    "inactividad_minutos": 120,
+    "intentos_max": 5,
+    "bloqueo_minutos": 15,
+    "clave_minima": 12
+  },
+  "retencion": {
+    "fotos_meses": 24,
+    "auditoria_meses": 24,
+    "sesiones_dias": 30,
+    "nota": "Las fotos y los reportes solo se borran después de descargar su archivo desde el panel (Sistema → Datos antiguos)."
   }
 }

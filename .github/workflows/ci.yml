@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       db:
-        image: postgis/postgis:16-3.4
+        image: postgis/postgis:17-3.5
         env:
           POSTGRES_USER: mcs
           POSTGRES_PASSWORD: mcs
@@ -25,9 +25,9 @@ jobs:
           --health-retries 10
     env:
       DATABASE_URL: postgresql://mcs:mcs@localhost:5432/mcs
-      CLAVE_ESCRITURA: clave-escritura-solo-para-pruebas
-      CLAVE_LECTURA: clave-lectura-solo-para-pruebas
-      CLAVE_ADMIN: clave-admin-solo-para-pruebas
+      SECRETO_APP: secreto-solo-para-las-pruebas-automaticas-0123456789
+      ADMIN_USUARIO: admin-pruebas
+      ADMIN_CLAVE_INICIAL: Clave-Inicial-Pruebas-2026
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -44,3 +44,22 @@ jobs:
         run: python -m pytest -q
       - name: Pruebas de JavaScript (formulario)
         run: npm test
+
+  seguridad:
+    # revision automatica: dependencias con fallas conocidas (pip-audit), codigo riesgoso (bandit) y secretos en el historial (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Dependencias con vulnerabilidades conocidas
+        run: pip install pip-audit && pip-audit -r requirements.txt
+      - name: Analisis del codigo (bandit)
+        run: pip install bandit && bandit -q -r backend -x backend/tests -ll -s B608,B310   # B608: el SQL se arma solo con fragmentos constantes (los valores van como parametros; ver test_seguridad.py). B310: URL fija https de CARTO/OSM
+      - name: Secretos en el historial (gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

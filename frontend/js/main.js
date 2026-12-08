@@ -1,17 +1,17 @@
 // Formulario del participante: coordina los tres pasos
 import { ErrorApi, buscarSimilares, enviarReporte, obtenerConfiguracion } from "./api.js";
-import { agregarPendiente, enviarPendientes, leerPendientes } from "./cola.js";
+import { agregarPendiente, borrarCola, enviarPendientes, iniciarCola, leerPendientes } from "./cola.js";
 import { reducirFoto } from "./foto.js";
 import { ErrorUbicacion, obtenerMejorUbicacion } from "./ubicacion.js";
 import { crearMinimapa } from "./minimapa.js";
-import { botonTema } from "./interfaz.js";
+import { botonTema, el, icono } from "./interfaz.js";
+import { iniciarTeclado } from "./teclado.js";
 import { iniciarParticipante } from "./participante.js";
 import { crearCodigoParticipante, crearTokenParticipante, crearUuid, dentroDeZona, detectarPlataforma, errorDeContenido, formatearBytes, guardarJson,
          leerJson, nivelDePrecision } from "./utilidades.js";
 
 const CONFIG_POR_DEFECTO = {
-  version_api: "",
-  clave_formulario: "",
+  version: "",
   categorias: [
     { id: "bache", nombre: "Bache", ayuda: "Hueco o daño en la calzada" },
     { id: "luminaria_danada", nombre: "Luminaria dañada", ayuda: "Poste o foco que no funciona" },
@@ -19,11 +19,11 @@ const CONFIG_POR_DEFECTO = {
     { id: "otro", nombre: "Otro", ayuda: "Cualquier otro problema urbano" },
   ],
   zona: { lat_min: -4.010, lat_max: -3.975, lon_min: -79.220, lon_max: -79.185 },
-  captura: { max_descripcion: 280, min_descripcion_otro: 8, precision_objetivo_m: 20, precision_aceptable_m: 50, espera_gps_s: 15, foto_max_lado_px: 800, foto_calidad: 0.7 },
-  consentimiento: { version: "v2" },
+  captura: { max_descripcion: 280, min_descripcion_otro: 8, precision_objetivo_m: 20, precision_aceptable_m: 50, espera_gps_s: 15, foto_max_lado_px: 800, foto_calidad: 0.7, max_fotos: 5 },
+  consentimiento: { version: "v3" },
 };
 
-const estado = { config: CONFIG_POR_DEFECTO, categoria: null, foto: null, ubicacion: null, buscando: false, enviando: false, pasoActual: 1 };
+const estado = { config: CONFIG_POR_DEFECTO, categoria: null, fotos: [], ubicacion: null, buscando: false, enviando: false, pasoActual: 1 };
 const $ = (id) => document.getElementById(id);
 
 // ---------- configuracion (se guarda para poder abrir sin internet) ----------
@@ -129,29 +129,55 @@ function dibujarCategorias() {
   $("contador-max").textContent = String(estado.config.captura.max_descripcion);
 }
 
-async function elegirFoto(evento) {
-  const archivo = evento.target.files[0];
-  if (!archivo) return;
-  mostrarAlerta("error-paso-1", "");
-  try {
-    const foto = await reducirFoto(archivo, estado.config.captura.foto_max_lado_px, estado.config.captura.foto_calidad);
-    quitarFoto();
-    estado.foto = foto;
-    $("foto-imagen").src = foto.urlVistaPrevia;
-    $("foto-peso").textContent = formatearBytes(foto.bytes);
-    $("foto-vista").hidden = false;
-    $("boton-foto").lastChild.textContent = " Cambiar foto";
-  } catch (e) {
-    mostrarAlerta("error-paso-1", "No se pudo usar esa foto. Prueba con otra.");
-  }
-  evento.target.value = "";
+// ---------- fotos (hasta 5) ----------
+const maxFotos = () => estado.config.captura.max_fotos || 5;
+
+function dibujarFotos() {
+  const caja = $("fotos");
+  const boton = $("boton-foto");
+  caja.querySelectorAll(".foto-mini").forEach((n) => n.remove());
+  estado.fotos.forEach((foto, i) => {
+    const mini = el("div", { class: "foto-mini" },
+      el("img", { src: foto.urlVistaPrevia, alt: "Foto " + (i + 1) + " del reporte" }),
+      el("span", { class: "peso", text: formatearBytes(foto.bytes) }),
+      el("button", { type: "button", class: "quitar", "aria-label": "Quitar la foto " + (i + 1), onclick: () => quitarFoto(i) }, icono("cerrar")));
+    caja.insertBefore(mini, boton);
+  });
+  $("fotos-cuenta").textContent = estado.fotos.length + " de " + maxFotos();
+  boton.hidden = estado.fotos.length >= maxFotos();
 }
 
-function quitarFoto() {
-  if (estado.foto) URL.revokeObjectURL(estado.foto.urlVistaPrevia);
-  estado.foto = null;
-  $("foto-vista").hidden = true;
-  $("boton-foto").lastChild.textContent = " Añadir foto";
+async function elegirFoto(evento) {
+  const archivos = Array.from(evento.target.files || []);
+  evento.target.value = "";
+  if (!archivos.length) return;
+  mostrarAlerta("error-paso-1", "");
+  const libres = maxFotos() - estado.fotos.length;
+  if (archivos.length > libres) mostrarAlerta("error-paso-1", "Solo caben " + maxFotos() + " fotos por reporte; se agregaron las primeras " + libres + ".");
+  const boton = $("boton-foto");
+  boton.classList.add("cargando");
+  for (const archivo of archivos.slice(0, Math.max(0, libres))) {
+    try {
+      estado.fotos.push(await reducirFoto(archivo, estado.config.captura.foto_max_lado_px, estado.config.captura.foto_calidad));
+    } catch (e) {
+      mostrarAlerta("error-paso-1", "No se pudo usar una de las fotos. Prueba con otra.");
+    }
+  }
+  boton.classList.remove("cargando");
+  dibujarFotos();
+}
+
+function quitarFoto(indice) {
+  const [foto] = estado.fotos.splice(indice, 1);
+  if (foto) URL.revokeObjectURL(foto.urlVistaPrevia);
+  dibujarFotos();
+  $("boton-foto").focus();
+}
+
+function quitarFotos() {
+  for (const foto of estado.fotos) URL.revokeObjectURL(foto.urlVistaPrevia);
+  estado.fotos = [];
+  dibujarFotos();
 }
 
 // En "Otro" la descripcion o la foto son obligatorias; en las demas categorias siguen siendo opcionales
@@ -159,7 +185,7 @@ function actualizarNotasDeContenido() {
   const minimo = estado.config.captura.min_descripcion_otro || 8;
   const pide = estado.categoria === "otro";
   $("descripcion-nota").textContent = pide ? "(obligatorio si no hay foto)" : "(opcional)";
-  $("foto-nota").textContent = pide ? "(obligatoria si no escribes nada)" : "(opcional)";
+  $("foto-nota").textContent = pide ? "(obligatoria si no escribes nada; hasta " + maxFotos() + ")" : "(opcional, hasta " + maxFotos() + ")";
   $("descripcion").placeholder = pide ? "Cuéntanos qué pasa (mínimo " + minimo + " letras)" : "Ej.: bache profundo frente a la entrada";
 }
 
@@ -168,7 +194,7 @@ function continuarPaso1() {
     mostrarAlerta("error-paso-1", "Elige el tipo de problema para continuar.");
     return;
   }
-  const faltaContenido = errorDeContenido(estado.categoria, $("descripcion").value, Boolean(estado.foto), estado.config.captura.min_descripcion_otro || 8);
+  const faltaContenido = errorDeContenido(estado.categoria, $("descripcion").value, estado.fotos.length > 0, estado.config.captura.min_descripcion_otro || 8);
   $("descripcion").classList.toggle("campo-error", Boolean(faltaContenido));
   if (faltaContenido) {
     mostrarAlerta("error-paso-1", faltaContenido);
@@ -290,18 +316,16 @@ async function continuarPaso2() {
   resumen.append(...fila("Descripción", descripcion || "Sin descripción"));
   resumen.append(...fila("Ubicación", estado.ubicacion.lat.toFixed(5) + ", " + estado.ubicacion.lon.toFixed(5) +
                           " (±" + Math.round(estado.ubicacion.precision) + " m)" + (estado.ubicacion.ajustada ? " · corregida a mano" : "")));
-  if (estado.foto) {
-    const imagen = document.createElement("img");
-    imagen.src = estado.foto.urlVistaPrevia;
-    imagen.alt = "Foto del reporte";
-    resumen.append(...fila("Foto", imagen));
+  if (estado.fotos.length) {
+    const tira = el("div", { class: "resumen-fotos" }, ...estado.fotos.map((f, i) => el("img", { src: f.urlVistaPrevia, alt: "Foto " + (i + 1) })));
+    resumen.append(...fila(estado.fotos.length === 1 ? "Foto" : estado.fotos.length + " fotos", tira));
   }
   mostrarAlerta("aviso-similar", "");
   mostrarAlerta("error-paso-3", "");
   mostrarPaso(3);
-  if (navigator.onLine && estado.config.clave_formulario) {
+  if (navigator.onLine) {
     try {
-      const r = await buscarSimilares(estado.ubicacion.lat, estado.ubicacion.lon, estado.categoria, estado.config.clave_formulario);
+      const r = await buscarSimilares(estado.ubicacion.lat, estado.ubicacion.lon, estado.categoria);
       if (r.similares > 0) {
         mostrarAlerta("aviso-similar", "Hace pocos minutos alguien reportó algo parecido a unos " + r.mas_cercano_m +
                       " m de aquí. Si es el mismo problema, no hace falta enviarlo otra vez.");
@@ -326,23 +350,14 @@ function armarReporte() {
     navegador: navigator.userAgent.slice(0, 150),
     consentimiento: true,
     consentimiento_version: estado.config.consentimiento.version,
-    foto_base64: estado.foto ? estado.foto.base64 : null,
+    fotos_base64: estado.fotos.map((f) => f.base64),
     ubicacion_ajustada: Boolean(estado.ubicacion.ajustada),
     velocidad_ms: estado.ubicacion.velocidad ?? null,
   };
 }
 
-async function enviarConReintentoDeClave(datos) {
-  try {
-    return await enviarReporte(datos, estado.config.clave_formulario, tokenDeParticipante());
-  } catch (error) {
-    if (error instanceof ErrorApi && error.estado === 401 && navigator.onLine) {
-      // la clave del formulario pudo cambiar: se pide la configuracion de nuevo y se reintenta una vez
-      await cargarConfiguracion();
-      return await enviarReporte(datos, estado.config.clave_formulario, tokenDeParticipante());
-    }
-    throw error;
-  }
+function enviarAhora(datos) {
+  return enviarReporte(datos, tokenDeParticipante());
 }
 
 function mostrarExito(guardadoEnElCelular, id) {
@@ -374,13 +389,13 @@ async function enviar() {
   const datos = armarReporte();
   try {
     if (!navigator.onLine) throw new ErrorApi("Sin conexión", 0, "sin_conexion");
-    const respuesta = await enviarConReintentoDeClave(datos);
+    const respuesta = await enviarAhora(datos);
     reiniciarFormulario();
     mostrarExito(false, respuesta.id);
   } catch (error) {
     const sinRed = error instanceof ErrorApi && (error.estado === 0 || error.estado >= 500);
     if (sinRed) {
-      if (agregarPendiente(datos)) {
+      if (await agregarPendiente(datos)) {
         reiniciarFormulario();
         mostrarExito(true);
       } else {
@@ -400,7 +415,7 @@ async function enviar() {
 function reiniciarFormulario() {
   estado.categoria = null;
   estado.ubicacion = null;
-  quitarFoto();
+  quitarFotos();
   document.querySelectorAll('input[name="categoria"]').forEach((r) => { r.checked = false; });
   $("descripcion").value = "";
   $("descripcion").classList.remove("campo-error");
@@ -418,8 +433,7 @@ function reiniciarFormulario() {
 // ---------- envio de pendientes ----------
 async function vaciarPendientes() {
   if (!navigator.onLine || leerPendientes().length === 0) { actualizarRed(); return; }
-  await cargarConfiguracion();
-  await enviarPendientes((datos) => enviarReporte(datos, estado.config.clave_formulario, tokenDeParticipante()));
+  await enviarPendientes(enviarAhora);
   actualizarRed();
 }
 
@@ -449,12 +463,15 @@ async function iniciar() {
   participante = iniciarParticipante({
     config: () => estado.config, codigo: codigoDeParticipante, token: tokenDeParticipante, pendientes: () => leerPendientes().length, irA,
     restaurar: (codigo, token) => { guardarJson("mcs.participante", codigo); guardarJson("mcs.token", token); },
-    olvidarCodigo: () => { try { localStorage.removeItem("mcs.participante"); localStorage.removeItem("mcs.token"); localStorage.removeItem("mcs.pendientes.v3"); } catch (e) { /* sin permiso */ } },
+    olvidarCodigo: () => { try { localStorage.removeItem("mcs.participante"); localStorage.removeItem("mcs.token"); } catch (e) { /* sin permiso */ } borrarCola(); },
   });
   document.querySelectorAll(".pestanas button").forEach((b) => b.addEventListener("click", () => irA(b.dataset.vista)));
   $("ver-mis").addEventListener("click", () => irA("mis"));
   $("ir-encuesta").addEventListener("click", () => { irA("ayuda"); setTimeout(() => $("caja-encuesta").scrollIntoView({ behavior: "smooth" }), 80); });
+  iniciarTeclado();
   dibujarCategorias();
+  dibujarFotos();
+  await iniciarCola();
   actualizarRed();
 
   $("descripcion").addEventListener("input", (e) => {
@@ -463,7 +480,6 @@ async function iniciar() {
   });
   $("boton-foto").addEventListener("click", () => $("archivo-foto").click());
   $("archivo-foto").addEventListener("change", elegirFoto);
-  $("quitar-foto").addEventListener("click", quitarFoto);
   $("siguiente-1").addEventListener("click", continuarPaso1);
   $("boton-ubicacion").addEventListener("click", buscarUbicacion);
   $("atras-2").addEventListener("click", () => mostrarPaso(1));
@@ -476,11 +492,12 @@ async function iniciar() {
   window.addEventListener("offline", actualizarRed);
 
   if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("/sw.js").catch(() => { /* la app funciona igual sin service worker */ });
+    navigator.serviceWorker.register("sw.js").catch(() => { /* la app funciona igual sin service worker */ });
   }
 
   await cargarConfiguracion();
   dibujarCategorias();
+  dibujarFotos();
   await vaciarPendientes();
 }
 

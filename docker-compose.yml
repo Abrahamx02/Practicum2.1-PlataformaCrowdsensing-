@@ -4,7 +4,7 @@
 # Para borrar todo y empezar de cero:  docker compose down -v
 services:
   db:
-    image: postgis/postgis:16-3.4
+    image: postgis/postgis:17-3.5
     environment:
       POSTGRES_USER: mcs
       POSTGRES_PASSWORD: mcs
@@ -24,9 +24,9 @@ services:
       - "127.0.0.1:8000:8000"
     environment:
       DATABASE_URL: postgresql://mcs:mcs@db:5432/mcs
-      CLAVE_ESCRITURA: ${CLAVE_ESCRITURA:?falta CLAVE_ESCRITURA en el archivo .env}
-      CLAVE_LECTURA: ${CLAVE_LECTURA:?falta CLAVE_LECTURA en el archivo .env}
-      CLAVE_ADMIN: ${CLAVE_ADMIN:?falta CLAVE_ADMIN en el archivo .env}
+      SECRETO_APP: ${SECRETO_APP:?falta SECRETO_APP en el archivo .env (usa scripts/crear-env.ps1)}
+      ADMIN_USUARIO: ${ADMIN_USUARIO:-admin}
+      ADMIN_CLAVE_INICIAL: ${ADMIN_CLAVE_INICIAL:-}
       MIGRAR_AL_INICIAR: "1"
       # 0 = no se confia en X-Forwarded-For (lo mas seguro). Pon 1 en el .env SOLO si usas un tunel propio (Cloudflare):
       # el puerto solo se abre en tu computador (127.0.0.1), asi que ese tunel es el unico "proxy" posible

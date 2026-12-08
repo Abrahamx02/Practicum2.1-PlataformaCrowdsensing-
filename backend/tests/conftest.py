@@ -1,8 +1,13 @@
+# Preparacion de las pruebas. Necesitan una base PostgreSQL + PostGIS de DESARROLLO (nunca la del piloto) en DATABASE_URL.
+# Las cuentas de prueba se crean solas; los datos de prueba usan participantes "prueba-..." y se borran despues de cada prueba.
 import base64
-# Preparacion de las pruebas. Necesitan el archivo .env (o variables de entorno) con
-# DATABASE_URL, CLAVE_ESCRITURA, CLAVE_LECTURA y CLAVE_ADMIN. Usar SIEMPRE la base de desarrollo.
 import os
+import uuid
 from datetime import datetime, timezone
+
+os.environ.setdefault("SECRETO_APP", "secreto-solo-para-pruebas-automaticas-0123456789")
+os.environ.setdefault("ADMIN_USUARIO", "admin-pruebas")
+os.environ.setdefault("ADMIN_CLAVE_INICIAL", "Clave-Inicial-Pruebas-2026")
 
 import psycopg
 import pytest
@@ -11,17 +16,24 @@ from fastapi.testclient import TestClient
 
 load_dotenv()
 
-from backend import seguridad
+from backend import cache, cuentas, seguridad
 from backend.main import app
 
-E = {"x-clave": os.getenv("CLAVE_ESCRITURA", "")}
-L = {"x-clave": os.getenv("CLAVE_LECTURA", "")}
-A = {"x-clave": os.getenv("CLAVE_ADMIN", "")}
 PREFIJO = "prueba-"
+URL = os.environ["DATABASE_URL"]
+CLAVES = {"administrador": "Faro-Loja-Clave-Admin-26!", "visualizador": "Mirador-Datos-Clave-26!",
+          "operador": "Municipio-Bandeja-Clave-26!"}
+USUARIOS = {"administrador": os.environ["ADMIN_USUARIO"], "visualizador": "visual-pruebas", "operador": "operador-pruebas"}
+
+
+def token_de(codigo):
+    # llave secreta del "celular" de cada participante de prueba (siempre la misma para el mismo codigo)
+    return uuid.uuid5(uuid.NAMESPACE_URL, "mcs-pruebas/" + codigo).hex
 
 
 def reporte(**cambios):
     datos = {
+        "id_cliente": str(uuid.uuid4()),
         "participante_id": PREFIJO + "auto",
         "categoria": "bache",
         "descripcion": "bache grande en la calle",
@@ -34,29 +46,102 @@ def reporte(**cambios):
         "consentimiento": True,
     }
     datos.update(cambios)
+    if "token_participante" not in cambios:
+        datos["token_participante"] = token_de(datos["participante_id"])
     return datos
 
 
 def limpiar_base():
-    with psycopg.connect(os.environ["DATABASE_URL"]) as con:
-        con.execute("DELETE FROM reportes WHERE participante_id LIKE %s", (PREFIJO + "%",))
-        con.execute("DELETE FROM fotos WHERE id NOT IN (SELECT foto_id FROM reportes WHERE foto_id IS NOT NULL)")
+    with psycopg.connect(URL) as con:
+        con.execute("DELETE FROM participantes WHERE id LIKE %s", (PREFIJO + "%",))
+        con.execute("DELETE FROM zonas WHERE nombre LIKE 'Prueba %'")
+        con.execute("DELETE FROM archivos_retencion")
+        con.execute("DELETE FROM usuarios WHERE usuario LIKE 'temp-%'")
 
 
-@pytest.fixture(scope="module")
+def _entrar(c, rol):
+    r = c.post("/api/v1/auth/ingresar", json={"usuario": USUARIOS[rol], "clave": CLAVES[rol]})
+    assert r.status_code == 200, r.text
+    c.headers.update({"x-mcs": "1"})
+    return c
+
+
+@pytest.fixture(scope="session")
 def cliente():
+    # el unico cliente que enciende y apaga la aplicacion (migraciones, pool y primera cuenta)
     with TestClient(app) as c:
+        _preparar_cuentas(c)
         yield c
 
 
+def _preparar_cuentas(c):
+    with psycopg.connect(URL) as con:
+        con.execute("DELETE FROM sesiones")
+        existe = con.execute("SELECT id FROM usuarios WHERE usuario = %s", (USUARIOS["administrador"],)).fetchone()
+        if existe:
+            # de una corrida anterior: se deja la clave conocida
+            con.execute("UPDATE usuarios SET clave_hash = %s, debe_cambiar_clave = false, activo = true, rol = 'administrador', "
+                        "intentos_fallidos = 0, bloqueado_hasta = NULL WHERE id = %s", (cuentas.hash_clave(CLAVES["administrador"]), existe[0]))
+        for rol in ("visualizador", "operador"):
+            con.execute("DELETE FROM usuarios WHERE usuario = %s", (USUARIOS[rol],))
+    if not existe:
+        # primera vez: la cuenta inicial (de ADMIN_USUARIO) exige cambiar la clave
+        r = c.post("/api/v1/auth/ingresar", json={"usuario": USUARIOS["administrador"], "clave": os.environ["ADMIN_CLAVE_INICIAL"]})
+        assert r.status_code == 200 and r.json()["debe_cambiar_clave"] is True, r.text
+        r = c.post("/api/v1/auth/clave", json={"actual": os.environ["ADMIN_CLAVE_INICIAL"], "nueva": CLAVES["administrador"]},
+                   headers={"x-mcs": "1"})
+        assert r.status_code == 200, r.text
+    admin = _entrar(TestClient(app), "administrador")
+    for rol in ("visualizador", "operador"):
+        r = admin.post("/api/v1/usuarios", json={"usuario": USUARIOS[rol], "nombre": "Prueba " + rol, "rol": rol})
+        assert r.status_code == 201, r.text
+        temporal = r.json()["clave_temporal"]
+        otro = TestClient(app)
+        assert otro.post("/api/v1/auth/ingresar", json={"usuario": USUARIOS[rol], "clave": temporal}).status_code == 200
+        assert otro.post("/api/v1/auth/clave", json={"actual": temporal, "nueva": CLAVES[rol]}, headers={"x-mcs": "1"}).status_code == 200
+    c.cookies.clear()
+
+
+@pytest.fixture(scope="session")
+def admin(cliente):
+    return _entrar(TestClient(app), "administrador")
+
+
+@pytest.fixture(scope="session")
+def visual(cliente):
+    return _entrar(TestClient(app), "visualizador")
+
+
+@pytest.fixture(scope="session")
+def operador(cliente):
+    return _entrar(TestClient(app), "operador")
+
+
+@pytest.fixture
+def anonimo(cliente):
+    # sin sesion (como un celular o un visitante cualquiera)
+    return TestClient(app)
+
+
+def entrar_como(rol):
+    return _entrar(TestClient(app), rol)
+
+
 @pytest.fixture(autouse=True)
-def ordenar():
-    # cada prueba empieza sin limites acumulados y deja la base limpia
-    seguridad.limite_reportes.registros = {}
-    seguridad.limite_fallos.registros = {}
+def ordenar(cliente):
+    # cada prueba empieza sin limites acumulados ni cache, y deja la base limpia
+    for limitador in seguridad.LIMITADORES:
+        limitador.reiniciar()
+    cache.olvidar("")
     limpiar_base()
     yield
     limpiar_base()
+
+
+def enviar(c, **cambios):
+    r = c.post("/api/v1/reportes", json=reporte(**cambios))
+    assert r.status_code in (200, 201), r.text
+    return r.json()["id"]
 
 
 # JPEG reales y diminutos (16x16) para probar fotos: uno limpio, uno con datos EXIF/comentario y uno progresivo

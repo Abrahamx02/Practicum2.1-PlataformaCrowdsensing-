@@ -2,6 +2,48 @@
 
 Formato: `MAYOR.MENOR.PARCHE`. Cada versión dice **qué cambia**, **qué debe hacer el equipo** y **qué se rompe**.
 
+## 5.0.0 · 2026-12-08
+
+Responde a las observaciones de las tutoras al primer avance.
+
+### Qué cambia
+- **Cuentas con contraseña y cuatro roles**: participante (app, sin cuenta), **visualizador de datos** (solo lectura), **operador municipal**
+  (incidencias de corto plazo) y **administrador** (cuentas, zonas, participantes, datos y sistema; ya no ve el tablero ni el mapa de datos).
+  Contraseñas con scrypt, clave temporal que se cambia al entrar, bloqueo tras 5 intentos, sesión JWT en cookie HttpOnly guardada en la base
+  (se cierra al instante), protección CSRF. Se acabaron las tres claves compartidas (`CLAVE_ESCRITURA`, `CLAVE_LECTURA`, `CLAVE_ADMIN`).
+- **Reporte con incidencia**: cada reporte es una incidencia con estado de atención (nuevo, en atención, resuelto, no procede), prioridad e
+  historial con nota y autor. El participante ve en «Mis reportes» si el municipio ya lo atendió. **Informe de incidencias** imprimible y en CSV.
+- **Filtros por zona y tiempo** en todo el panel: periodo (hoy, 7/30/90 días, fechas), zona, hora del día (mañana, tarde, noche), tipo,
+  calidad, atención, prioridad, texto y área del mapa. **Zonas** como polígonos PostGIS (9 sectores iniciales; se suben barrios reales en GeoJSON).
+- **Hasta 5 fotos por reporte** (tabla `fotos` uno a muchos). La cola sin conexión pasa a IndexedDB para que quepan.
+- **Base de datos**: migración 009 (participantes normalizados con borrado en cascada, fotos 1‑N, zonas, usuarios, sesiones, historial,
+  archivo de retención). Guía para **Azure Database for PostgreSQL con 32 GB gratis** (Azure for Students) y plan B Oracle Always Free.
+- **Prolongación de los datos**: respaldo completo desde el panel; archivo de datos antiguos con huella SHA-256 antes de poder borrarlos;
+  limpieza automática de auditoría y sesiones; fotos opcionalmente en almacén S3 (R2/B2).
+- **Escalabilidad**: el panel ya no carga todos los reportes (páginas y mapa por área con agrupación), exportaciones por partes, caché y límites
+  compartibles en Redis (opcional), tiempo máximo por consulta, servidor sin estado (listo para balanceador).
+- **Accesibilidad**: los botones de cada paso quedan siempre visibles (encima del teclado y de las pestañas), aviso «Ver más» cuando la pantalla
+  sigue hacia abajo, el campo en uso se centra, botones de al menos 44 px.
+- **Apps de Android (APK) e iOS (IPA)** con Capacitor, compiladas por GitHub Actions (`.github/workflows/apps.yml`).
+- **Sin demo**: se quitaron los datos de ejemplo, el dataset sintético, la validación v1, la prueba en vivo, la medición de velocidad, el modo
+  presentación y la pestaña Defensa.
+- **Seguridad**: CI con `pip-audit`, `bandit` y `gitleaks`; huellas con llave (HMAC) para IPs y códigos en la auditoría; informe en
+  `docs/INFORME_SEGURIDAD_V5.md`.
+- Consentimiento **v3** (hasta 5 fotos y acceso del personal autorizado del municipio).
+- 118 pruebas de Python y 18 de JavaScript.
+
+### Qué debe hacer el equipo
+- Cambiar las variables: quitar `CLAVE_*` y agregar `SECRETO_APP`, `ADMIN_USUARIO` y `ADMIN_CLAVE_INICIAL` (`scripts/crear-env.ps1` lo hace;
+  en Render, `SECRETO_APP` se genera solo).
+- Crear la base en Azure y cambiar `DATABASE_URL` ([guía](docs/DESPLIEGUE_Y_BASE_DE_DATOS.md)); crear las cuentas del equipo desde el panel.
+- Definir la variable `MCS_SERVIDOR` en GitHub para compilar las apps.
+
+### Qué se rompe
+- El panel pasa de `/admin/` a `/panel/` (la dirección vieja redirige).
+- `POST /reportes` exige `token_participante` y acepta `fotos_base64` (lista); `foto_base64` sigue aceptándose.
+- Ya no existen `/sesion`, `/ejemplos`, `/dataset-sintetico`, `/validar`, `/autoverificacion`, `/rendimiento` ni `POST /calidad`.
+- El código real del participante ya no sale en exportaciones ni en el panel: se usa un seudónimo `P-xxxxxxxx`.
+
 ## 4.1.0 · 2026-11-26
 
 ### Qué cambia

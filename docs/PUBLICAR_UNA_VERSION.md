@@ -11,4 +11,5 @@ une conservando los commits y se marca con una etiqueta.
 5. **Unir con «Create a merge commit»** (no *squash*) y borrar la rama.
 6. **Etiquetar:** `git switch main`, `git pull`, `git tag -a vX.Y.Z -m "Versión X.Y.Z"`, `git push origin vX.Y.Z`.
 7. **Release en GitHub:** *Releases → Draft a new release*, elegir la etiqueta y pegar la sección de ese número del `CHANGELOG.md`.
-8. **Desplegar:** si hay Render conectado, el *push* a `main` redespliega solo. Después, abrir el panel y correr Defensa → Prueba en vivo.
+8. **Desplegar:** si hay Render conectado, el *push* a `main` redespliega solo. Después, abrir el panel (administrador) → Sistema → Seguridad.
+9. **Apps:** la etiqueta lanza sola `Apps moviles` en GitHub Actions y deja el APK y el IPA en la página de la versión (ver `APPS_MOVILES.md`).
