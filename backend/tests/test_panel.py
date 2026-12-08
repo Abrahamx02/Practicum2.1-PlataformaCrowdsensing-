@@ -10,6 +10,8 @@ from backend.tests.conftest import A, E, L, PREFIJO, reporte
 
 JPEG_MINIMO = base64.b64encode(b"\xff\xd8\xff\xe0" + b"0" * 40).decode()
 
+TOKEN = "llave-secreta-de-prueba-0123456789"
+
 
 def test_sesion_cambia_la_clave_por_un_permiso_que_se_puede_anular(cliente):
     r = cliente.post("/api/v1/sesion", headers=A)
@@ -72,21 +74,22 @@ def test_paquete_zip_trae_crudo_depurado_geojson_diccionario_y_huellas(cliente):
 
 def test_el_participante_ve_sus_reportes_y_puede_retirarse(cliente):
     yo = PREFIJO + "yo"
-    cliente.post("/api/v1/reportes", json=reporte(participante_id=yo), headers=E)
-    cliente.post("/api/v1/reportes", json=reporte(participante_id=yo, lat=-2.5, lon=-78.0), headers=E)
-    lista = cliente.get("/api/v1/mis-reportes?participante_id=" + yo, headers=E).json()
+    T = {**E, "x-token-participante": TOKEN}
+    cliente.post("/api/v1/reportes", json=reporte(participante_id=yo, token_participante=TOKEN), headers=E)
+    cliente.post("/api/v1/reportes", json=reporte(participante_id=yo, lat=-2.5, lon=-78.0, token_participante=TOKEN), headers=E)
+    lista = cliente.get("/api/v1/mis-reportes?participante_id=" + yo, headers=T).json()
     assert [x["estado"] for x in lista] == ["descartado", "aceptado"]
     assert any("zona" in c for c in lista[0]["consejos"])
     assert cliente.get("/api/v1/mis-reportes?participante_id=" + yo, headers=L).status_code == 401
-    assert cliente.get("/api/v1/mis-reportes?participante_id=nadie-existe", headers=E).json() == []
-    assert cliente.delete("/api/v1/mis-datos/" + yo, headers=E).json()["reportes_borrados"] == 2
-    assert cliente.get("/api/v1/mis-reportes?participante_id=" + yo, headers=E).json() == []
+    assert cliente.get("/api/v1/mis-reportes?participante_id=nadie-existe", headers=T).status_code == 403
+    assert cliente.delete("/api/v1/mis-datos/" + yo, headers=T).json()["reportes_borrados"] == 2
+    assert cliente.get("/api/v1/mis-reportes?participante_id=" + yo, headers=T).status_code == 403     # ya no existe la llave
 
 
 def test_los_avisos_antifraude_no_se_explican_al_participante(cliente):
     yo = PREFIJO + "raro"
-    cliente.post("/api/v1/reportes", json=reporte(participante_id=yo, lat=-3.99, lon=-79.2), headers=E)       # coordenadas redondeadas
-    lista = cliente.get("/api/v1/mis-reportes?participante_id=" + yo, headers=E).json()
+    cliente.post("/api/v1/reportes", json=reporte(participante_id=yo, lat=-3.99, lon=-79.2, token_participante=TOKEN), headers=E)       # coordenadas redondeadas
+    lista = cliente.get("/api/v1/mis-reportes?participante_id=" + yo, headers={**E, "x-token-participante": TOKEN}).json()
     assert lista[0]["consejos"] == ["El equipo lo va a revisar."]
 
 
@@ -99,7 +102,7 @@ def test_encuesta_calcula_el_indice_y_el_admin_la_ve(cliente):
     resumen = cliente.get("/api/v1/encuestas", headers=A).json()
     assert resumen["respuestas"] >= 1 and 0 <= resumen["indice_medio"] <= 100 and len(resumen["medias"]) == 5
     assert cliente.get("/api/v1/encuestas", headers=L).status_code == 401
-    cliente.delete("/api/v1/mis-datos/" + yo, headers=E)
+    cliente.delete("/api/v1/participantes/" + yo, headers=A)
 
 
 def test_configuracion_publica_no_regala_metas_ni_reglas(cliente):

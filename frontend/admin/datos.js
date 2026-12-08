@@ -38,6 +38,12 @@ export async function urlDeFoto(id) {
   }
   return fotos.get(id);
 }
+export function limpiarDatos() {
+  // al cerrar sesion no se deja nada en memoria: ni fotos ni reportes ni codigos
+  for (const url of fotos.values()) URL.revokeObjectURL(url);
+  fotos.clear();
+  Object.assign(estado, { sesion: "", reportes: [], stats: null, gente: [], capacidad: null, actualizado: 0 });
+}
 export function olvidarFoto(id) { URL.revokeObjectURL(fotos.get(id)); fotos.delete(id); }
 
 export async function bajar(ruta, nombre) {

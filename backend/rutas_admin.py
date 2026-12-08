@@ -14,7 +14,7 @@ from backend.base import conexion
 from backend.config import CONFIG
 from backend.esquemas import ReporteNuevo, ResultadoCalidad
 from backend.fotos import revisar_foto
-from backend import autoverificacion, ejemplos, seguridad
+from backend import autoverificacion, ejemplos, mapa, paquete, rendimiento, seguridad
 from backend.seguridad import exigir_admin, exigir_clave_admin, ip_del_cliente
 
 router = APIRouter(tags=["Administrador"])
@@ -47,6 +47,8 @@ async def importar(request: Request, rol: str = Depends(exigir_admin)):
         raise HTTPException(status_code=400, detail="El archivo debe ser un CSV en UTF-8")
     lector = csv.DictReader(io.StringIO(texto))
     buenos = 0
+    repetidos = 0
+    numero = 1
     errores = []
     with conexion() as con:
         for numero, fila in enumerate(lector, start=2):      # la fila 1 es el encabezado
@@ -56,15 +58,18 @@ async def importar(request: Request, rol: str = Depends(exigir_admin)):
                 datos = ReporteNuevo(**fila)
                 # cada fila en su propia "transaccion pequena": si una falla, las demas siguen
                 with con.transaction():
-                    repositorio.guardar_reporte(con, datos, revisar_foto(datos.foto_base64), recibido)
-                buenos += 1
+                    _, creado = repositorio.guardar_reporte(con, datos, revisar_foto(datos.foto_base64), recibido)
+                if creado:
+                    buenos += 1
+                else:
+                    repetidos += 1          # ya estaba (mismo id_cliente): no se duplica y no cuenta como importado
             except Exception as error:
                 if len(errores) < 20:
                     errores.append({"fila": numero, "motivo": str(error).splitlines()[0][:120]})
         repositorio.registrar_evento(con, rol, "importar", str(buenos) + " importados", ip_del_cliente(request))
         if buenos:
             repositorio.recalcular_calidad(con)       # deja los duplicados en el orden correcto
-    return {"importados": buenos, "rechazados": numero - 1 - buenos if buenos or errores else 0, "errores": errores}
+    return {"importados": buenos, "ya_existian": repetidos, "rechazados": max(0, numero - 1 - buenos - repetidos), "errores": errores}
 
 
 @router.post("/calidad")
@@ -110,7 +115,9 @@ def ver_foto(foto_id: Annotated[int, Path(ge=1, le=2147483647)], rol: str = Depe
         fila = repositorio.obtener_foto(con, foto_id)
     if fila is None:
         raise HTTPException(status_code=404, detail="No existe esa foto")
-    return Response(content=bytes(fila[1]), media_type=fila[0], headers={"Cache-Control": "no-store"})
+    # la foto se sirve como imagen y nada mas: sin adivinar el tipo, sin scripts y sin poder incrustarse en otras paginas
+    return Response(content=bytes(fila[1]), media_type="image/jpeg", headers={
+        "Cache-Control": "no-store", "Content-Security-Policy": "default-src 'none'; sandbox", "Content-Disposition": "inline; filename=foto.jpg"})
 
 
 @router.delete("/fotos/{foto_id}")
@@ -213,8 +220,13 @@ def revision_de_seguridad(request: Request, rol: str = Depends(exigir_admin)):
     punto("Límite de envíos", "ok", str(seguridad.limite_reportes.maximo) + " reportes por minuto por conexión; las claves malas se bloquean tras " + str(seguridad.limite_fallos.maximo) + " intentos.")
     detras = bool(request.headers.get("x-forwarded-for") or request.headers.get("cf-connecting-ip"))
     punto("Identificar a cada visitante", "aviso" if detras and not seguridad.CONFIAR_EN_PROXY else "ok",
-          "Estás detrás de un túnel o proxy pero no se confía en él: todos comparten el mismo límite. Activa CONFIAR_EN_PROXY=1 en el .env."
+          "Llegan cabeceras de proxy o túnel pero no se confía en ellas: todos comparten el mismo límite. Si de verdad hay un túnel o proxy tuyo delante (Cloudflare, Render), pon CONFIAR_EN_PROXY=1 en el .env; si no, déjalo en 0."
           if detras and not seguridad.CONFIAR_EN_PROXY else "Cada visitante se cuenta por separado.")
+    from backend.config import CARTO_API_KEY, MAPA_RESPALDO_OSM
+    punto("Mapa de fondo", "ok" if CARTO_API_KEY else "aviso" if MAPA_RESPALDO_OSM else "alerta",
+          "Llave de CARTO configurada en el servidor (el navegador no la ve)." if CARTO_API_KEY else
+          "Falta CARTO_API_KEY en el .env: el mapa usa OpenStreetMap de respaldo. Pide la llave gratis en carto.com/basemaps/apikey." if MAPA_RESPALDO_OSM else
+          "Sin llave de CARTO y con el respaldo apagado: el mapa saldrá sin fondo.")
     fallos = seguridad.fallos_ultima_hora()
     punto("Intentos con clave incorrecta (última hora)", "ok" if fallos == 0 else "aviso" if fallos < 10 else "alerta",
           "Ninguno." if fallos == 0 else str(fallos) + " intentos. Si no fuiste tú, cambia las claves.")
@@ -229,6 +241,26 @@ def revision_de_seguridad(request: Request, rol: str = Depends(exigir_admin)):
     punto("Espacio de la base de datos", "ok" if uso < CONFIG["capacidad"]["aviso_porcentaje"] else "aviso", str(uso) + " % del plan gratuito.")
     punto("Permiso del panel", "ok", "Dura " + str(seguridad.SESION_HORAS) + " horas y se anula al cerrar sesión. La clave no se guarda en el navegador.")
     return {"puntos": puntos, "alertas": sum(p["nivel"] == "alerta" for p in puntos), "avisos": sum(p["nivel"] == "aviso" for p in puntos)}
+
+
+@router.get("/mapa-estado")
+def estado_del_mapa(rol: str = Depends(exigir_admin)):
+    # prueba real: pide un mosaico a CARTO (y a OpenStreetMap) y cuenta cuanto tardo y por que falla
+    return mapa.diagnosticar()
+
+
+class PedidoMedicion(BaseModel):
+    cantidad: int = Field(default=100, ge=20, le=500)
+
+
+@router.post("/rendimiento")
+def medir_velocidad(cuerpo: PedidoMedicion, request: Request, rol: str = Depends(exigir_admin)):
+    # reemplaza al viejo script de prueba de carga: todo se deshace al final, no deja datos
+    with conexion() as con:
+        resultado = rendimiento.medir(con, cuerpo.cantidad)
+    with conexion() as con:
+        repositorio.registrar_evento(con, rol, "medir_velocidad", str(cuerpo.cantidad) + " envíos de prueba", ip_del_cliente(request))
+    return resultado
 
 
 @router.get("/especificacion")
@@ -262,6 +294,20 @@ def quitar_ejemplos(request: Request, rol: str = Depends(exigir_admin)):
         borrados = ejemplos.borrar(con)
         repositorio.registrar_evento(con, rol, "quitar_ejemplos", str(borrados) + " reportes", ip_del_cliente(request))
     return {"borrados": borrados}
+
+
+@router.get("/encuestas.csv")
+def encuestas_csv(rol: str = Depends(exigir_admin)):
+    # respuestas de la encuesta de experiencia para el informe de usabilidad; el participante sale como huella (no como codigo)
+    import csv, io
+    with conexion() as con:
+        filas = repositorio.todas_las_encuestas(con)
+    salida = io.StringIO()
+    escritor = csv.writer(salida)
+    escritor.writerow(["participante", "fecha", "p1_facil", "p2_pensar_mucho", "p3_ubicacion", "p4_volveria", "p5_confusa", "indice_0_a_100", "comentario"])
+    for f in filas:
+        escritor.writerow([repositorio.huella(f["participante_id"]), f["creada_en"].isoformat()] + list(f["respuestas"]) + [f["indice"], paquete.neutralizar(f["comentario"])])
+    return Response(content="\ufeff" + salida.getvalue(), media_type="text/csv", headers={"Content-Disposition": "attachment; filename=encuesta_experiencia.csv"})
 
 
 @router.get("/encuestas")

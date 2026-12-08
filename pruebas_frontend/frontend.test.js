@@ -143,3 +143,21 @@ test("\"Otro\" sin texto ni foto da error; con una de las dos, no", () => {
   assert.equal(errorDeContenido("otro", "", true, 8), "");
   assert.equal(errorDeContenido("bache", "", false, 8), "");
 });
+
+// ---------- version 4.1: llave secreta del celular y envio con llave ----------
+import { crearTokenParticipante } from "../frontend/js/utilidades.js";
+
+test("la llave del celular tiene 32 letras/numeros y no se repite", () => {
+  const a = crearTokenParticipante(), b = crearTokenParticipante();
+  assert.match(a, /^[0-9a-f]{32}$/);
+  assert.notEqual(a, b);
+});
+
+test("enviarReporte agrega la llave al enviar y respeta la que ya trae", async () => {
+  const cuerpos = [];
+  globalThis.fetch = async (url, opciones) => { cuerpos.push(JSON.parse(opciones.body)); return { ok: true, json: async () => ({ id: 1 }) }; };
+  await enviarReporte({ categoria: "bache" }, "clave", "llave-del-celular-123456");
+  await enviarReporte({ categoria: "bache", token_participante: "ya-traia-su-llave-123456" }, "clave", "otra-llave-1234567890");
+  assert.equal(cuerpos[0].token_participante, "llave-del-celular-123456");
+  assert.equal(cuerpos[1].token_participante, "ya-traia-su-llave-123456");
+});

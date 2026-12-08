@@ -2,6 +2,7 @@
 import base64
 import hashlib
 import hmac
+import ipaddress
 import json
 import os
 import secrets
@@ -48,6 +49,7 @@ class Limitador:
 limite_reportes = Limitador(int(os.getenv("LIMITE_REPORTES_POR_MINUTO", config.LIMITES["reportes_por_minuto_por_ip"])), 60)
 limite_fallos = Limitador(config.LIMITES["fallos_de_clave_por_minuto"], 60)
 limite_similares = Limitador(60, 60)      # la consulta de "reportes parecidos" tambien se limita por IP
+limite_mapa = Limitador(1200, 60)         # mosaicos del mapa por IP y por minuto (un mapa a pantalla completa pide unos 20 al moverse)
 
 
 # Solo se confia en X-Forwarded-For si el servidor esta detras de un proxy conocido (Render). Si no, cualquiera
@@ -58,7 +60,11 @@ CONFIAR_EN_PROXY = os.getenv("CONFIAR_EN_PROXY", "0") == "1"
 def ip_del_cliente(request: Request):
     reenviada = request.headers.get("x-forwarded-for", "")
     if CONFIAR_EN_PROXY and reenviada:
-        return reenviada.split(",")[-1].strip()
+        # solo se acepta si de verdad es una direccion IP: asi nadie mete texto raro en los registros ni en el limitador
+        try:
+            return str(ipaddress.ip_address(reenviada.split(",")[-1].strip()))
+        except ValueError:
+            pass
     return request.client.host if request.client else "desconocida"
 
 
@@ -66,7 +72,7 @@ def ip_del_cliente(request: Request):
 # El panel no guarda la clave de administrador en el navegador: la cambia por un permiso que vence (8 horas) y se puede
 # anular al cerrar sesion. El permiso va firmado con una llave derivada de CLAVE_ADMIN (si la clave cambia, todos vencen).
 SESION_HORAS = 8
-revocadas = set()
+revocadas = {}      # firma del permiso anulado -> cuando vence (solo se guardan permisos validos; los vencidos se limpian)
 fallos_recientes = deque(maxlen=500)      # (hora, huella de la IP) de cada clave incorrecta, para el panel de seguridad
 
 
@@ -97,10 +103,24 @@ def leer_sesion(token):
 
 
 def anular_sesion(token):
-    if token and "." in token:
-        revocadas.add(token.split(".", 1)[1])
-        if len(revocadas) > 5000:
-            revocadas.clear()
+    # solo se anota un permiso que sea autentico y siga vigente; antes se aceptaba cualquier texto y, al llegar a 5000,
+    # se borraba la lista entera (lo que habria "revivido" los permisos ya cerrados)
+    if not token or "." not in token:
+        return
+    try:
+        cuerpo, firma = token.split(".", 1)
+        if not hmac.compare_digest(firma, _firma(cuerpo)):
+            return
+        vence = json.loads(base64.urlsafe_b64decode(cuerpo + "=" * (-len(cuerpo) % 4)))["e"]
+    except Exception:
+        return
+    ahora = time.time()
+    if vence <= ahora:
+        return
+    revocadas[firma] = vence
+    if len(revocadas) > 5000:
+        for f in [f for f, e in revocadas.items() if e <= ahora]:
+            del revocadas[f]
 
 
 def fallos_ultima_hora():
@@ -167,7 +187,7 @@ CABECERAS = {
 }
 
 # la pagina solo carga archivos de su propio sitio
-# img-src incluye los mosaicos del mapa del panel (CARTO, datos de OpenStreetMap); no se permite ningun script externo
-CSP = ("default-src 'self'; img-src 'self' data: blob: https://*.basemaps.cartocdn.com; style-src 'self'; script-src 'self'; "
+# los mosaicos del mapa tambien salen de este mismo sitio (/api/v1/mapa): ninguna imagen ni script viene de otro dominio
+CSP = ("default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; "
        "connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; "
        "form-action 'self'; frame-ancestors 'none'")

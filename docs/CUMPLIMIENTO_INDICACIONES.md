@@ -1,7 +1,7 @@
 # Cumplimiento de las indicaciones del grupo de investigación
 
 Referencia: `Practicum_MCS_Indicaciones.pptx` y el PDF del Prácticum. Lo técnico se comprueba automáticamente con
-`backend/tests/test_cumplimiento.py` (corre en `python tareas.py probar` y en cada Pull Request). **Este cuadro se revisa en cada versión nueva.**
+`backend/tests/test_cumplimiento.py` (corre con `python -m pytest` y en cada Pull Request). **Este cuadro se revisa en cada versión nueva.**
 
 Estados: **Cubierto** (hay código y prueba) · **Parcial** (hay avance; falta algo que depende del equipo o del piloto) · **Pendiente** (lo hace el equipo).
 
@@ -16,7 +16,7 @@ Estados: **Cubierto** (hay código y prueba) · **Parcial** (hay avance; falta a
 | No se recolectan datos personales | Cubierto | `test_no_se_guardan_datos_personales` |
 | API REST y base geoespacial (PostgreSQL + PostGIS) con validaciones | Cubierto | `backend/`, `esquemas.py`, tests de validación |
 | Roles de acceso (y sesión con vencimiento para el panel) | Cubierto (3 roles) | `seguridad.py`, `test_roles_separados`, `test_panel.py` |
-| Importar y exportar (CSV y GeoJSON), exportaciones versionadas | Cubierto | `rutas_datos.py`, `analisis/exportar_version.py` |
+| Importar y exportar (CSV y GeoJSON), exportaciones versionadas | Cubierto | `rutas_datos.py` y Sistema → Datos (paquete ZIP con huellas) |
 | Módulo de calidad: seis dimensiones, puntaje 0-100, estado aceptar / revisar / descartar, calculado al llegar cada reporte | Cubierto | `backend/calidad.py`, panel → Calidad, `test_calidad_integrada.py` |
 | Dashboard geoespacial con mapas, filtros e indicadores | Cubierto | Panel → Inicio, Mapa, Reportes, Calidad (`frontend/admin/`) |
 | Derecho a retirarse | Cubierto | El participante se retira solo desde Ayuda (`DELETE /mis-datos/{codigo}`); el administrador también (Participantes) |
@@ -40,3 +40,6 @@ Estados: **Cubierto** (hay código y prueba) · **Parcial** (hay avance; falta a
 | Guía de despliegue y documentación de la API | Cubierto | `render.yaml`, `docs/openapi.json`, panel → Sistema → API |
 | Informe del piloto con datos reales | Cubierto (borrador automático) | Panel → Defensa → Informe del piloto |
 | Informe técnico, presentación y demostración en vivo | Pendiente | Guion en `docs/GUION_DEFENSA.md`; el informe técnico lo escribe el equipo al cerrar el piloto |
+
+## Scripts de validación v1 (diapositiva 13, Estudiante 3)
+Cubierto dentro del panel: Calidad → «Validación v1» (descarga un dataset sintético con errores a propósito y califica cualquier CSV con las mismas reglas del servidor, sin guardar nada). Código: `backend/validacion.py`, pruebas en `test_seguridad_v41.py`.

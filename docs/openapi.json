@@ -3,7 +3,7 @@
   "info": {
     "title": "MCS Loja",
     "description": "\nAPI del prototipo de **Mobile Crowdsensing** para analítica urbana en Loja.\n\nRoles (clave en el encabezado `x-clave`): **participante** (enviar reportes), **analista** (leer y exportar) y **administrador** (todo).\n",
-    "version": "4.0.0"
+    "version": "4.1.0"
   },
   "paths": {
     "/api/v1/salud": {
@@ -13,12 +13,34 @@
         ],
         "summary": "Salud",
         "operationId": "salud_api_v1_salud_get",
+        "parameters": [
+          {
+            "name": "base",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Base"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
               }
             }
           }
@@ -114,12 +136,6 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "bache",
-                    "luminaria_danada",
-                    "basura",
-                    "otro"
-                  ],
                   "type": "string"
                 },
                 {
@@ -388,6 +404,22 @@
             }
           },
           {
+            "name": "x-token-participante",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Token-Participante"
+            }
+          },
+          {
             "name": "x-clave",
             "in": "header",
             "required": false,
@@ -442,6 +474,22 @@
               "type": "string",
               "pattern": "^[A-Za-z0-9_-]{3,40}$",
               "title": "Participante Id"
+            }
+          },
+          {
+            "name": "x-token-participante",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Token-Participante"
             }
           },
           {
@@ -923,6 +971,162 @@
         ],
         "summary": "Exportar Csv",
         "operationId": "exportar_csv_api_v1_exportar_csv_get",
+        "parameters": [
+          {
+            "name": "x-clave",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Clave"
+            }
+          },
+          {
+            "name": "x-sesion",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Sesion"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dataset-sintetico": {
+      "get": {
+        "tags": [
+          "Analista"
+        ],
+        "summary": "Dataset Sintetico",
+        "operationId": "dataset_sintetico_api_v1_dataset_sintetico_get",
+        "parameters": [
+          {
+            "name": "cantidad",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2000,
+              "minimum": 20,
+              "default": 300,
+              "title": "Cantidad"
+            }
+          },
+          {
+            "name": "semilla",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2147483648,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Semilla"
+            }
+          },
+          {
+            "name": "x-clave",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Clave"
+            }
+          },
+          {
+            "name": "x-sesion",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Sesion"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/validar": {
+      "post": {
+        "tags": [
+          "Analista"
+        ],
+        "summary": "Validar",
+        "operationId": "validar_api_v1_validar_post",
         "parameters": [
           {
             "name": "x-clave",
@@ -2055,6 +2259,142 @@
         }
       }
     },
+    "/api/v1/mapa-estado": {
+      "get": {
+        "tags": [
+          "Administrador"
+        ],
+        "summary": "Estado Del Mapa",
+        "operationId": "estado_del_mapa_api_v1_mapa_estado_get",
+        "parameters": [
+          {
+            "name": "x-clave",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Clave"
+            }
+          },
+          {
+            "name": "x-sesion",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Sesion"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rendimiento": {
+      "post": {
+        "tags": [
+          "Administrador"
+        ],
+        "summary": "Medir Velocidad",
+        "operationId": "medir_velocidad_api_v1_rendimiento_post",
+        "parameters": [
+          {
+            "name": "x-clave",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Clave"
+            }
+          },
+          {
+            "name": "x-sesion",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Sesion"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoMedicion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/especificacion": {
       "get": {
         "tags": [
@@ -2315,6 +2655,69 @@
         }
       }
     },
+    "/api/v1/encuestas.csv": {
+      "get": {
+        "tags": [
+          "Administrador"
+        ],
+        "summary": "Encuestas Csv",
+        "operationId": "encuestas_csv_api_v1_encuestas_csv_get",
+        "parameters": [
+          {
+            "name": "x-clave",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Clave"
+            }
+          },
+          {
+            "name": "x-sesion",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Sesion"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/encuestas": {
       "get": {
         "tags": [
@@ -2421,6 +2824,18 @@
             "maxLength": 280,
             "title": "Comentario",
             "default": ""
+          },
+          "token_participante": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{16,128}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token Participante"
           }
         },
         "type": "object",
@@ -2455,6 +2870,19 @@
         },
         "type": "object",
         "title": "PedidoEjemplos"
+      },
+      "PedidoMedicion": {
+        "properties": {
+          "cantidad": {
+            "type": "integer",
+            "maximum": 500.0,
+            "minimum": 20.0,
+            "title": "Cantidad",
+            "default": 100
+          }
+        },
+        "type": "object",
+        "title": "PedidoMedicion"
       },
       "ReporteNuevo": {
         "properties": {
@@ -2545,7 +2973,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 700000
+                "maxLength": 666766
               },
               {
                 "type": "null"
@@ -2570,6 +2998,18 @@
               }
             ],
             "title": "Velocidad Ms"
+          },
+          "token_participante": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{16,128}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token Participante"
           }
         },
         "type": "object",
@@ -2587,6 +3027,8 @@
         "properties": {
           "id": {
             "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
             "title": "Id"
           },
           "puntaje_calidad": {

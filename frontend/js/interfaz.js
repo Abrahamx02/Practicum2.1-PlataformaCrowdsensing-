@@ -10,6 +10,7 @@ export function el(etiqueta, atributos, ...hijos) {
     if (valor === false || valor == null) continue;
     if (clave === "class") nodo.className = valor;
     else if (clave === "text") nodo.textContent = valor;
+    else if (clave === "style") nodo.style.cssText = valor;      // por CSSOM: setAttribute("style") lo bloquea la politica de contenido del sitio
     else if (clave.startsWith("on")) nodo.addEventListener(clave.slice(2), valor);
     else nodo.setAttribute(clave, valor === true ? "" : valor);
   }

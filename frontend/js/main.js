@@ -6,7 +6,7 @@ import { ErrorUbicacion, obtenerMejorUbicacion } from "./ubicacion.js";
 import { crearMinimapa } from "./minimapa.js";
 import { botonTema } from "./interfaz.js";
 import { iniciarParticipante } from "./participante.js";
-import { crearCodigoParticipante, crearUuid, dentroDeZona, detectarPlataforma, errorDeContenido, formatearBytes, guardarJson,
+import { crearCodigoParticipante, crearTokenParticipante, crearUuid, dentroDeZona, detectarPlataforma, errorDeContenido, formatearBytes, guardarJson,
          leerJson, nivelDePrecision } from "./utilidades.js";
 
 const CONFIG_POR_DEFECTO = {
@@ -36,6 +36,15 @@ async function cargarConfiguracion() {
   } catch (e) {
     // sin internet: se usa la copia guardada o la de por defecto
   }
+}
+
+function tokenDeParticipante() {
+  let token = leerJson("mcs.token", null);
+  if (typeof token !== "string" || token.length < 16) {
+    token = crearTokenParticipante();
+    guardarJson("mcs.token", token);
+  }
+  return token;
 }
 
 function codigoDeParticipante() {
@@ -325,12 +334,12 @@ function armarReporte() {
 
 async function enviarConReintentoDeClave(datos) {
   try {
-    return await enviarReporte(datos, estado.config.clave_formulario);
+    return await enviarReporte(datos, estado.config.clave_formulario, tokenDeParticipante());
   } catch (error) {
     if (error instanceof ErrorApi && error.estado === 401 && navigator.onLine) {
       // la clave del formulario pudo cambiar: se pide la configuracion de nuevo y se reintenta una vez
       await cargarConfiguracion();
-      return await enviarReporte(datos, estado.config.clave_formulario);
+      return await enviarReporte(datos, estado.config.clave_formulario, tokenDeParticipante());
     }
     throw error;
   }
@@ -410,7 +419,7 @@ function reiniciarFormulario() {
 async function vaciarPendientes() {
   if (!navigator.onLine || leerPendientes().length === 0) { actualizarRed(); return; }
   await cargarConfiguracion();
-  await enviarPendientes((datos) => enviarReporte(datos, estado.config.clave_formulario));
+  await enviarPendientes((datos) => enviarReporte(datos, estado.config.clave_formulario, tokenDeParticipante()));
   actualizarRed();
 }
 
@@ -438,8 +447,9 @@ async function iniciar() {
   const codigo = codigoDeParticipante();
   $("boton-tema").replaceWith(botonTema());
   participante = iniciarParticipante({
-    config: () => estado.config, codigo: codigoDeParticipante, pendientes: () => leerPendientes().length, irA,
-    olvidarCodigo: () => { try { localStorage.removeItem("mcs.participante"); localStorage.removeItem("mcs.pendientes.v3"); } catch (e) { /* sin permiso */ } },
+    config: () => estado.config, codigo: codigoDeParticipante, token: tokenDeParticipante, pendientes: () => leerPendientes().length, irA,
+    restaurar: (codigo, token) => { guardarJson("mcs.participante", codigo); guardarJson("mcs.token", token); },
+    olvidarCodigo: () => { try { localStorage.removeItem("mcs.participante"); localStorage.removeItem("mcs.token"); localStorage.removeItem("mcs.pendientes.v3"); } catch (e) { /* sin permiso */ } },
   });
   document.querySelectorAll(".pestanas button").forEach((b) => b.addEventListener("click", () => irA(b.dataset.vista)));
   $("ver-mis").addEventListener("click", () => irA("mis"));

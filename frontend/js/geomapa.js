@@ -1,3 +1,5 @@
+import { aviso } from "./interfaz.js";
+
 // Matematica y mosaicos del mapa (la usan el mapa del panel y el mini mapa del formulario). Sin librerias externas.
 export const TILE = 256;
 
@@ -13,7 +15,14 @@ export function aGeo(x, y, z) {
 // metros por pixel en una latitud y un zoom (para dibujar el circulo de precision)
 export const metrosPorPixel = (lat, z) => 156543.03392 * Math.cos(lat * Math.PI / 180) / 2 ** z;
 
-export const temaMapa = () => (document.documentElement.dataset.tema === "oscuro" ? "dark" : "light");
+export const temaMapa = () => (document.documentElement.dataset.tema === "oscuro" ? "oscuro" : "claro");
+
+// Los mosaicos se piden a ESTE servidor (/api/v1/mapa/...), que los trae de CARTO con la llave guardada en el .env
+// (o de OpenStreetMap si CARTO falla). El navegador nunca ve la llave. Si no llega ninguno, se avisa una sola vez.
+let avisoDado = false, fallos = 0;
+function mosaicoFallo() {
+  if (++fallos >= 3 && !avisoDado) { avisoDado = true; aviso("El fondo del mapa no cargó. Los puntos y la zona se ven igual.", "error"); }
+}
 
 export function crearMosaico(tx, ty, z) {
   const n = 2 ** z, x = ((tx % n) + n) % n;
@@ -23,9 +32,9 @@ export function crearMosaico(tx, ty, z) {
   img.width = img.height = TILE;
   img.draggable = false;
   img.decoding = "async";
-  img.setAttribute("referrerpolicy", "origin");      // los mosaicos piden saber de que sitio vienen
-  img.addEventListener("load", () => img.classList.add("listo"));
-  img.src = "https://" + "abcd"[(tx + ty) & 3] + ".basemaps.cartocdn.com/" + temaMapa() + "_all/" + z + "/" + x + "/" + ty + (window.devicePixelRatio > 1 ? "@2x" : "") + ".png";
+  img.addEventListener("load", () => { img.classList.add("listo"); fallos = 0; });
+  img.addEventListener("error", mosaicoFallo);
+  img.src = "/api/v1/mapa/" + temaMapa() + "/" + z + "/" + x + "/" + ty + ".png" + (window.devicePixelRatio > 1 ? "?r=2" : "");
   return img;
 }
 

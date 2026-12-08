@@ -3,7 +3,7 @@
 ## Portabilidad (versión móvil u otros clientes)
 
 El servidor no sabe nada del formulario: solo expone una **API versionada y documentada** (`/api/v1`, especificación en `docs/openapi.json`,
-generada con `python tareas.py openapi`). Cualquier cliente puede usarla.
+la versión viva se descarga en el panel: Sistema → API). Cualquier cliente puede usarla.
 
 | Camino | Esfuerzo | Cómo |
 |---|---|---|
@@ -25,7 +25,7 @@ pesar 60 a 200 KB.
 | Todos con foto de 100 KB | unos 9 500 |
 | Meta del piloto (300 observaciones, fotos en la mitad) | menos del 3 % |
 
-Medir lo real: `python tareas.py capacidad` o el panel de administración (muestra uso, nivel de aviso y reportes restantes estimados). El estimado es prudente: mientras hay pocos datos supone que el 30 % de los reportes lleva una foto de 100 KB, y se afina solo con los datos reales.
+Medir lo real: el panel de administración (Sistema → Servidor) (muestra uso, nivel de aviso y reportes restantes estimados). El estimado es prudente: mientras hay pocos datos supone que el 30 % de los reportes lleva una foto de 100 KB, y se afina solo con los datos reales.
 Los límites de los planes gratuitos cambian: revísalos al crear cuentas y cada vez que el panel avise.
 
 ### Si algún día se acerca el límite (escalera, de menos a más trabajo)
@@ -43,5 +43,5 @@ PostgreSQL con PostGIS, y la capa `repositorio.py` es el único lugar con SQL.
 
 ### Rendimiento (qué ya está resuelto)
 - *Pool* de conexiones, respuestas comprimidas (gzip), paginación, índices por fecha/categoría/estado/ubicación.
-- Cifras del servidor: prueba de carga en una máquina de desarrollo con base local: ~275 reportes por segundo con 12 envíos simultáneos (mediana 39 ms, p95 89 ms). Con Neon en la nube se suma la latencia de red (decenas de ms por consulta) y el servicio gratuito de Render tarda ~1 min en despertar tras 15 min sin uso. Medir en tu entorno: `python analisis/prueba_carga.py`.
+- Cifras del servidor: prueba de carga en una máquina de desarrollo con base local: ~275 reportes por segundo con 12 envíos simultáneos (mediana 39 ms, p95 89 ms). Con Neon en la nube se suma la latencia de red (decenas de ms por consulta) y el servicio gratuito de Render tarda ~1 min en despertar tras 15 min sin uso. Medir en tu entorno: panel → Sistema → Servidor → «Medir velocidad» (envíos de prueba uno tras otro, incluida la base real; se deshacen al terminar).
 - Calidad: 20 000 reportes en ~1,5 s.

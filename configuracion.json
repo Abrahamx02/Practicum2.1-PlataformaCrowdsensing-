@@ -1,5 +1,5 @@
 {
-  "version_api": "4.0.0",
+  "version_api": "4.1.0",
   "categorias": [
     {
       "id": "bache",
@@ -28,6 +28,11 @@
     "lat_max": -3.975,
     "lon_min": -79.22,
     "lon_max": -79.185
+  },
+  "mapa": {
+    "zoom_min": 11,
+    "zoom_max": 19,
+    "margen_grados": 0.3
   },
   "captura": {
     "max_descripcion": 280,

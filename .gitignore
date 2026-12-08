@@ -12,9 +12,6 @@ __pycache__/
 node_modules/
 
 # Datos y archivos generados
-analisis/datos/crudo*.csv
-analisis/datos/exportaciones/
-analisis/datos/fotos_para_revisar/
 *.dump
 *.sql.gz
 observatorio_loja_*.zip

@@ -67,8 +67,6 @@ def construir_zip(filas, fotos=None, publico=False):
         "reportes_" + sello + ".geojson": json.dumps(a_geojson(filas), default=str, ensure_ascii=False).encode("utf-8"),
         "diccionario_datos.md": diccionario.a_markdown().encode("utf-8"),
     }
-    for id_foto, datos in (fotos or []):
-        archivos["fotos/foto_" + str(id_foto) + ".jpg"] = bytes(datos)
     cal = CONFIG["calidad"]
     manifiesto = {
         "version": CONFIG["version_api"], "generado_en": ahora.isoformat(), "reportes": len(filas), "reportes_depurados": len(depurados(filas)),
@@ -78,9 +76,15 @@ def construir_zip(filas, fotos=None, publico=False):
         "version_publicable": publico,
         "sin": ["códigos reales de participante (reemplazados por P01, P02...)", "navegador", "fotos"] if publico else [],
     }
-    archivos["manifiesto.json"] = json.dumps(manifiesto, indent=2, ensure_ascii=False).encode("utf-8")
     salida = io.BytesIO()
     with zipfile.ZipFile(salida, "w", zipfile.ZIP_DEFLATED) as zip_:
         for nombre, contenido in archivos.items():
             zip_.writestr(nombre, contenido)
+        # las fotos entran de a una (sin comprimir: un JPEG ya viene comprimido) y quedan anotadas en el manifiesto con su huella
+        for id_foto, datos in (fotos or []):
+            crudo = bytes(datos)
+            ruta = "fotos/foto_" + str(id_foto) + ".jpg"
+            manifiesto["archivos"][ruta] = {"bytes": len(crudo), "sha256": hashlib.sha256(crudo).hexdigest()}
+            zip_.writestr(ruta, crudo, compress_type=zipfile.ZIP_STORED)
+        zip_.writestr("manifiesto.json", json.dumps(manifiesto, indent=2, ensure_ascii=False).encode("utf-8"))
     return salida.getvalue(), "observatorio_loja_" + sello + ".zip"

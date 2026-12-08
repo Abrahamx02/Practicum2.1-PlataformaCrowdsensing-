@@ -1,8 +1,8 @@
 import base64
 
-from backend.tests.conftest import A, E, L, PREFIJO, reporte
+from backend.tests.conftest import JPEG_B64, A, E, L, PREFIJO, reporte
 
-JPEG = base64.b64encode(b"\xff\xd8\xff\xe0" + b"0" * 40).decode()
+JPEG = JPEG_B64
 
 
 def test_importar_acepta_las_buenas_y_cuenta_las_malas(cliente):

@@ -1,6 +1,6 @@
 # Observatorio urbano · Loja (MCS Loja)
 
-![Pruebas](https://github.com/Abrahamx02/Practicum2.1-PlataformaCrowdsensing-/actions/workflows/ci.yml/badge.svg) ![Versión](https://img.shields.io/badge/versi%C3%B3n-4.0.0-blue) ![Python](https://img.shields.io/badge/python-3.12-blue)
+![Pruebas](https://github.com/Abrahamx02/Practicum2.1-PlataformaCrowdsensing-/actions/workflows/ci.yml/badge.svg) ![Versión](https://img.shields.io/badge/versi%C3%B3n-4.1.0-blue) ![Python](https://img.shields.io/badge/python-3.12-blue)
 
 Prototipo de plataforma de **Mobile Crowdsensing** para analítica urbana (Prácticum 2.1, UTPL).
 Las personas reportan problemas de la ciudad desde el celular (con ubicación y foto opcional); el sistema guarda los reportes,
@@ -15,20 +15,27 @@ Equipo: Emilio Cueva, Abraham Ayala y Carlos Correa.
 | App del participante (PWA, funciona sin internet): Reportar, Mis reportes y Ayuda; modo claro y oscuro | Participante | `http://127.0.0.1:8000/` |
 | **Panel del equipo**: Inicio, Mapa, Reportes, Calidad, Participantes, Sistema y Defensa | Administrador | `http://127.0.0.1:8000/admin/` |
 | API REST versionada (`/api/v1`); su documentación se ve dentro del panel (Sistema → API) | Programadores y otras apps | — |
-| Comandos del proyecto | Equipo | `python tareas.py` |
+| Mapa de fondo (CARTO, con respaldo de OpenStreetMap) | Todos | Lo sirve el propio servidor: `/api/v1/mapa/...` |
 
-No hay pantallas aparte en Python: el dashboard, el control de calidad, la prueba del sistema, el informe del piloto y la ficha del
-dataset viven dentro del panel. La carpeta `analisis/` conserva los scripts de validación v1 en pandas (para analizar un CSV fuera del servidor). Las seis dimensiones, los pesos y los umbrales son los mismos que en el servidor (`backend/calidad.py`); difiere en dos cosas: aquí una descripción vacía cuenta como dato faltante y no se calculan las señales de confianza.
+No hay scripts ni pantallas aparte: el dashboard, el control de calidad, la prueba del sistema, la medición de velocidad, la descarga de
+datos y fotos, el informe del piloto y la ficha del dataset viven **dentro del panel**. Las seis dimensiones de calidad, los pesos y los
+umbrales están en `backend/calidad.py` y `configuracion.json`.
 
 ## Empezar con Docker (lo más fácil)
 
 ```
-python tareas.py crear-env            (crea .env con tres claves nuevas al azar)
+powershell -ExecutionPolicy Bypass -File scripts\crear-env.ps1     (Windows: crea .env con claves nuevas y pide tu llave de CARTO)
 docker compose up --build
 ```
 
+En Mac/Linux: `cp .env.example .env` y completa las tres claves (`python -c "import secrets;print(secrets.token_urlsafe(18))"`).
 Abre `http://127.0.0.1:8000/admin/` y entra con `CLAVE_ADMIN`. Las tablas se crean solas (migraciones automáticas).
 Para probar desde un celular, usa un túnel HTTPS (el GPS y la cámara lo exigen):  `cloudflared tunnel --url http://localhost:8000`.
+
+### El mapa de fondo
+CARTO exige una llave gratuita ([carto.com/basemaps/apikey](https://carto.com/basemaps/apikey)). Ponla en `.env` como `CARTO_API_KEY=...`;
+**solo la ve el servidor** (el navegador pide los mosaicos a `/api/v1/mapa`). Sin llave, o si CARTO falla, se usa OpenStreetMap de respaldo.
+En el panel: **Sistema → Servidor → Probar el mapa ahora**.
 
 ## Empezar sin Docker (con Neon)
 
@@ -36,19 +43,19 @@ Para probar desde un celular, usa un túnel HTTPS (el GPS y la cámara lo exigen
 python -m venv venv
 venv\Scripts\activate                      (Mac/Linux: source venv/bin/activate)
 pip install -r requirements-local.txt
-python tareas.py crear-env "CADENA_DE_CONEXION_DE_NEON"
-python tareas.py iniciar
+copy .env.example .env                      (y completa DATABASE_URL con la cadena de Neon, las tres claves y CARTO_API_KEY)
+python -m uvicorn backend.main:app --reload
 ```
 
 ## Cada día
 
-| Comando | Qué hace |
+| Qué quieres | Cómo |
 |---|---|
-| `python tareas.py iniciar` | Enciende el servidor |
-| `python tareas.py dashboard` | Abre el panel del equipo en el navegador |
-| `python tareas.py probar` | Pruebas automáticas (para desarrollar; en la defensa se usa «Prueba en vivo» del panel) |
-| `python tareas.py capacidad` | Cuánto espacio gratuito de la base queda |
-| `python tareas.py exportar` | Descarga CSV y GeoJSON con fecha y huella |
+| Encender / apagar | `docker compose up -d` / `docker compose down` |
+| Ver el panel | `http://127.0.0.1:8000/admin/` |
+| Probar que todo funciona | Panel → **Defensa → Prueba en vivo** (22 comprobaciones). Para desarrollar: `python -m pytest -q` y `npm test` |
+| Espacio de la base, velocidad, seguridad, mapa | Panel → **Sistema** |
+| Descargar datos, fotos y la especificación de la API | Panel → **Sistema → Datos / API** |
 
 ## Los tres roles
 

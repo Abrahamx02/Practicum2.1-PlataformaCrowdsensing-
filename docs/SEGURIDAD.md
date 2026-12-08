@@ -11,10 +11,10 @@
 
 | Amenaza | Medida | Dónde / prueba |
 |---|---|---|
-| Espiar datos en tránsito | HTTPS en Render, `sslmode=require` hacia la base, HSTS (el navegador recuerda usar HTTPS) | `registro.py`, `verificar.py`, `test_basico` |
+| Espiar datos en tránsito | HTTPS en Render, `sslmode=require` hacia la base, HSTS (el navegador recuerda usar HTTPS) | `registro.py`, Prueba en vivo, `test_basico` |
 | Datos en reposo | Neon cifra en reposo y fuerza TLS (según su documentación de seguridad); fotos pequeñas y sin EXIF | proveedor + `foto.js` |
 | Adivinar claves | Comparación en tiempo constante; bloqueo de 1 min tras 10 fallos por IP (429) | `seguridad.py`, `test_bloqueo...` |
-| Inundar con reportes falsos | Límite de 30 envíos por minuto por IP (detrás de Render se usa la IP que agrega el proxy, variable `CONFIAR_EN_PROXY=1`; si no, nadie puede esquivarlo escribiendo `X-Forwarded-For`); cuerpos de más de 1 MB se rechazan sin leerlos; `id_cliente` evita duplicados | `seguridad.py`, `test_limite...` |
+| Inundar con reportes falsos | Límite de 30 envíos por minuto por IP (detrás de Render se usa la IP que agrega el proxy, variable `CONFIAR_EN_PROXY=1`; si no, nadie puede esquivarlo escribiendo `X-Forwarded-For`); los envíos de más de 1 MB se cortan contando los bytes que de verdad llegan (también los enviados «por trozos»); `id_cliente` evita duplicados | `seguridad.py`, `test_limite...` |
 | Datos mal formados o maliciosos | Validación estricta: rangos, NaN/infinito, fechas, longitudes, patrones, caracteres de control | `esquemas.py`, `test_validaciones...` |
 | Inyección de SQL | Todas las consultas usan parámetros (`%s`); nunca se arma SQL con texto del usuario | `repositorio.py` |
 | Fórmulas maliciosas en Excel (CSV) | Los textos que empiezan con `= + - @` se neutralizan al exportar | `rutas_datos.py`, `test_exportar_csv...` |
@@ -26,14 +26,16 @@
 
 ## Claves y secretos
 - Viven solo en `.env` (tu computador) y en las variables de entorno de Render. **Nunca en Git** (`.gitignore` y `git status`).
-- `python tareas.py crear-env` genera claves aleatorias largas. `python tareas.py verificar` avisa si son cortas o repetidas.
+- `scripts/crear-env.ps1` genera claves aleatorias largas. El panel (Sistema → Seguridad) avisa si son cortas o repetidas.
+- `CARTO_API_KEY` (llave del mapa) vive solo en el servidor: el navegador pide los mosaicos a `/api/v1/mapa`. Si se filtra, se revoca o se cambia en el panel de CARTO.
+- El **código** del participante (`p-...`) sale en las exportaciones, por eso no es contraseña: cada celular guarda además una **llave secreta** y el servidor solo conserva su huella. Sin ella no se pueden ver ni borrar los reportes de ese código.
 - La clave del rol **participante** no es secreta: cualquiera que abre el formulario la recibe (`/configuracion`). Solo sirve para enviar reportes y está limitada por tasa. Las de **analista** y **administrador** nunca salen del servidor.
 - **Rotar una clave**: cambia la variable en Render (y en tu `.env`), reinicia. El formulario vuelve a pedirla solo; los reportes pendientes en celulares se reenvían con la nueva.
 - **Si se filtra algo** (clave en Git, captura con la cadena de Neon): 1) cambia la contraseña en Neon y las tres claves, 2) actualiza Render y `.env`, 3) `git rm --cached` del archivo y nuevo commit (el historial conserva el valor viejo: por eso se cambia), 4) revisa la auditoría.
 
 ## Retención y respaldo
 - Los datos se conservan solo durante el Prácticum y su evaluación (confirmar plazo con la tutora; está en el consentimiento).
-- Respaldos: `python tareas.py exportar` (CSV y GeoJSON con huella sha256). Guardarlos fuera de Git, en dos lugares.
+- Respaldos: panel → Sistema → Datos (paquete ZIP con huella sha256 de cada archivo). Guardarlos fuera de Git, en dos lugares.
 - Las fotos con rostros o placas se descartan desde el panel de administración antes de entregar el dataset.
 
 ## Limitaciones conocidas (honestas)

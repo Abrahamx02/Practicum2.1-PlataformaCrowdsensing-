@@ -12,6 +12,7 @@ from backend.errores import instalar_errores
 from backend.registro import configurar_registro, instalar_middleware, registro
 from backend.rutas_admin import router as rutas_admin
 from backend.rutas_datos import router as rutas_datos
+from backend.rutas_mapa import router as rutas_mapa
 from backend.rutas_publicas import router as rutas_publicas
 
 DESCRIPCION = """
@@ -53,6 +54,7 @@ app.add_middleware(GZipMiddleware, minimum_size=1000)    # respuestas grandes (C
 instalar_errores(app)
 
 app.include_router(rutas_publicas, prefix="/api/v1")
+app.include_router(rutas_mapa, prefix="/api/v1")
 app.include_router(rutas_datos, prefix="/api/v1")
 app.include_router(rutas_admin, prefix="/api/v1")
 

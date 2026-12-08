@@ -10,7 +10,8 @@ git checkout main
 git pull
 git checkout -b feat/nombre-corto
    ... trabajar ...
-python tareas.py probar
+python -m pytest -q
+npm test
 git add -A
 git commit -m "feat: explica en una línea qué hiciste"
 git push -u origin feat/nombre-corto
