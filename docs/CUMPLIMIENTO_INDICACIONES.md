@@ -21,6 +21,16 @@ Estados: **Cubierto** (hay código y prueba) · **Parcial** (falta algo que depe
 | Contraseñas | Cubierto | [SEGURIDAD.md](SEGURIDAD.md) (scrypt, clave temporal, dónde vive cada secreto) |
 | Pruebas de seguridad | Cubierto | [INFORME_SEGURIDAD_V5.md](INFORME_SEGURIDAD_V5.md), `test_seguridad.py`, CI con pip-audit, bandit y gitleaks |
 
+## Revisión del equipo antes del piloto (versión 5.1)
+
+| Pedido | Estado | Dónde |
+|---|---|---|
+| Que el Municipio pueda usarlo sin cuentas estudiantiles | Cubierto | `despliegue/servidor-propio/` (un comando, con HTTPS y respaldo) y [DESPLIEGUE_MUNICIPIO.md](DESPLIEGUE_MUNICIPIO.md) (opciones, costos, ley y traspaso) |
+| La ubicación tardaba en calcularse | Cubierto | El GPS empieza al elegir el tipo de problema, se puede seguir con ±50 m y los mosaicos se piden antes (`js/ubicacion.js`, `js/geomapa.js`, `sw.js`) |
+| Que los reportes no se pierdan al volver a entrar | Cubierto | Cookie HttpOnly de recuperación (`/api/v1/participante/recuperar`), almacenamiento persistente y código de recuperación; `test_la_sesion_del_participante_se_recupera_sola` |
+| Qué hacer con los reportes repetidos | Cubierto | Se agrupan como confirmaciones del mismo problema; solo el doble envío se descarta (migración 010, `test_calidad.py`) |
+| Revisar bugs y lógica | Cubierto | Ver «Correcciones» de la versión 5.1.0 en el `CHANGELOG.md`; prueba con 100.000 reportes en [BASE_DE_DATOS.md](BASE_DE_DATOS.md) |
+
 ## Producto (ruta de trabajo)
 
 | Indicación | Estado | Evidencia |
@@ -30,7 +40,7 @@ Estados: **Cubierto** (hay código y prueba) · **Parcial** (falta algo que depe
 | Registro sin conexión | Cubierto | `js/cola.js` (IndexedDB), `sw.js` |
 | Contrato de datos mínimo | Cubierto | [contrato_datos.md](contrato_datos.md), [diccionario_datos.md](diccionario_datos.md) |
 | Sin datos personales | Cubierto | Seudónimos con llave; `test_nadie_del_equipo_ve_el_codigo_real_del_participante` |
-| API REST + PostgreSQL/PostGIS con validaciones y control de acceso | Cubierto | `backend/`, 54 operaciones, `docs/openapi.json` |
+| API REST + PostgreSQL/PostGIS con validaciones y control de acceso | Cubierto | `backend/`, 55 operaciones, `docs/openapi.json` |
 | Importar y exportar (CSV, GeoJSON), exportaciones versionadas | Cubierto | Panel → Exportar y Datos |
 | Calidad: seis dimensiones, puntaje 0‑100, aceptar/revisar/descartar | Cubierto | `backend/calidad.py`, panel → Calidad |
 | Dashboard geoespacial con mapas, filtros e indicadores | Cubierto | Panel del visualizador (Resumen, Mapa, Calidad) |

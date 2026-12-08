@@ -24,3 +24,6 @@ Dirección probada: https://____________  ·  Versión: ____  ·  Fecha: ____  �
 | 17 | App instalada (APK en Android / IPA en iPhone) | Abre, toma ubicación y envía al servidor público | | | |
 | 18 | «Mis reportes» después de que el operador cambie el estado | Muestra «En atención» o «Resuelto» | | | |
 | 19 | Entrar al panel con cada rol (visualizador, operador, administrador) | Cada uno ve solo sus vistas; el administrador no ve reportes | | | |
+| 20 | Elegir el tipo de problema, escribir unos segundos y pasar a «Dónde» (a cielo abierto) | La ubicación ya está lista y «Continuar» se puede tocar enseguida | | | |
+| 21 | Enviar un reporte, borrar los datos del sitio en el navegador y volver a abrir la app | «Mis reportes» muestra el mismo código y el reporte enviado | | | |
+| 22 | Dos personas reportan el mismo problema en el mismo lugar | El panel muestra un solo problema «Confirmado por 1 persona más»; la segunda persona ve que su reporte lo confirma | | | |

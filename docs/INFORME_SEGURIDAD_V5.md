@@ -1,4 +1,4 @@
-# Informe de pruebas de seguridad · versión 5.0.0
+# Informe de pruebas de seguridad · versión 5.1.0
 
 Fecha: 8 de diciembre de 2026. Entorno: servidor local con PostgreSQL 16 + PostGIS 3.4, navegador Chrome sin interfaz (Playwright).
 
@@ -6,17 +6,17 @@ Fecha: 8 de diciembre de 2026. Entorno: servidor local con PostgreSQL 16 + PostG
 
 | Grupo | Archivo | Pruebas | Resultado |
 |---|---|---|---|
-| App del participante | `test_publico.py` | 19 | Pasan |
+| App del participante (incluye la cookie de recuperación y el límite por código) | `test_publico.py` | 21 | Pasan |
 | Cuentas, sesiones, CSRF, tokens falsificados | `test_cuentas.py` | 16 | Pasan |
 | Matriz de permisos por rol | `test_roles.py` | 30 | Pasan |
 | Incidencias, zonas y filtros | `test_incidencias_y_zonas.py` | 12 | Pasan |
-| Calidad | `test_calidad.py` | 12 | Pasan |
+| Calidad y reportes del mismo problema | `test_calidad.py` | 16 | Pasan |
 | Exportaciones, retención y respaldo | `test_datos.py` | 11 | Pasan |
 | Ataques (SQLi, XSS, archivos, tamaños, rutas) | `test_seguridad.py` | 15 | Pasan |
 | Repositorio sin secretos | `test_repositorio_limpio.py` | 3 | Pasan |
-| JavaScript de la app | `pruebas_frontend` | 18 | Pasan |
+| JavaScript de la app | `pruebas_frontend` | 20 | Pasan |
 
-Total: **118 pruebas de Python y 18 de JavaScript**.
+Total: **124 pruebas de Python y 20 de JavaScript**.
 
 ## 2. Ataques probados
 

@@ -1,4 +1,4 @@
-# Seguridad y protección de datos (versión 5.0)
+# Seguridad y protección de datos (versión 5.1)
 
 ## Principios
 
@@ -22,6 +22,8 @@
 | Adivinar claves | 5 claves malas bloquean la cuenta 15 min; 10 intentos por minuto por IP; mismo mensaje y mismo tiempo exista o no el usuario (no se pueden enumerar cuentas) |
 | Sesión | JWT HS256 (con `jti`, versión de la clave y vencimiento de 8 h) en cookie **HttpOnly + SameSite=Strict + Secure** (en HTTPS). Se cierra tras 2 h sin uso. Se guarda en la tabla `sesiones`: salir, cambiar la clave, cambiar el rol o desactivar la cuenta la anula al instante |
 | Pedidos falsificados (CSRF) | SameSite=Strict + cabecera obligatoria `X-MCS: 1` en todo cambio; sin CORS para el panel |
+| Sesión del participante | El código y la llave viven en el celular. En el navegador, el servidor guarda además una cookie **HttpOnly, SameSite=Strict, Secure** con ruta `/api/v1/participante` (no viaja a ninguna otra ruta) que dura 400 días. Solo sirve para que la app recupere su código si el navegador borró los datos; el servidor la comprueba contra la huella de la llave y la borra al retirarse. No se usa IP, IMEI ni huella del aparato |
+| Límites de envío | 60 reportes por minuto por IP (muchas personas pueden compartir una IP con datos móviles) y 10 por minuto por código de participante; 120 consultas por minuto por IP; 10 ingresos al panel por minuto por IP. Con `REDIS_URL` se comparten entre servidores |
 | Secretos | `SECRETO_APP` deriva llaves distintas para sesiones y seudónimos. Si falta, el servidor usa uno temporal y la revisión de seguridad lo marca como alerta |
 
 ## Qué protege cada capa

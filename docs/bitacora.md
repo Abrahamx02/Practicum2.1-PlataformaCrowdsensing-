@@ -54,7 +54,7 @@ Registro semanal de horas, actividades y evidencias (lo pide la ruta de trabajo,
 | Fecha | Qué se hizo | Evidencia | Horas (quién) |
 |---|---|---|---|
 | Jue 26 nov | Arreglo del mapa: CARTO exige llave desde el 25 de septiembre de 2026. La llave queda solo en el servidor y los mosaicos pasan por /api/v1/mapa con respaldo de OpenStreetMap. | backend/mapa.py · backend/rutas_mapa.py · CHANGELOG 4.1.0 | [completar] |
-| Jue 26 nov | Revisión de seguridad con apoyo de IA: se verificó cada hallazgo contra el código real; se corrigió el límite de tamaño de envíos, las sesiones cerradas, la IP reenviada, el X-Request-ID, los repetidos que llegan a la vez o en desorden y el índice de la base que nunca se había creado (migración 008). | docs/SEGURIDAD.md · backend/tests/test_seguridad_v41.py | [completar] |
+| Jue 26 nov | Revisión de seguridad: se verificó cada hallazgo contra el código real; se corrigió el límite de tamaño de envíos, las sesiones cerradas, la IP reenviada, el X-Request-ID, los repetidos que llegan a la vez o en desorden y el índice de la base que nunca se había creado (migración 008). | docs/SEGURIDAD.md · backend/tests/test_seguridad_v41.py | [completar] |
 | Jue 26 nov | Decisión: sin cuentas de usuario en el piloto; identidad por código al azar más llave secreta por celular. | backend/repositorio.py (comprobar_token) · migración 008 | [completar] |
 | Jue 26 nov | Eliminación de scripts sueltos (analisis/, tareas.py, verificar.py): todo pasa al panel (descargas, API, capacidad, medir velocidad). | frontend/admin/sistema.js · CHANGELOG 4.1.0 | [completar] |
 | Jue 26 nov | Actualización de los 9 documentos Word y de la documentación del repositorio. | docs/entregables · docs/*.md | [completar] |
@@ -83,8 +83,10 @@ Registro semanal de horas, actividades y evidencias (lo pide la ruta de trabajo,
 | Mar 8 dic | Escalabilidad: páginas y mapa por área con agrupación, exportaciones por partes, caché y límites en Redis opcional, archivo de datos antiguos antes de borrar. | docs/ARQUITECTURA.md · docs/PORTABILIDAD_Y_ESCALABILIDAD.md | [completar] |
 | Mar 8 dic | Apps de Android e iOS con Capacitor y compilación en GitHub Actions. | movil/ · .github/workflows/apps.yml · docs/APPS_MOVILES.md | [completar] |
 | Mar 8 dic | Se quitó todo lo de demostración (datos de ejemplo, dataset sintético, validación v1, prueba en vivo, medición de velocidad, pestaña Defensa). | CHANGELOG 5.0.0 | [completar] |
-| Mar 8 dic | Pruebas de seguridad: inyección SQL, XSS, CSRF, tokens falsificados, fuerza bruta, escalada de privilegios, archivos maliciosos, tamaños; pip-audit, bandit, npm audit y revisión del historial de Git. 118 pruebas de Python y 18 de JavaScript. | docs/INFORME_SEGURIDAD_V5.md | [completar] |
+| Mar 8 dic | Pruebas de seguridad: inyección SQL, XSS, CSRF, tokens falsificados, fuerza bruta, escalada de privilegios, archivos maliciosos, tamaños; pip-audit, bandit, npm audit y revisión del historial de Git. 118 pruebas de Python y 18 de JavaScript (124 y 20 en la 5.1.0). | docs/INFORME_SEGURIDAD_V5.md | [completar] |
 | Mar 8 dic | Una sola versión del proyecto (se unificaron la carpeta personal y la del repositorio) y publicación en GitHub con commits por tema (versiones 4.1.0 y 5.0.0). | Historial de GitHub · etiquetas v4.1.0 y v5.0.0 | [completar] |
+| Mar 8 dic | Revisión del equipo antes del piloto (5.1.0): los reportes del mismo problema se agrupan como confirmaciones en lugar de descartarse; el GPS empieza a afinar al elegir el tipo de problema; la identidad del participante se recupera sola si el navegador borra los datos; límites pensados para muchas personas en una misma red. | CHANGELOG 5.1.0 · migración 010 | [completar] |
+| Mar 8 dic | Prueba con 100.000 reportes (listas y mapa en menos de 80 ms, 100 reportes por segundo) y kit de instalación propia para el Municipio con guía de traspaso. | docs/BASE_DE_DATOS.md · docs/DESPLIEGUE_MUNICIPIO.md | [completar] |
 | Por registrar | Crear la base en Azure, desplegar en Render, crear las cuentas del equipo y definir MCS_SERVIDOR para las apps. | docs/DESPLIEGUE_Y_BASE_DE_DATOS.md | [completar] |
 | Por registrar | Prueba de humo: 50 observaciones en el campus, con iPhone y Android reales (PWA y apps). | docs/pruebas_celulares.md | [completar] |
 
@@ -119,10 +121,10 @@ Registro semanal de horas, actividades y evidencias (lo pide la ruta de trabajo,
 | Módulo | Qué incluye | Dónde está |
 |---|---|---|
 | Captura (app y apps móviles) | App instalable en tres pasos; GPS con varias lecturas y medidor; minimapa con corrección del pin; hasta 5 fotos reducidas en el celular; cola sin conexión (IndexedDB); aviso de reporte similar; consentimiento v3; Mis reportes con estado de atención, Ayuda, encuesta, retiro y código de recuperación; botones visibles con el teclado; APK e IPA con Capacitor. | frontend/js · frontend/index.html · movil/ |
-| Recepción y datos | API REST con 54 operaciones; PostgreSQL + PostGIS con 9 migraciones; validaciones; cuentas y 4 roles; zonas; incidencias con historial; importación y exportación (CSV, GeoJSON, ZIP con huellas); respaldo y archivo de datos antiguos; auditoría; límites; fotos revisadas por dentro. | backend/ · backend/migraciones |
-| Calidad | Seis dimensiones con pesos y umbrales en configuración; señales de confianza; repetidos con concurrencia; calibrador con muestra. | backend/calidad.py · frontend/panel/calidad.js |
+| Recepción y datos | API REST; PostgreSQL + PostGIS con 10 migraciones; validaciones; cuentas y 4 roles; zonas; incidencias con historial; importación y exportación (CSV, GeoJSON, ZIP con huellas); respaldo y archivo de datos antiguos; auditoría; límites; fotos revisadas por dentro. | backend/ · backend/migraciones |
+| Calidad | Seis dimensiones con pesos y umbrales en configuración; señales de confianza; reportes del mismo problema agrupados como confirmaciones; doble envío descartado; calibrador con muestra. | backend/calidad.py · frontend/panel/calidad.js |
 | Panel | Visualizador (Resumen, Mapa, Reportes, Calidad, Exportar), operador (Bandeja, Mapa, Informe) y administrador (Cuentas, Zonas, Participantes, Datos, Sistema). | frontend/panel |
-| Pruebas | 118 pruebas de Python con PostgreSQL + PostGIS; 18 de JavaScript; CI con pip-audit, bandit y gitleaks. | backend/tests · pruebas_frontend · .github/workflows |
+| Pruebas | 124 pruebas de Python con PostgreSQL + PostGIS; 20 de JavaScript; prueba de volumen con 100.000 reportes; CI con pip-audit, bandit y gitleaks. | backend/tests · pruebas_frontend · .github/workflows |
 | Documentación | Diseño, consentimiento v3, ficha del dataset, calidad, benchmarking, plan del piloto, manuales, informe de pruebas, arquitectura, base de datos, despliegue, apps, seguridad. | docs/entregables · docs/*.md |
 
 ## Problemas y cómo se resolvieron
@@ -140,6 +142,10 @@ Registro semanal de horas, actividades y evidencias (lo pide la ruta de trabajo,
 | Con 5 fotos la cola del celular (localStorage, ~5 MB) se llenaba | La cola pasó a IndexedDB | 5.0.0 |
 | El panel descargaba todos los reportes (no escalaba) | Páginas, mapa por área con agrupación y estadísticas en el servidor | 5.0.0 |
 | Dos versiones del proyecto (personal y repositorio) | Una sola, igual a GitHub | 5.0.0 |
+| Los reportes repetidos se descartaban y se perdía la señal de que varias personas veían el mismo problema | Se agrupan en el reporte principal como confirmaciones; el dataset depurado trae uno por problema | 5.1.0 |
+| La ubicación tardaba hasta 15 s porque esperaba ±20 m antes de dejar seguir | El GPS empieza en el paso 1 y se puede seguir con ±50 m mientras afina | 5.1.0 |
+| Safari borra los datos de un sitio tras 7 días sin abrirlo y el participante perdía su código | Cookie HttpOnly de recuperación | 5.1.0 |
+| En computadores, el panel se desarmaba al escribir en un filtro | El ajuste del teclado en pantalla solo se aplica en pantallas táctiles | 5.1.0 |
 | Poco avance el jueves 5 de noviembre | [completar causa y cómo se recuperó] | |
 
 ## Aprendizajes y pendientes
