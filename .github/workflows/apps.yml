@@ -1,0 +1,131 @@
+# Compila las apps del participante para Android (APK firmado) e iOS (IPA sin firmar) en los servidores de GitHub.
+# - Se ejecuta sola al publicar una version (etiqueta v*) y deja los archivos en la pagina de la version (Releases).
+# - Tambien se puede lanzar a mano: Actions -> "Apps moviles" -> Run workflow.
+# La direccion del servidor sale de la variable del repositorio MCS_SERVIDOR (Settings -> Secrets and variables -> Actions -> Variables).
+# Firma de Android: si existen los secretos ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_CLAVE y ANDROID_KEY_ALIAS se usan
+# (asi cada version nueva se instala encima de la anterior); si no, se crea una llave de un solo uso.
+name: Apps moviles
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      etiqueta:
+        description: "Version donde dejar los archivos (por ejemplo v5.0.0). Vacio = solo artefactos."
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+env:
+  MCS_SERVIDOR: ${{ vars.MCS_SERVIDOR || 'https://mcs-loja.onrender.com' }}
+  ETIQUETA: ${{ github.event.inputs.etiqueta || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || '' }}
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: movil
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Instalar Capacitor
+        run: npm ci
+      - name: Copiar la app y apuntarla al servidor
+        run: node scripts/preparar.mjs
+      - name: Crear el proyecto Android
+        run: |
+          npx cap add android
+          npx capacitor-assets generate --android --assetPath recursos --iconBackgroundColor '#4f8f76' --iconBackgroundColorDark '#08090a' --splashBackgroundColor '#f2f3f0' --splashBackgroundColorDark '#08090a'
+          node scripts/permisos.mjs
+          npx cap sync android
+      - name: Llave de firma
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_CLAVE: ${{ secrets.ANDROID_KEYSTORE_CLAVE }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/mcs.keystore"
+            echo "CLAVE_FIRMA=$ANDROID_KEYSTORE_CLAVE" >> "$GITHUB_ENV"
+            echo "ALIAS_FIRMA=$ANDROID_KEY_ALIAS" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Sin secretos de firma: se usa una llave de un solo uso (para actualizar, desinstala la version anterior)."
+            CLAVE=$(openssl rand -hex 16)
+            echo "::add-mask::$CLAVE"
+            keytool -genkeypair -keystore "$RUNNER_TEMP/mcs.keystore" -alias mcs -keyalg RSA -keysize 3072 -validity 10000 \
+              -storepass "$CLAVE" -keypass "$CLAVE" -dname "CN=Observatorio Loja, O=UTPL, C=EC"
+            echo "CLAVE_FIRMA=$CLAVE" >> "$GITHUB_ENV"
+            echo "ALIAS_FIRMA=mcs" >> "$GITHUB_ENV"
+          fi
+      - name: Compilar el APK (release, firmado)
+        working-directory: movil/android
+        run: |
+          ./gradlew --no-daemon assembleRelease \
+            -Pandroid.injected.signing.store.file="$RUNNER_TEMP/mcs.keystore" \
+            -Pandroid.injected.signing.store.password="$CLAVE_FIRMA" \
+            -Pandroid.injected.signing.key.alias="$ALIAS_FIRMA" \
+            -Pandroid.injected.signing.key.password="$CLAVE_FIRMA"
+          mkdir -p ../salida
+          cp app/build/outputs/apk/release/app-release.apk ../salida/Observatorio-Loja-android.apk
+          rm -f "$RUNNER_TEMP/mcs.keystore"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: movil/salida/*.apk
+      - name: Dejar el APK en la version
+        if: env.ETIQUETA != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.ETIQUETA }}
+          files: movil/salida/Observatorio-Loja-android.apk
+
+  ios:
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: movil
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Instalar Capacitor
+        run: npm ci
+      - name: Copiar la app y apuntarla al servidor
+        run: node scripts/preparar.mjs
+      - name: Crear el proyecto iOS
+        run: |
+          npx cap add ios
+          npx capacitor-assets generate --ios --assetPath recursos --iconBackgroundColor '#4f8f76' --splashBackgroundColor '#f2f3f0' --splashBackgroundColorDark '#08090a'
+          node scripts/permisos.mjs
+          npx cap sync ios
+      - name: Compilar (sin firma)
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+          mkdir -p salida/Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app salida/Payload/
+          (cd salida && zip -qr Observatorio-Loja-ios-sin-firmar.ipa Payload && rm -rf Payload)
+          zip -qr salida/Observatorio-Loja-ios-proyecto-xcode.zip ios -x "ios/App/Pods/*" "*/build/*"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios
+          path: movil/salida/*
+      - name: Dejar el IPA en la version
+        if: env.ETIQUETA != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.ETIQUETA }}
+          files: |
+            movil/salida/Observatorio-Loja-ios-sin-firmar.ipa
+            movil/salida/Observatorio-Loja-ios-proyecto-xcode.zip

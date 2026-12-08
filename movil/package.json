@@ -1,0 +1,27 @@
+{
+  "name": "mcs-loja-movil",
+  "version": "5.0.0",
+  "private": true,
+  "description": "Apps de Android e iOS del Observatorio urbano (Capacitor): envuelven la app del participante y hablan con el servidor publico",
+  "type": "module",
+  "scripts": {
+    "preparar": "node scripts/preparar.mjs",
+    "android": "node scripts/preparar.mjs && npx cap sync android",
+    "ios": "node scripts/preparar.mjs && npx cap sync ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.1.1",
+    "@capacitor/core": "9.1.1",
+    "@capacitor/ios": "9.1.1"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "4.0.0",
+    "@capacitor/cli": "9.1.1"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "overrides": {
+    "tar": "8.1.5"
+  }
+}
