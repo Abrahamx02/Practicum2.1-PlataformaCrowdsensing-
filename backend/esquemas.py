@@ -18,7 +18,7 @@ class ReporteNuevo(BaseModel):
     id_cliente: Optional[UUID] = None
     participante_id: str = Field(pattern=r"^[A-Za-z0-9_-]{3,40}$")
     categoria: str
-    descripcion: str = Field(default="", max_length=280)
+    descripcion: str = Field(default="", max_length=CONFIG["captura"]["max_descripcion"])
     lat: float = Field(ge=-90, le=90, allow_inf_nan=False)
     lon: float = Field(ge=-180, le=180, allow_inf_nan=False)
     precision_m: Optional[float] = Field(default=None, ge=0, le=100000, allow_inf_nan=False)
@@ -27,9 +27,11 @@ class ReporteNuevo(BaseModel):
     navegador: str = Field(default="", max_length=200)
     consentimiento: bool
     consentimiento_version: str = Field(default="v2", pattern=r"^v[0-9]{1,3}$")
-    foto_base64: Optional[str] = Field(default=None, max_length=700000)
+    foto_base64: Optional[str] = Field(default=None, max_length=int(LIMITES["tamano_maximo_foto_bytes"] * 4 / 3) + 100)
     ubicacion_ajustada: bool = False      # el participante movio el pin en el mapa
     velocidad_ms: Optional[float] = Field(default=None, ge=0, le=400, allow_inf_nan=False)
+    # llave secreta de este celular: el servidor guarda solo su huella. Sin ella nadie mas puede ver ni borrar lo de este codigo.
+    token_participante: Optional[str] = Field(default=None, pattern=r"^[A-Za-z0-9_-]{16,128}$")
 
     @field_validator("categoria")
     @classmethod
@@ -68,6 +70,7 @@ class Encuesta(BaseModel):
     participante_id: str = Field(pattern=r"^[A-Za-z0-9_-]{3,40}$")
     respuestas: list[int] = Field(min_length=5, max_length=5)
     comentario: str = Field(default="", max_length=280)
+    token_participante: Optional[str] = Field(default=None, pattern=r"^[A-Za-z0-9_-]{16,128}$")
 
     @field_validator("respuestas")
     @classmethod
@@ -83,6 +86,6 @@ class Encuesta(BaseModel):
 
 
 class ResultadoCalidad(BaseModel):
-    id: int
+    id: int = Field(ge=1, le=2147483647)
     puntaje_calidad: float = Field(ge=0, le=100, allow_inf_nan=False)
     estado_calidad: Literal["aceptar", "revisar", "descartar"]

@@ -17,7 +17,7 @@ export function crearMinimapa(contenedor, alCambiar) {
     el("div", { class: "mini-pin" }, icono("pin")),
     el("div", { class: "mini-controles" },
       el("button", { type: "button", class: "boton-vidrio", "aria-label": "Acercar", onclick: () => zoom(1) }, icono("mas")),
-      el("button", { type: "button", class: "boton-vidrio", "aria-label": "Alejar", onclick: () => zoom(-1) }, icono("menos")), volver), aviso);
+      el("button", { type: "button", class: "boton-vidrio", "aria-label": "Alejar", onclick: () => zoom(-1) }, icono("menos")), volver), aviso, el("span", { class: "mini-atribucion", text: "© OpenStreetMap · © CARTO" }));
 
   function medir() { vista.w = contenedor.clientWidth; vista.h = contenedor.clientHeight; }
   function distanciaAlGps() {

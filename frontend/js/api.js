@@ -38,11 +38,13 @@ export function obtenerConfiguracion() {
   return pedir("/configuracion", {}, 8000);
 }
 
-export function enviarReporte(datos, clave) {
+export function enviarReporte(datos, clave, token) {
+  // la llave del celular se agrega al enviar (no al guardar en la cola): asi tambien sirve para reportes guardados antes
+  const cuerpo = token && !datos.token_participante ? { ...datos, token_participante: token } : datos;
   return pedir("/reportes", {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-clave": clave },
-    body: JSON.stringify(datos),
+    body: JSON.stringify(cuerpo),
   }, 45000);     // 45 s: el servidor gratuito puede tardar en despertar
 }
 

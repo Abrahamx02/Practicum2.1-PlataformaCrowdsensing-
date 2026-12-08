@@ -17,7 +17,7 @@ def test_si_la_base_falla_se_responde_503_en_espanol(cliente, monkeypatch):
     assert r.json()["error"]["codigo"] == "servicio_no_disponible"
     assert "base de datos" in r.json()["error"]["mensaje"]
     assert "connection refused" not in r.text            # no se filtran detalles internos
-    salud = cliente.get("/api/v1/salud")
+    salud = cliente.get("/api/v1/salud?base=1")
     assert salud.status_code == 503 and salud.json()["estado"] == "degradado"
 
 

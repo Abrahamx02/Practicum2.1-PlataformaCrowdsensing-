@@ -2,6 +2,32 @@
 
 Formato: `MAYOR.MENOR.PARCHE`. Cada versión dice **qué cambia**, **qué debe hacer el equipo** y **qué se rompe**.
 
+## 4.1.0 · 2026-11-26
+
+### Qué cambia
+- **Mapa de fondo arreglado**: CARTO dejó de servir mosaicos sin llave (desde el 25 de septiembre de 2026). Ahora el servidor los pide con `CARTO_API_KEY` (solo vive en el `.env`/Render, nunca en el navegador ni en Git), los guarda en memoria, y si CARTO falla usa OpenStreetMap. Solo sirve la zona de Loja. Prueba en el panel: Sistema → Servidor → «Probar el mapa ahora». La política de contenido ya no permite ningún dominio externo.
+- **Llave secreta por celular**: el código del participante sale en las exportaciones, así que ya no basta para ver o borrar sus reportes. Cada celular manda además una llave secreta (el servidor guarda solo su huella). Migración 008.
+- **Todo en el panel, sin scripts sueltos**: se eliminaron `analisis/`, `tareas.py` y `verificar.py`. Lo que hacían está en el panel: datos y fotos (Sistema → Datos), especificación OpenAPI (Sistema → API), capacidad y **medir velocidad** (Sistema → Servidor, reemplaza la prueba de carga), prueba en vivo (22 comprobaciones).
+- **Seguridad**: el límite de tamaño ahora cuenta los bytes reales (un envío «por trozos» ya no lo esquiva); las sesiones cerradas ya no se pueden «revivir»; `X-Forwarded-For` solo se acepta si es una IP válida; `X-Request-ID` se limpia; `CONFIAR_EN_PROXY` queda en 0 por defecto en Docker; la IP de quien se retira no se guarda; las encuestas cuentan una vez por participante; los estilos puestos por JavaScript ya no los bloquea la política de contenido.
+- **Calidad**: dos reportes que llegan a la vez ya se ven entre sí; si un reporte más nuevo llega antes que el original (celular sin internet), se vuelve a evaluar; «decidir → automático» recalcula solo ese reporte; el índice `(participante, fecha)` que nunca se había creado (migración 008); `POST /calidad` cuenta bien las filas; importar distingue «ya existían».
+- **Optimización**: `/salud` ya no toca la base (no mantiene despierta la de Neon; usa `?base=1` para probarla); el paquete con fotos las lee de a una; el filtro de categorías sale de `configuracion.json`.
+- **Fotos revisadas por dentro**: solo se aceptan JPEG bien formados; se quitan EXIF (GPS, modelo del celular), comentarios y cualquier dato pegado al final; se sirven con política `sandbox`.
+- **Validación v1** (Calidad): descarga un dataset sintético con errores a propósito y califica cualquier CSV con las reglas del servidor sin guardar nada (entregable «scripts de validación v1», ahora dentro del panel).
+- **Código de recuperación** del participante (Ayuda): permite conservar la misma identidad al cambiar de celular, sin cuentas.
+- **Encuesta**: una por participante y descarga de respuestas en CSV (Defensa).
+- **Guardia de GitHub**: una prueba falla si el repositorio lleva claves, cadenas de conexión, llaves de mapa, rutas personales, `.env`, zips o respaldos.
+- 105 pruebas de Python y 17 de JavaScript.
+
+### Qué debe hacer el equipo
+- Agregar `CARTO_API_KEY=` al `.env` y a las variables de Render; reconstruir con `docker compose up --build`.
+- Quien usa túnel de Cloudflare: dejar `CONFIAR_EN_PROXY=1` en su `.env` (el `crear-env.ps1` ya lo escribe); sin túnel, 0.
+- Los celulares con código anterior: «Mis reportes» se activa con el siguiente reporte que envíen.
+
+### Qué se rompe
+- Ya no existen `python tareas.py ...`, `verificar.py` ni la carpeta `analisis/`.
+- `GET /mis-reportes` y `DELETE /mis-datos/{codigo}` piden la cabecera `x-token-participante`.
+- `/api/v1/salud` sin parámetros ya no incluye `base_de_datos`.
+
 ## 4.0.0 · 2026-11-22
 
 ### Qué cambia

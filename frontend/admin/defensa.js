@@ -1,6 +1,6 @@
 // Pestaña "Defensa": todo lo que hay que mostrar en la sustentacion, con evidencia en vivo
 import { graficoBarras } from "./graficos.js";
-import { api, estado } from "./datos.js";
+import { api, bajar, estado } from "./datos.js";
 import { irSeccionSistema } from "./sistema.js";
 import { $, aviso, anillo, el, fechaLarga, icono, nombreCategoria, num, tarjeta } from "./ui.js";
 
@@ -21,13 +21,13 @@ const GRUPOS = [
     ["Entorno base reproducible y documentado", "app", "Un solo comando (docker compose up) levanta todo. El detalle del entorno está en Sistema → Servidor.", ["Ver servidor", () => irSistema("servidor")]],
     ["Modelo de datos y especificación de la API", "app", "Diccionario de datos y lista de servicios de la API, generados desde el código.", ["Ver API", () => irSistema("api")]],
     ["API MVP desplegada en entorno de pruebas", "app", "El servidor responde en esta dirección: " + location.origin, ["Ver servidor", () => irSistema("servidor")]],
-    ["Suite de pruebas y guía de despliegue", "mixto", "20 comprobaciones que se ejecutan con un botón. La guía de despliegue (Docker, túnel, Render y Neon) está en el manual técnico.", ["Probar todo ahora", () => ir("prueba")]],
+    ["Suite de pruebas y guía de despliegue", "mixto", "22 comprobaciones que se ejecutan con un botón, más las pruebas automáticas (pytest y npm test). La guía de despliegue (Docker, túnel, Render y Neon) está en el manual técnico.", ["Probar todo ahora", () => ir("prueba")]],
     ["Exportaciones versionadas del dataset con diccionario", "app", "Paquete ZIP con datos crudos y depurados, GeoJSON, diccionario y huellas SHA-256.", ["Descargar", () => irSistema("datos")]],
     ["Documentación de API, base de datos y respaldos", "app", "API y diccionario en Sistema; el respaldo completo (con fotos) se baja del mismo lugar.", ["Ver API", () => irSistema("api")]]]],
   ["Estudiante 3 · Calidad, análisis y visualización", [
     ["Ficha síntesis de dimensiones de calidad", "app", "Las seis dimensiones, qué mide cada una, su peso y su referencia, en Calidad.", ["Ver Calidad", () => irPanel("calidad")]],
     ["Catálogo de indicadores y boceto del dashboard", "app", "Indicadores con su definición (Calidad) y el dashboard con mapa (Inicio y Mapa).", ["Ver Calidad", () => irPanel("calidad")]],
-    ["Dataset sintético y scripts de validación v1", "app", "Datos de ejemplo con errores a propósito (Sistema → Datos) y validación automática. Los scripts en pandas siguen en analisis/.", ["Ver Datos", () => irSistema("datos")]],
+    ["Dataset sintético y scripts de validación v1", "app", "Dataset sintético con errores a propósito y «Validación v1» (califica cualquier CSV con las mismas reglas del servidor, sin guardar nada), más el calibrador de umbrales. Todo en Calidad, sin scripts aparte.", ["Abrir Validación v1", () => irPanel("calidad")]],
     ["Pipeline de calidad automatizado y calibrado", "app", "La calidad se calcula sola al llegar cada reporte; el calibrador muestra cómo cambian los resultados al mover umbrales.", ["Ver Calidad", () => irPanel("calidad")]],
     ["Dataset depurado y dashboard actualizado", "app", "El ZIP trae la versión depurada; el panel se actualiza solo cada 30 segundos.", ["Descargar", () => irSistema("datos")]],
     ["Informe de análisis del piloto y ficha del dataset", "mixto", "Se generan aquí con los datos reales (pestañas siguientes). Las conclusiones las escribe el equipo al terminar el piloto.", ["Ver informe", () => ir("informe")]]]],
@@ -68,7 +68,7 @@ async function entregables(caja) {
     ...GRUPOS.map(([titulo, items]) => tarjeta(titulo, ...items.map(([nombre, tipo, texto, accion]) =>
       el("div", { class: "entregable" }, el("strong", { text: nombre }), el("p", { text: texto }),
         el("div", { class: "acciones-fila" }, el("span", { class: "etiqueta-tipo t-" + tipo, text: etiquetas[tipo] }), accion ? el("button", { type: "button", class: "boton boton-secundario boton-chico", text: accion[0], onclick: accion[1] }) : null))))),
-    tarjeta("Resultados de la encuesta de experiencia", encuesta));
+    tarjeta("Resultados de la encuesta de experiencia", encuesta, el("button", { type: "button", class: "boton boton-secundario", onclick: () => bajar("/encuestas.csv", "encuesta_experiencia").then(() => aviso("Descarga lista")).catch((e) => aviso(e.message, "error")) }, icono("descargar"), "Descargar respuestas (CSV)")));
   try {
     const r = await api("/encuestas");
     if (!r.respuestas) { encuesta.replaceChildren(el("p", { class: "vacio", text: "Todavía nadie respondió. La encuesta está en la pestaña Ayuda de la app y se ofrece al terminar un reporte." })); return; }

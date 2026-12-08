@@ -9,6 +9,8 @@ from backend.config import CONFIG
 from backend.esquemas import ReporteNuevo
 
 PREFIJO = "demo-"
+# los participantes de las pruebas automaticas y de la "Prueba en vivo" tambien se limpian con "Quitar ejemplos"
+PREFIJOS_DE_PRUEBA = ("demo-", "prueba-", "verificar-", "rendimiento-")
 ZONA = CONFIG["zona"]
 PUNTOS_CALIENTES = {"bache": [(-3.9985, -79.2035), (-3.9945, -79.2105)], "luminaria_danada": [(-3.9902, -79.1975)],
                     "basura": [(-4.0030, -79.2010), (-3.9930, -79.1930)], "otro": [(-3.9960, -79.2000)]}
@@ -27,10 +29,11 @@ def _punto(rng, categoria):
     return rng.uniform(ZONA["lat_min"], ZONA["lat_max"]), rng.uniform(ZONA["lon_min"], ZONA["lon_max"])
 
 
-def crear(con, cantidad, semilla=None):
+def generar(cantidad, semilla=None):
+    """Dataset sintetico con errores a proposito. Devuelve una lista de (ReporteNuevo, recibido_en); no toca la base."""
     rng = random.Random(semilla)
     ahora = datetime.now(timezone.utc)
-    creados, anterior = 0, None
+    resultado, anterior = [], None
     for i in range(cantidad):
         if anterior is not None and rng.random() < 0.06:            # repetido: mismo lugar y tipo, minutos despues, otra persona
             categoria, lat, lon = anterior["categoria"], anterior["lat"] + rng.gauss(0, 0.00005), anterior["lon"] + rng.gauss(0, 0.00005)
@@ -51,13 +54,23 @@ def crear(con, cantidad, semilla=None):
             descripcion=rng.choice(TEXTOS[categoria]) if (categoria == "otro" or rng.random() < 0.8) else "",
             lat=round(lat, 6), lon=round(lon, 6), precision_m=round(precision, 1), fecha_dispositivo=min(fecha, ahora),
             plataforma="android" if rng.random() < 0.65 else "ios", navegador="Datos de ejemplo", consentimiento=True)
-        repositorio.guardar_reporte(con, datos, None, recibido_en=min(fecha + demora, ahora), evaluar=False)
-        creados += 1
+        resultado.append((datos, min(fecha + demora, ahora)))
+    return resultado
+
+
+def crear(con, cantidad, semilla=None):
+    for datos, recibido in generar(cantidad, semilla):
+        repositorio.guardar_reporte(con, datos, None, recibido_en=recibido, evaluar=False)
     repositorio.recalcular_calidad(con)
-    return creados
+    return cantidad
 
 
 def borrar(con):
-    filas = con.execute("DELETE FROM reportes WHERE participante_id LIKE %s RETURNING foto_id", (PREFIJO + "%",)).fetchall()
-    con.execute("DELETE FROM encuestas WHERE participante_id LIKE %s", (PREFIJO + "%",))
+    patron = [p + "%" for p in PREFIJOS_DE_PRUEBA]
+    filas = con.execute("DELETE FROM reportes WHERE participante_id LIKE ANY(%s) RETURNING foto_id", (patron,)).fetchall()
+    con.execute("DELETE FROM encuestas WHERE participante_id LIKE ANY(%s)", (patron,))
+    con.execute("DELETE FROM participantes_tokens WHERE participante_id LIKE ANY(%s)", (patron,))
+    for fila in filas:                                   # que no queden fotos sueltas sin reporte
+        if fila[0] is not None:
+            con.execute("DELETE FROM fotos WHERE id = %s", (fila[0],))
     return len(filas)

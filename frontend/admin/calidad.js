@@ -1,6 +1,6 @@
 // Pestañas "Calidad" (las seis dimensiones, reglas, señales de confianza, indicadores y calibrador) y "Participantes"
 import { graficoBarras } from "./graficos.js";
-import { api, cargarTodo, estado } from "./datos.js";
+import { api, bajar, cargarTodo, estado } from "./datos.js";
 import { $, NOMBRE_DIMENSION, anillo, aviso, colorDeNota, confirmar, el, hace, icono, num, tarjeta } from "./ui.js";
 
 const DIMENSIONES = {
@@ -23,6 +23,8 @@ const GRAVES = ["duplicado", "fuera de la zona", "fecha incoherente", "faltan da
 // Recalcula el estado de un reporte con otros pesos y umbrales (misma logica del servidor) para el calibrador
 export function simular(r, pesos, aceptar, revisar) {
   if (r.revisado || !r.dimensiones_calidad) return r.estado_calidad || "sin_calcular";
+  if (revisar > aceptar) revisar = aceptar;                    // los umbrales no pueden cruzarse
+  if (r.dimensiones_calidad.validez === 0) return "descartar"; // dato sin sentido: siempre se descarta (igual que en el servidor)
   const suma = Object.values(pesos).reduce((a, b) => a + b, 0) || 1;
   const puntaje = 100 * Object.keys(pesos).reduce((a, d) => a + (pesos[d] / suma) * (r.dimensiones_calidad[d] || 0), 0);
   const motivo = r.motivo_calidad || "";
@@ -92,6 +94,46 @@ function calibrador() {
     el("div", { class: "centrado" }, el("button", { type: "button", class: "boton boton-texto", text: "Volver a los valores actuales", onclick: pintarCalidad })));
 }
 
+// Validación v1: califica un CSV con las mismas reglas del servidor, sin guardar nada (entregable «Dataset sintético y scripts de validación v1»)
+let ultimoV1 = null;      // el panel se vuelve a dibujar solo cada cierto tiempo: el resultado se guarda aparte para que no desaparezca
+function validacionV1() {
+  const archivo = el("input", { type: "file", accept: ".csv,text/csv", id: "archivo-validar" }), salida = el("div");
+  let ultimo = ultimoV1;
+  const sintetico = el("button", { type: "button", class: "boton boton-secundario", onclick: async (e) => {
+    const b = e.currentTarget; b.classList.add("cargando");
+    try { await bajar("/dataset-sintetico?cantidad=300", "dataset_sintetico"); aviso("Descarga lista: 300 reportes de práctica, con errores a propósito."); }
+    catch (err) { aviso(err.message, "error"); } finally { b.classList.remove("cargando"); }
+  } }, icono("descargar"), "Descargar dataset sintético");
+  const bajarResultado = () => {
+    const lineas = ["fila,categoria,puntaje,estado,motivo"].concat(ultimo.filas.map((f) => [f.fila, f.categoria, f.puntaje, f.estado, '"' + (f.motivo || "").replace(/"/g, '""') + '"'].join(",")));
+    const enlace = document.createElement("a");
+    enlace.href = URL.createObjectURL(new Blob(["\ufeff" + lineas.join("\n")], { type: "text/csv" }));
+    enlace.download = "validacion_v1.csv"; enlace.click(); URL.revokeObjectURL(enlace.href);
+  };
+  const validar = el("button", { type: "button", class: "boton", onclick: async (e) => {
+    if (!archivo.files[0]) { aviso("Elige primero un archivo CSV.", "error"); return; }
+    const b = e.currentTarget; b.classList.add("cargando");
+    try {
+      const r = await api("/validar", { method: "POST", headers: { "Content-Type": "text/csv" }, body: await archivo.files[0].text() }, 120000);
+      ultimo = ultimoV1 = r;
+      mostrar();
+    } catch (err) { aviso(err.message, "error"); } finally { b.classList.remove("cargando"); }
+  } }, icono("refrescar"), "Validar este CSV");
+  function mostrar() {
+      const r = ultimo;
+      const dims = Object.entries(r.dimension_media).map(([d, v]) => el("tr", {}, el("td", { text: (DIMENSIONES[d] || [d])[0] }), el("td", { text: v == null ? "—" : Math.round(100 * v) + " %" })));
+      const motivos = Object.entries(r.motivos).slice(0, 8).map(([m, n]) => el("tr", {}, el("td", { text: m }), el("td", { text: String(n) })));
+      salida.replaceChildren(
+        el("p", { class: "sub-titulo", text: r.total + " filas calificadas · aceptar " + r.por_estado.aceptar + " · revisar " + r.por_estado.revisar + " · descartar " + r.por_estado.descartar + " · puntaje medio " + (r.puntaje_medio == null ? "—" : r.puntaje_medio) + ". No se guardó nada." }),
+        el("div", { class: "contenedor-tabla" }, el("table", { class: "tabla-simple" }, el("tbody", {}, ...dims, ...motivos))),
+        el("button", { type: "button", class: "boton boton-secundario", onclick: bajarResultado }, icono("descargar"), "Descargar resultado (CSV)"));
+  }
+  if (ultimo) mostrar();
+  return tarjeta("Validación v1 (sin guardar nada)",
+    el("p", { class: "sub-titulo", text: "Descarga un dataset sintético con errores a propósito (repetidos, fuera de zona, GPS malo, fechas raras), o sube cualquier CSV con las columnas del contrato de datos. Se califica con las mismas reglas del servidor y no se guarda en la base." }),
+    el("div", { class: "acciones" }, sintetico), el("div", { class: "archivo-fila" }, archivo, validar), salida);
+}
+
 export function pintarCalidad(irA) {
   const s = estado.stats, reglas = s.reglas, dims = s.dimensiones || {}, estados = s.por_estado || {}, raiz = $("vista-calidad");
   irA = irA || (() => {});
@@ -129,7 +171,7 @@ export function pintarCalidad(irA) {
       el("div", { class: "rejilla dos" },
         tarjeta("Problemas más frecuentes", el("div", { id: "motivos-grafico" })),
         tarjeta("Indicadores", el("div", { class: "contenedor-tabla" }, el("table", { class: "tabla-simple" }, el("tbody", {}, ...indicadores().map(([n, d, v]) => el("tr", {}, el("td", {}, el("strong", { text: n }), el("br"), el("small", { text: d })), el("td", { text: v })))))))),
-      calibrador()));
+      calibrador(), validacionV1()));
   graficoBarras($("motivos-grafico"), motivos);
 }
 

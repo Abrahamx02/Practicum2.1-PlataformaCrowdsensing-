@@ -22,5 +22,10 @@ MIGRAR_AL_INICIAR = os.getenv("MIGRAR_AL_INICIAR", "1") == "1"
 # la documentacion publica de la API (/docs) viene apagada: el panel de administracion trae su propio visor. Solo para desarrollo:
 HABILITAR_DOCS = os.getenv("HABILITAR_DOCS", "0") == "1"
 
+# llave gratuita de CARTO (mapa de fondo). Vive SOLO en el servidor: el navegador nunca la ve, los mosaicos pasan por /api/v1/mapa
+CARTO_API_KEY = (os.getenv("CARTO_API_KEY") or "").strip()
+# 1 = si CARTO falla o no hay llave, se usa OpenStreetMap como respaldo (el mapa nunca queda en blanco)
+MAPA_RESPALDO_OSM = os.getenv("MAPA_RESPALDO_OSM", "1") == "1"
+
 IDS_CATEGORIAS = [c["id"] for c in CONFIG["categorias"]]
 LIMITES = CONFIG["limites"]

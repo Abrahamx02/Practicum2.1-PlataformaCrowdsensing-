@@ -2,7 +2,7 @@
 import { botonTema } from "../js/interfaz.js";
 import { pedir } from "../js/api.js";
 import { pintarCalidad, pintarGente } from "./calidad.js";
-import { alCambiar, api, cargarTodo, estado } from "./datos.js";
+import { alCambiar, api, cargarTodo, estado, limpiarDatos } from "./datos.js";
 import { pintarDefensa } from "./defensa.js";
 import { pintarInicio } from "./inicio.js";
 import { iniciarMapa, mostrarMapa, centrarEn } from "./mapa.js";
@@ -52,7 +52,7 @@ function abrirMas() {
     el("div", { class: "hoja-cabecera" }, el("div", {}, el("h2", { text: "Más" })), el("button", { type: "button", class: "boton-icono", "aria-label": "Cerrar", onclick: () => $("mas").close() }, icono("cerrar"))),
     el("div", { class: "hoja-cuerpo" }, ...VISTAS.filter((v) => !v.principal).map((v) => el("button", { type: "button", class: "fila-reporte", onclick: () => { $("mas").close(); irA(v.id); } },
       el("span", { class: "ico-cat c-otro" }, icono(v.icono)), el("span", { class: "fila-texto" }, el("strong", { text: v.nombre })), icono("siguiente", "icono chevron"))))));
-  $("mas").addEventListener("click", (e) => { if (e.target === $("mas")) $("mas").close(); }, { once: true });
+  $("mas").onclick = (e) => { if (e.target === $("mas")) $("mas").close(); };      // un solo oyente (antes se acumulaba uno por cada apertura)
   $("mas").showModal();
 }
 
@@ -80,14 +80,14 @@ async function actualizar(manual = false) {
 }
 
 function mostrarSesionVencida() {
-  estado.sesion = "";
+  limpiarDatos();
   try { sessionStorage.removeItem("mcs.sesion"); } catch (e) { /* sin permiso */ }
   mostrarAcceso("Tu sesión venció. Entra de nuevo.");
 }
 
 async function cerrarSesion() {
   try { await api("/sesion", { method: "DELETE" }); } catch (e) { /* si ya venció, da igual */ }
-  estado.sesion = "";
+  limpiarDatos();
   try { sessionStorage.removeItem("mcs.sesion"); } catch (e) { /* sin permiso */ }
   document.body.classList.remove("presentacion");
   history.replaceState(null, "", location.pathname);

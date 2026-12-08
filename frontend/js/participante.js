@@ -22,7 +22,7 @@ function hace(iso) {
 
 // ctx: { config(), codigo(), pendientes(), olvidarCodigo(), irA(vista) }
 export function iniciarParticipante(ctx) {
-  const cabecera = () => ({ headers: { "x-clave": ctx.config().clave_formulario } });
+  const cabecera = () => ({ headers: { "x-clave": ctx.config().clave_formulario, "x-token-participante": ctx.token() } });
 
   // ---------- Mis reportes ----------
   async function cargarMisReportes() {
@@ -48,7 +48,10 @@ export function iniciarParticipante(ctx) {
           el("span", { class: "pildora p-" + f.estado }, el("i"), NOMBRES_ESTADO[f.estado])));
       }
     } catch (e) {
-      lista.append(el("div", { class: "alerta error" }, icono("alerta"), el("p", { text: "No pudimos cargar tus reportes ahora. Revisa tu internet." })));
+      const sinLlave = e.estado === 403;      // codigo de antes de la llave secreta: se activa con el siguiente reporte
+      lista.append(el("div", { class: "alerta " + (sinLlave ? "aviso" : "error") }, icono("alerta"), el("p", { text: sinLlave
+        ? "Aún no hay reportes protegidos en este celular. Envía uno nuevo y aquí verás cómo le va."
+        : "No pudimos cargar tus reportes ahora. Revisa tu internet." })));
     }
   }
 
@@ -60,7 +63,7 @@ export function iniciarParticipante(ctx) {
       enviar.disabled = true;
       try {
         await pedir("/encuesta", { method: "POST", headers: { "Content-Type": "application/json", "x-clave": ctx.config().clave_formulario },
-          body: JSON.stringify({ participante_id: ctx.codigo(), respuestas, comentario: comentario.value.trim() }) });
+          body: JSON.stringify({ participante_id: ctx.codigo(), respuestas, comentario: comentario.value.trim(), token_participante: ctx.token() }) });
         $("caja-encuesta").replaceChildren(el("div", { class: "alerta ok" }, icono("check"), el("p", { text: "¡Gracias! Tus respuestas ayudan a mejorar la app." })));
       } catch (e) { enviar.disabled = false; aviso(e.message || "No se pudo enviar", "error"); }
     } });
@@ -96,11 +99,36 @@ export function iniciarParticipante(ctx) {
           el("li", { text: "Quién lo ve: solo el equipo del proyecto, con clave, para investigar. Participan personas de 18 años o más." }),
           el("li", { text: "Puedes retirarte cuando quieras y se borra todo lo tuyo." })),
         el("p", { class: "paso-ayuda nota" }, "Tu código: ", el("span", { class: "codigo", text: ctx.codigo() })),
+        recuperacion(),
         el("button", { type: "button", class: "boton boton-peligro boton-ancho", style: "margin-top:12px", text: "Borrar mis reportes y retirarme", onclick: retirarme })),
       el("section", { class: "tarjeta", id: "caja-encuesta" }, el("h2", { text: "¿Cómo te fue con la app?" }),
         el("p", { class: "paso-ayuda", text: "Son 5 preguntas rápidas (1 = nada de acuerdo, 5 = muy de acuerdo)." }),
         el("div", { class: "escala" }, ...preguntas, comentario, enviar)),
       el("p", { class: "paso-ayuda nota", style: "text-align:center", text: "Proyecto académico · Universidad Técnica Particular de Loja" }));
+  }
+
+  // Sin cuentas ni correo: el código solo vive en este celular. Para no perderlo (celular nuevo, datos borrados), se guarda un código
+  // de recuperación aparte; pegarlo en otro celular devuelve la misma identidad y sus reportes.
+  function recuperacion() {
+    const campo = el("input", { type: "text", placeholder: "Pega aquí un código de recuperación", autocomplete: "off", "aria-label": "Código de recuperación" });
+    const copiar = el("button", { type: "button", class: "boton boton-secundario boton-ancho", text: "Copiar mi código de recuperación", onclick: async () => {
+      const texto = ctx.codigo() + "." + ctx.token();
+      try { await navigator.clipboard.writeText(texto); aviso("Copiado. Guárdalo en un lugar privado (no lo compartas)."); }
+      catch (e) { window.prompt("Copia este código y guárdalo en un lugar privado:", texto); }
+    } });
+    const usar = el("button", { type: "button", class: "boton boton-texto", text: "Recuperar mi identidad", onclick: async () => {
+      const [codigo, token] = campo.value.trim().split(".");
+      if (!/^p-[a-z0-9]{6,20}$/i.test(codigo || "") || !/^[0-9a-f]{32}$/.test(token || "")) { aviso("Ese código de recuperación no es válido.", "error"); return; }
+      try {
+        await pedir("/mis-reportes?participante_id=" + encodeURIComponent(codigo), { headers: { "x-clave": ctx.config().clave_formulario, "x-token-participante": token } });
+        ctx.restaurar(codigo, token);
+        aviso("Listo: recuperaste tu identidad.");
+        setTimeout(() => location.reload(), 600);
+      } catch (e) { aviso("El servidor no reconoce ese código. Revisa que esté completo.", "error"); }
+    } });
+    return el("div", { class: "recuperacion" },
+      el("p", { class: "paso-ayuda nota", text: "Tu código no cambia mientras uses este celular. Si cambias de celular o borras los datos del navegador, lo pierdes; guarda tu código de recuperación para volver a ser la misma persona." }),
+      copiar, campo, usar);
   }
 
   async function retirarme() {

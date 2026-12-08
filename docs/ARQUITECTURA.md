@@ -15,7 +15,7 @@
 ```
 
 La calidad se calcula **dentro del servidor** apenas llega cada reporte (`backend/calidad.py`); el panel solo la muestra y permite decidir,
-recalcular y calibrar. `analisis/calidad.py` (pandas) es la versión 1 de los scripts de validación para analizar un CSV fuera del servidor. Las seis dimensiones, los pesos y los umbrales son los mismos que en el servidor (`backend/calidad.py`); difiere en dos cosas: aquí una descripción vacía cuenta como dato faltante y no se calculan las señales de confianza.
+recalcular y calibrar. Las seis dimensiones, los pesos y los umbrales se leen de `configuracion.json`.
 
 Una sola fuente de verdad para lo que se comparte: **`configuracion.json`** (categorías, zona, umbrales, pesos de calidad,
 metas del piloto, límites). Lo leen el servidor, el módulo de calidad y —por `/api/v1/configuracion`, solo lo necesario— el formulario.
@@ -111,6 +111,11 @@ no lo toca) y simular otros umbrales en el calibrador de la pestaña Calidad.
 | Una ruta nueva | Función en `repositorio.py` y ruta en el archivo `rutas_*.py` de su rol, con su prueba |
 
 ## Resistencia a fallos (probado)
-- Si la base de datos se apaga o tarda en despertar, el servidor **sigue encendido**: responde `503` en español, `/api/v1/salud` dice `degradado`, y se recupera solo cuando la base vuelve (probado apagando y encendiendo PostgreSQL con el servidor corriendo).
-- Si la base no está lista al encender, el servidor arranca igual; las migraciones se reintentan con `python tareas.py migrar`.
+- Si la base de datos se apaga o tarda en despertar, el servidor **sigue encendido**: responde `503` en español, `/api/v1/salud?base=1` dice `degradado`, y se recupera solo cuando la base vuelve (probado apagando y encendiendo PostgreSQL con el servidor corriendo).
+- Si la base no está lista al encender, el servidor arranca igual; las migraciones se reintentan al reiniciar el servidor.
 - Los reportes enviados desde celulares sin conexión se guardan en el celular y se reenvían sin duplicarse (`id_cliente`).
+
+## Mapa de fondo y llave secreta por celular (4.1)
+- `backend/mapa.py` + `rutas_mapa.py`: el navegador pide los mosaicos a `/api/v1/mapa/{claro|oscuro}/z/x/y.png`; el servidor los trae de CARTO con `CARTO_API_KEY`, los guarda en memoria (hasta 48 MB, 1 día) y usa OpenStreetMap si CARTO falla. Solo sirve la zona de `configuracion.json` más un margen.
+- `participantes_tokens` (migración 008): huella SHA-256 de la llave secreta de cada celular. Ver `repositorio.comprobar_token` y `rutas_publicas._revisar_dueno`.
+- `backend/rendimiento.py`: «Medir velocidad» del panel (reemplaza la prueba de carga), dentro de una transacción que se deshace.

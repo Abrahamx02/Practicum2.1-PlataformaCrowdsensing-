@@ -3,7 +3,8 @@ from backend.tests.conftest import A, E, L
 
 
 def test_salud(cliente):
-    r = cliente.get("/api/v1/salud")
+    assert cliente.get("/api/v1/salud").json() == {"estado": "ok"}      # liviano: no toca la base (Render lo pide a cada rato)
+    r = cliente.get("/api/v1/salud?base=1")
     assert r.status_code == 200
     assert r.json() == {"estado": "ok", "base_de_datos": "ok"}          # a proposito no dice version ni PostGIS
     detalle = cliente.get("/api/v1/servidor", headers=A).json()

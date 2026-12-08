@@ -11,7 +11,7 @@ Con el túnel, abrir la app del participante en un celular real. Si van a compar
 | 4–6 | Datos con problemas a propósito | Sistema → Datos → Cargar ejemplos; luego Mapa | Repetidos, fuera de zona, GPS malo, fechas raras; mapa de calor |
 | 6–8 | **Control de calidad** | Calidad | Seis dimensiones, reglas, señales de confianza, indicadores; decidir un reporte a mano; **calibrador** moviendo umbrales |
 | 8–9 | Participación y privacidad | Participantes; app → Ayuda | Códigos seudónimos, retiro voluntario (borra todo), modo presentación |
-| 9–11 | **Prueba en vivo** | Defensa → Prueba en vivo | «Probar todo ahora»: 20 comprobaciones; no deja datos |
+| 9–11 | **Prueba en vivo** | Defensa → Prueba en vivo | «Probar todo ahora»: 22 comprobaciones; no deja datos |
 | 11–12 | Seguridad | Sistema → Seguridad | Revisión en vivo; sesión con vencimiento; documentación pública apagada |
 | 12–13 | Datos listos para investigar | Sistema → Datos (ZIP) y Defensa → Informe / Ficha | Crudo y depurado, diccionario, huellas SHA-256; informe y ficha generados con los datos |
 | 13–14 | Cierre | Defensa → Entregables | Qué está cubierto, qué falta redactar, límites honestos |
@@ -19,6 +19,6 @@ Con el túnel, abrir la app del participante en un celular real. Si van a compar
 Al terminar: Sistema → Datos → **Quitar ejemplos** para dejar solo los reportes reales.
 
 ## Si algo falla en vivo
-- El mapa sin fondo: no hay internet para los mosaicos; los puntos y la zona se ven igual.
+- El mapa sin fondo: Sistema → Servidor → «Probar el mapa ahora» dice si falla CARTO o si falta la llave (con OpenStreetMap de respaldo casi nunca queda en blanco); los puntos y la zona se ven igual.
 - El celular no da GPS: abrir por HTTPS (túnel), aceptar el permiso y salir a un lugar abierto.
 - «Sesión venció»: entrar de nuevo con la clave.

@@ -28,7 +28,7 @@ Revisión hecha sobre el proyecto completo. Cada hallazgo dice qué se encontró
 | 15 | La consulta «reportes parecidos» no tenía límite | Límite por IP |
 | 16 | El contenedor corría como administrador | Usuario sin privilegios |
 | 17 | Archivos del sitio podían quedar en caché con una versión vieja | `Cache-Control: no-cache` (el navegador pregunta por ETag) |
-| 18 | La clave del `.env` apareció en capturas y en el zip enviado | **Cambiar las tres claves** (`python tareas.py crear-env` en un `.env` nuevo) y no subir `.env` a Git |
+| 18 | La clave del `.env` apareció en capturas y en el zip enviado | **Cambiar las tres claves** (`scripts/crear-env.ps1` en un `.env` nuevo) y no subir `.env` a Git |
 
 ## Qué NO se pudo comprobar aquí
 - **Mosaicos del mapa** (CARTO/OpenStreetMap): el entorno de revisión no tiene internet; se verificó el mapa con puntos, zona y calor, no el fondo.

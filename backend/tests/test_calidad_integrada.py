@@ -3,9 +3,9 @@ import base64
 from datetime import datetime, timedelta, timezone
 
 from backend import calidad
-from backend.tests.conftest import A, E, L, PREFIJO, reporte
+from backend.tests.conftest import JPEG_B64, A, E, L, PREFIJO, reporte
 
-JPEG = base64.b64encode(b"\xff\xd8\xff\xe0" + b"0" * 40).decode()
+JPEG = JPEG_B64
 
 
 def ahora():

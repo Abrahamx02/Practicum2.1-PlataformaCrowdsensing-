@@ -1,5 +1,6 @@
 # Todas las consultas SQL del proyecto, en un solo lugar
 import hashlib
+import hmac
 
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
@@ -159,21 +160,24 @@ def _guardar_evaluacion(cur, reporte_id, evaluacion):
                 (evaluacion["puntaje"], evaluacion["estado"], evaluacion["motivo"], Jsonb(evaluacion["dimensiones"]), reporte_id))
 
 
-def evaluar_reporte(con, reporte_id):
-    # al llegar un reporte: busca si ya hay uno igual (misma categoria, cerca y a pocos minutos) y calcula su calidad.
-    # Si los reportes llegan desordenados (celular sin internet), "Recalcular" en el panel deja todo en el orden correcto.
-    cur = con.cursor(row_factory=dict_row)
+def _evaluar_uno(cur, reporte_id):
     fila = cur.execute("SELECT " + CAMPOS_EVALUAR + " FROM reportes WHERE id = %s", (reporte_id,)).fetchone()
     if fila is None or fila["revisado"]:
         return None
+    # Mismo tipo de reporte = mismo candado. Si el celular reconecta y manda varios a la vez, se evaluan uno tras otro
+    # y asi se ven entre si (sin esto, dos repetidos que llegan juntos podian quedar los dos como "nuevos").
+    cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("mcs-unicidad-" + fila["categoria"],))
+    # "anterior" = el que quedo antes en el orden (fecha del celular y, si empatan, el id): igual que al recalcular todo
+    antes = "(fecha_dispositivo < %s OR (fecha_dispositivo = %s AND id < %s))"
+    f = fila["fecha_dispositivo"]
     anterior = cur.execute("""SELECT lat, lon, fecha_dispositivo FROM reportes
-                              WHERE participante_id = %s AND id <> %s AND fecha_dispositivo <= %s
+                              WHERE participante_id = %s AND id <> %s AND """ + antes + """
                               ORDER BY fecha_dispositivo DESC, id DESC LIMIT 1""",
-                           (fila["participante_id"], reporte_id, fila["fecha_dispositivo"])).fetchone()
+                           (fila["participante_id"], reporte_id, f, f, reporte_id)).fetchone()
     recientes = cur.execute("""SELECT count(*) AS n FROM reportes
-                               WHERE participante_id = %s AND id <> %s AND fecha_dispositivo <= %s
+                               WHERE participante_id = %s AND id <> %s AND """ + antes + """
                                  AND fecha_dispositivo >= %s - make_interval(mins => %s)""",
-                            (fila["participante_id"], reporte_id, fila["fecha_dispositivo"], fila["fecha_dispositivo"],
+                            (fila["participante_id"], reporte_id, f, f, reporte_id, f,
                              calidad.CAL["rafaga_minutos"])).fetchone()["n"]
     duplicado = cur.execute("""SELECT 1 FROM reportes o, reportes n
                                WHERE n.id = %s AND o.id <> n.id AND o.categoria = n.categoria
@@ -183,6 +187,25 @@ def evaluar_reporte(con, reporte_id):
                             (reporte_id, calidad.CAL["minutos_duplicado"], calidad.CAL["distancia_duplicado_m"])).fetchone() is not None
     evaluacion = calidad.evaluar(_fila_para_evaluar(fila), duplicado, anterior, recientes)
     _guardar_evaluacion(cur, reporte_id, evaluacion)
+    return evaluacion
+
+
+def evaluar_reporte(con, reporte_id):
+    # al llegar un reporte: busca si ya hay uno igual (misma categoria, cerca y a pocos minutos) y calcula su calidad.
+    # Si un reporte mas NUEVO llego antes (celular sin internet que reconecta), tambien se vuelve a revisar ese: ahora
+    # ya se sabe que el recien llegado es el original y el otro el repetido. "Recalcular" en el panel deja todo en orden.
+    cur = con.cursor(row_factory=dict_row)
+    evaluacion = _evaluar_uno(cur, reporte_id)
+    if evaluacion is None:
+        return None
+    posteriores = cur.execute("""SELECT o.id FROM reportes o, reportes n
+                                 WHERE n.id = %s AND o.id <> n.id AND o.categoria = n.categoria AND NOT o.revisado
+                                   AND (o.fecha_dispositivo > n.fecha_dispositivo OR (o.fecha_dispositivo = n.fecha_dispositivo AND o.id > n.id))
+                                   AND o.fecha_dispositivo <= n.fecha_dispositivo + make_interval(mins => %s)
+                                   AND ST_DWithin(o.ubicacion, n.ubicacion, %s)""",
+                              (reporte_id, calidad.CAL["minutos_duplicado"], calidad.CAL["distancia_duplicado_m"])).fetchall()
+    for fila in posteriores:
+        _evaluar_uno(cur, fila["id"])
     return evaluacion
 
 
@@ -212,7 +235,7 @@ def decidir_reporte(con, reporte_id, decision):
         return None
     if decision == "auto":
         con.execute("UPDATE reportes SET revisado = false WHERE id = %s", (reporte_id,))
-        recalcular_calidad(con)
+        evaluar_reporte(con, reporte_id)          # solo este reporte (antes se recalculaba toda la tabla)
     else:
         con.execute("UPDATE reportes SET estado_calidad = %s, revisado = true WHERE id = %s", (decision, reporte_id))
     return obtener_reporte(con, reporte_id)
@@ -242,6 +265,8 @@ def guardar_encuesta(con, datos):
     # indice 0 a 100 (version corta inspirada en SUS): las preguntas 1, 3 y 4 suman (x-1); la 2 y la 5 suman (5-x)
     r = datos.respuestas
     indice = 5 * ((r[0] - 1) + (5 - r[1]) + (r[2] - 1) + (r[3] - 1) + (5 - r[4]))
+    # una encuesta por participante: si manda otra, reemplaza la anterior (asi nadie pesa dos veces en el promedio)
+    con.execute("DELETE FROM encuestas WHERE participante_id = %s", (datos.participante_id,))
     return con.execute("INSERT INTO encuestas (participante_id, respuestas, indice, comentario) VALUES (%s, %s, %s, %s) RETURNING id",
                        (datos.participante_id, r, indice, datos.comentario)).fetchone()[0]
 
@@ -257,17 +282,30 @@ def resumen_encuestas(con):
     return general
 
 
-def todas_las_fotos(con):
-    return con.execute("SELECT id, datos FROM fotos ORDER BY id").fetchall()
+def todas_las_encuestas(con):
+    return con.cursor(row_factory=dict_row).execute("SELECT participante_id, respuestas, indice, comentario, creada_en FROM encuestas ORDER BY id").fetchall()
+
+
+def iterar_fotos(con):
+    # las fotos se leen de a una (cursor del servidor) para no cargar todas juntas en memoria al armar el paquete
+    with con.cursor(name="fotos_paquete") as cur:
+        cur.itersize = 20
+        cur.execute("SELECT id, datos FROM fotos ORDER BY id")
+        for fila in cur:
+            yield fila
 
 
 # ---------- administracion ----------
 
 def guardar_calidad(con, resultados):
+    # se cuenta fila por fila: con executemany el contador solo recordaba el ultimo UPDATE (siempre decia 1)
     cur = con.cursor()
-    cur.executemany("UPDATE reportes SET puntaje_calidad = %s, estado_calidad = %s WHERE id = %s",
-                    [(r.puntaje_calidad, r.estado_calidad, r.id) for r in resultados])
-    return cur.rowcount
+    total = 0
+    for r in resultados:
+        cur.execute("UPDATE reportes SET puntaje_calidad = %s, estado_calidad = %s WHERE id = %s",
+                    (r.puntaje_calidad, r.estado_calidad, r.id))
+        total += cur.rowcount
+    return total
 
 
 def listar_fotos(con):
@@ -285,7 +323,35 @@ def borrar_foto(con, foto_id):
     return con.execute("DELETE FROM fotos WHERE id = %s RETURNING id", (foto_id,)).fetchone() is not None
 
 
+# ---------- llave secreta de cada celular ----------
+# El codigo del participante (p-xxxxxxxxxx) aparece en las exportaciones y en el panel, asi que NO sirve como contrasena.
+# Cada celular guarda ademas una llave secreta al azar; el servidor solo conserva su huella (SHA-256).
+
+def _huella_token(token):
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def hay_token(con, participante_id):
+    return con.execute("SELECT 1 FROM participantes_tokens WHERE participante_id = %s", (participante_id,)).fetchone() is not None
+
+
+def comprobar_token(con, participante_id, token, registrar=False):
+    """True si la llave corresponde a ese codigo. Con registrar=True (solo al crear un reporte), la primera llave que llega
+    para un codigo sin llave queda guardada; despues solo vale esa."""
+    if not token:
+        return False
+    fila = con.execute("SELECT token_hash FROM participantes_tokens WHERE participante_id = %s", (participante_id,)).fetchone()
+    if fila is None:
+        if not registrar:
+            return False
+        con.execute("INSERT INTO participantes_tokens (participante_id, token_hash) VALUES (%s, %s) ON CONFLICT DO NOTHING",
+                    (participante_id, _huella_token(token)))
+        fila = con.execute("SELECT token_hash FROM participantes_tokens WHERE participante_id = %s", (participante_id,)).fetchone()
+    return hmac.compare_digest(fila[0], _huella_token(token))
+
+
 def retirar_participante(con, participante_id):
+    con.execute("DELETE FROM participantes_tokens WHERE participante_id = %s", (participante_id,))
     con.execute("DELETE FROM encuestas WHERE participante_id = %s", (participante_id,))
     filas = con.execute("DELETE FROM reportes WHERE participante_id = %s RETURNING foto_id", (participante_id,)).fetchall()
     for fila in filas:

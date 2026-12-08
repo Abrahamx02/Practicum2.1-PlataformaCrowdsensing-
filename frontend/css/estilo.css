@@ -298,3 +298,6 @@ dialog::backdrop { background: rgba(0, 0, 0, .42); backdrop-filter: blur(6px); a
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .exito .sello .icono path { stroke-dashoffset: 0; } }
 @media print { body::before, .pestanas, .barra, .avisos { display: none !important; } body { background: #fff; color: #000; } }
+
+.mini-atribucion { position: absolute; right: 6px; bottom: 4px; font-size: 10px; background: rgba(255,255,255,.75); color: #444; padding: 1px 5px; border-radius: 6px; pointer-events: none; }
+[data-tema="oscuro"] .mini-atribucion { background: rgba(0,0,0,.55); color: #ddd; }

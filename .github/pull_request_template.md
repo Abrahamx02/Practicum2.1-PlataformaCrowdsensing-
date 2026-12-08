@@ -5,8 +5,8 @@
 Closes #
 
 ## Antes de pedir revisión
-- [ ] `python tareas.py probar` pasa sin errores
-- [ ] `python tareas.py verificar` no muestra fallas
+- [ ] `python -m pytest -q` y `npm test` pasan sin errores
+- [ ] En el panel: Defensa → Prueba en vivo → «Probar todo ahora» sale completa
 - [ ] No subí claves ni el archivo `.env` (`git status` lo confirma)
 - [ ] Si cambió la base de datos, agregué un archivo nuevo en `backend/migraciones/` (no edité uno viejo)
 - [ ] Si cambió algo visible, adjunté una captura de pantalla

@@ -5,7 +5,8 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 from backend import base, calidad, diccionario, paquete, repositorio, seguridad
-from backend.config import CLAVE_ADMIN, CLAVE_ESCRITURA, CLAVE_LECTURA, CONFIG
+from backend import mapa
+from backend.config import CARTO_API_KEY, CLAVE_ADMIN, CLAVE_ESCRITURA, CLAVE_LECTURA, CONFIG, MAPA_RESPALDO_OSM
 from backend.esquemas import ReporteNuevo
 from backend.fotos import revisar_foto
 
@@ -41,7 +42,7 @@ def _base(con, app):
 
 def _migraciones(con, app):
     hechas = con.execute("SELECT count(*) FROM migraciones").fetchone()[0]
-    return hechas >= 7, str(hechas) + " migraciones aplicadas"
+    return hechas >= 8, str(hechas) + " migraciones aplicadas"
 
 
 def _guarda_y_califica(con, app):
@@ -153,6 +154,26 @@ def _exportaciones(con, app):
             and len(diccionario.CAMPOS) > 20), "CSV, GeoJSON y paquete ZIP (" + nombre + ")"
 
 
+def _dueno(con, app):
+    quien = "verificar-" + uuid.uuid4().hex[:8]
+    mia, ajena = "llave-secreta-de-mi-celular-1", "llave-de-otra-persona-xyz-9"
+    registrada = repositorio.comprobar_token(con, quien, mia, registrar=True)
+    return (registrada and repositorio.comprobar_token(con, quien, mia) and not repositorio.comprobar_token(con, quien, ajena)
+            and not repositorio.comprobar_token(con, quien, None)), "solo el celular con la llave secreta ve o borra lo de su código"
+
+
+def _mapa(con, app):
+    permitido = mapa.mosaico_permitido(15, 9000, 16000) is False and mapa.mosaico_permitido(15, *mapa_centro()) is True
+    fuente = "llave de CARTO" if CARTO_API_KEY else "OpenStreetMap de respaldo" if MAPA_RESPALDO_OSM else "ninguna"
+    return permitido and (bool(CARTO_API_KEY) or MAPA_RESPALDO_OSM), "fondo desde " + fuente + "; solo se sirve la zona de Loja"
+
+
+def mapa_centro():
+    import math
+    lat, lon = (ZONA["lat_min"] + ZONA["lat_max"]) / 2, (ZONA["lon_min"] + ZONA["lon_max"]) / 2
+    return int((lon + 180) / 360 * 2 ** 15), int((1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * 2 ** 15)
+
+
 COMPROBACIONES = [
     ("Base de datos", "La base de datos responde y tiene PostGIS", _base),
     ("Base de datos", "Las migraciones están al día", _migraciones),
@@ -170,6 +191,8 @@ COMPROBACIONES = [
     ("Privacidad y seguridad", "Las tres claves son distintas y largas", _claves),
     ("Privacidad y seguridad", "El permiso del panel vence y se puede anular", _sesion),
     ("Privacidad y seguridad", "El límite de envíos bloquea el exceso", _limite),
+    ("Privacidad y seguridad", "Nadie más puede ver ni borrar los datos de un participante", _dueno),
+    ("Exportación", "El mapa de fondo tiene llave o respaldo y solo sirve la zona de Loja", _mapa),
     ("Privacidad y seguridad", "Las cabeceras de seguridad están activas", _cabeceras),
     ("Privacidad y seguridad", "La documentación pública está apagada", _docs_apagados),
     ("Privacidad y seguridad", "El CSV neutraliza fórmulas de Excel", _formulas),

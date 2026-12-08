@@ -30,6 +30,18 @@ export function crearCodigoParticipante() {
   return codigo;
 }
 
+// Llave secreta de este celular (32 letras y numeros al azar). Va junto al codigo del participante pero NO sale en ninguna
+// exportacion: sin ella nadie mas puede ver ni borrar los reportes de ese codigo.
+export function crearTokenParticipante() {
+  const bytes = new Uint8Array(16);
+  if (globalThis.crypto && globalThis.crypto.getRandomValues) {
+    globalThis.crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < 16; i++) bytes[i] = Math.floor(Math.random() * 256);
+  }
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 export function detectarPlataforma(userAgent) {
   if (/iPhone|iPad|iPod/i.test(userAgent)) return "ios";
   if (/Android/i.test(userAgent)) return "android";
