@@ -1,0 +1,11 @@
+# Caddy pide y renueva solo el certificado HTTPS para el dominio de DOMINIO (Let's Encrypt).
+# Si el Municipio ya tiene un certificado propio, reemplazar la linea "tls" por: tls /ruta/cert.pem /ruta/llave.pem
+{$DOMINIO} {
+	encode gzip
+	reverse_proxy servidor:8000
+	header -Server
+	log {
+		output stdout
+		format console
+	}
+}

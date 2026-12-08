@@ -11,3 +11,4 @@ __pycache__/
 movil/
 backend/tests/
 .pytest_cache/
+despliegue/
