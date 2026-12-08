@@ -83,7 +83,7 @@ export function iniciarParticipante(ctx) {
       el("div", { class: "encabezado-vista" }, el("h2", { text: "Ayuda" })),
       el("section", { class: "tarjeta" }, el("h2", { text: "Cómo se reporta" }),
         el("ol", { class: "pasos-ayuda" }, el("li", { text: "Elige qué problema ves y, si quieres, cuéntalo o agrega hasta 5 fotos." }),
-          el("li", { text: "Toca «Ver dónde estoy». Espera a que el círculo se llene; si el pin no queda justo, mueve el mapa." }),
+          el("li", { text: "La app busca tu ubicación sola desde que eliges el problema. Cuando el círculo se pone verde puedes seguir; si el pin no queda justo, mueve el mapa." }),
           el("li", { text: "Revisa, acepta y envía. Si no hay internet, se guarda y se manda solo después." }))),
       el("section", { class: "tarjeta" }, el("h2", { text: "Para que tu ubicación sea más exacta" }),
         el("ul", { class: "consejos" }, el("li", { text: "Sal a un lugar abierto: entre edificios y techos el GPS se confunde." }),
@@ -98,7 +98,7 @@ export function iniciarParticipante(ctx) {
         el("ul", { class: "consejos" },
           el("li", { text: "Para qué: este es un estudio académico de la UTPL sobre problemas urbanos en Loja." }),
           el("li", { text: "Qué se guarda: tipo de problema, descripción, ubicación y su precisión, fecha y hora, tipo de celular, cómo te movías (velocidad), si moviste el pin, hasta 5 fotos (si las agregas) y un código al azar." }),
-          el("li", { text: "Qué NO se guarda: tu nombre, correo, teléfono ni cédula. La ubicación solo se toma al enviar un reporte, nunca en segundo plano." }),
+          el("li", { text: "Qué NO se guarda: tu nombre, correo, teléfono ni cédula. La ubicación solo se toma mientras haces un reporte, nunca en segundo plano ni con la app cerrada. Una cookie técnica recuerda tu código en este navegador; no hay cookies de publicidad." }),
           el("li", { text: "Quién lo ve: el equipo del proyecto y sus tutoras (para investigar) y el personal autorizado del municipio (para atender el problema), cada uno con su propia cuenta. Nadie ve tu código. Participan personas de 18 años o más." }),
           el("li", { text: "Puedes retirarte cuando quieras y se borra todo lo tuyo." })),
         el("p", { class: "paso-ayuda nota" }, "Tu código: ", el("span", { class: "codigo", text: ctx.codigo() })),
@@ -130,7 +130,7 @@ export function iniciarParticipante(ctx) {
       } catch (e) { aviso("El servidor no reconoce ese código. Revisa que esté completo.", "error"); }
     } });
     return el("div", { class: "recuperacion" },
-      el("p", { class: "paso-ayuda nota", text: "Tu código no cambia mientras uses este celular. Si cambias de celular o borras los datos del navegador, lo pierdes; guarda tu código de recuperación para volver a ser la misma persona." }),
+      el("p", { class: "paso-ayuda nota", text: "Tu código no cambia mientras uses este celular, y si el navegador borra sus datos la app lo recupera sola. Si cambias de celular, pega aquí tu código de recuperación para volver a ser la misma persona." }),
       copiar, campo, usar);
   }
 

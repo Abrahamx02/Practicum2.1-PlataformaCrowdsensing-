@@ -35,12 +35,15 @@ export async function pintarTablero() {
   const dias = el("div"), categorias = el("div"), calidad = el("div"), porZona = el("div"), porHora = el("div"), porSemana = el("div"), atencion = el("div");
   cuerpo.replaceChildren(
     tarjeta(null, el("div", { class: "hero" },
-      anillo(100 * s.reportes / p.meta_observaciones, Math.round(100 * s.reportes / p.meta_observaciones) + " %", "de la meta"),
+      anillo(Math.min(100, 100 * s.reportes / p.meta_observaciones),
+        s.reportes >= p.meta_observaciones ? "✓" : Math.round(100 * s.reportes / p.meta_observaciones) + " %",
+        s.reportes >= p.meta_observaciones ? "meta cumplida" : "de la meta"),
       el("div", { class: "meta" }, el("h2", { text: "Avance del piloto" }),
         meta("Reportes", s.reportes, p.meta_observaciones), meta("Participantes (mínimo)", s.participantes, p.participantes_min),
         meta("Prueba de humo", Math.min(s.reportes, p.prueba_de_humo), p.prueba_de_humo)))),
     el("div", { class: "kpis" },
       kpi("Reportes", s.reportes, "meta: " + num(p.meta_observaciones)), kpi("Participantes", s.participantes, "mínimo: " + p.participantes_min),
+      kpi("Problemas distintos", s.problemas, s.agrupados ? num(s.agrupados) + " reportes los repiten o confirman" : "sin repetidos"),
       kpi("Aceptados", s.reportes ? Math.round(100 * (porEstado.aceptar || 0) / s.reportes) : null, "de cada 100", (n) => n + " %"),
       kpi("Fotos", s.fotos, s.con_foto + " reportes con foto"), kpi("Puntaje medio", s.puntaje_medio != null ? Math.round(s.puntaje_medio) : null, "de 100"),
       kpi("Horas hasta resolver", s.horas_hasta_resolver != null ? Math.round(s.horas_hasta_resolver) : null, "promedio del municipio", (n) => n + " h")),

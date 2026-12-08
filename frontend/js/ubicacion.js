@@ -1,6 +1,9 @@
-// Obtiene la mejor ubicacion posible: sigue el GPS unos segundos, se queda con la lectura mas precisa y, si hay varias buenas
-// y cercanas entre si, promedia sus coordenadas (las lecturas mas precisas pesan mas). La precision que se informa NO se
-// "mejora" por el promedio: se informa la de la mejor lectura, para no prometer mas de lo que hay.
+// Ubicacion del reporte. El GPS de un celular tarda unos segundos en afinar, asi que no se espera a que la persona
+// toque un boton: el seguimiento empieza apenas elige el tipo de problema y sigue mientras escribe o saca fotos.
+// Cuando llega al paso "Dónde", casi siempre ya hay un punto bueno y puede continuar de inmediato.
+//
+// Se guarda la lectura mas precisa y, si hay varias buenas y cercanas entre si, se promedian (las mas precisas pesan
+// mas). La precision que se informa es la de la mejor lectura: el promedio no la "mejora" en el papel.
 export class ErrorUbicacion extends Error {
   constructor(mensaje, codigo) {
     super(mensaje);
@@ -8,62 +11,100 @@ export class ErrorUbicacion extends Error {
   }
 }
 
-// opciones: { objetivoM, esperaMs, alProgreso(mejor), geolocation }
+const VIGENCIA_MS = 2 * 60 * 1000;   // una lectura de hace mas de 2 minutos ya no sirve (la persona pudo moverse)
+
+// opciones: { objetivoM, esperaMs, geolocation, alCambiar(estado) }
+// estado = { mejor, buscando, error }
+export function crearSeguidor(opciones) {
+  const geo = opciones.geolocation !== undefined ? opciones.geolocation : (globalThis.navigator && globalThis.navigator.geolocation);
+  let lecturas = [], mejor = null, buscando = false, error = null, idVigilancia = null, reloj = null, inicio = 0;
+
+  const estado = () => ({ mejor: mejor ? { ...mejor, ...promediar(lecturas, mejor) } : null, buscando, error });
+  const avisar = () => { if (opciones.alCambiar) opciones.alCambiar(estado()); };
+
+  function detener() {
+    clearTimeout(reloj);
+    reloj = null;
+    if (idVigilancia !== null && geo) geo.clearWatch(idVigilancia);
+    idVigilancia = null;
+    if (buscando) { buscando = false; avisar(); }
+  }
+
+  function terminarPorTiempo() {
+    if (!mejor) error = new ErrorUbicacion("No se pudo obtener la ubicación a tiempo", "sin_senal");
+    detener();
+    avisar();
+  }
+
+  function recibir(posicion) {
+    const punto = {
+      lat: posicion.coords.latitude,
+      lon: posicion.coords.longitude,
+      precision: posicion.coords.accuracy,
+      marca_de_tiempo: posicion.timestamp || Date.now(),
+      velocidad: Number.isFinite(posicion.coords.speed) ? posicion.coords.speed : null,   // m/s, si el celular la da
+    };
+    if (!Number.isFinite(punto.lat) || !Number.isFinite(punto.lon) || !Number.isFinite(punto.precision)) return;
+    error = null;
+    lecturas.push(punto);
+    if (lecturas.length > 30) lecturas.shift();
+    if (mejor === null || punto.precision < mejor.precision) mejor = punto;
+    if (mejor.precision <= opciones.objetivoM) detener();   // ya es suficiente: se apaga el GPS para cuidar la bateria
+    avisar();
+  }
+
+  function fallo(e) {
+    if (e && e.code === 1) {
+      error = new ErrorUbicacion("Permiso de ubicación denegado", "denegado");
+      detener();
+      avisar();
+    } else if (mejor === null && e && e.code === 2) {
+      error = new ErrorUbicacion("Ubicación no disponible", "no_disponible");
+      detener();
+      avisar();
+    }
+    // si ya hay un punto y llega un error pasajero (codigo 3, tiempo), se sigue esperando
+  }
+
+  return {
+    estado,
+    // empieza (o retoma) el seguimiento; si ya esta buscando no hace nada
+    iniciar({ reiniciar = false } = {}) {
+      if (!geo) { error = new ErrorUbicacion("Este navegador no permite obtener la ubicación", "sin_soporte"); avisar(); return; }
+      if (buscando) return;
+      const ahora = Date.now();
+      if (reiniciar || (mejor && ahora - mejor.marca_de_tiempo > VIGENCIA_MS)) { lecturas = []; mejor = null; }
+      error = null;
+      buscando = true;
+      inicio = ahora;
+      avisar();
+      reloj = setTimeout(terminarPorTiempo, opciones.esperaMs);
+      // maximumAge: acepta una lectura de hasta 10 s que el celular ya tenga, para mostrar algo al instante
+      idVigilancia = geo.watchPosition(recibir, fallo, { enableHighAccuracy: true, maximumAge: 10000, timeout: opciones.esperaMs });
+    },
+    detener,
+    olvidar() { detener(); lecturas = []; mejor = null; error = null; },
+    // no hay punto, o el que hay es de hace mas de 2 minutos
+    necesitaActualizar() { return !mejor || Date.now() - mejor.marca_de_tiempo > VIGENCIA_MS; },
+    get tiempoBuscando() { return buscando ? Date.now() - inicio : 0; },
+  };
+}
+
+// Version de una sola vez (la usan las pruebas y quien solo necesita un punto): sigue el GPS hasta llegar a la precision
+// objetivo o hasta que se acabe el tiempo, y devuelve el mejor punto.
 export function obtenerMejorUbicacion(opciones) {
-  const geo = opciones.geolocation || (globalThis.navigator && globalThis.navigator.geolocation);
   return new Promise((resolver, rechazar) => {
-    if (!geo) {
-      rechazar(new ErrorUbicacion("Este navegador no permite obtener la ubicación", "sin_soporte"));
-      return;
-    }
-    let mejor = null;
-    const lecturas = [];
-    let terminado = false;
-    let idVigilancia = null;
-    let reloj = null;
-
-    function terminar(accion) {
-      if (terminado) return;
-      terminado = true;
-      clearTimeout(reloj);
-      if (idVigilancia !== null) geo.clearWatch(idVigilancia);
-      if (mejor) Object.assign(mejor, promediar(lecturas, mejor));
-      accion();
-    }
-
-    reloj = setTimeout(() => {
-      if (mejor) {
-        terminar(() => resolver(mejor));
-      } else {
-        terminar(() => rechazar(new ErrorUbicacion("No se pudo obtener la ubicación a tiempo", "sin_senal")));
-      }
-    }, opciones.esperaMs);
-
-    idVigilancia = geo.watchPosition(
-      (posicion) => {
-        const punto = {
-          lat: posicion.coords.latitude,
-          lon: posicion.coords.longitude,
-          precision: posicion.coords.accuracy,
-          marca_de_tiempo: posicion.timestamp,
-          velocidad: Number.isFinite(posicion.coords.speed) ? posicion.coords.speed : null,    // m/s, si el celular la da
-          lecturas: 1,
-        };
-        lecturas.push(punto);
-        if (mejor === null || punto.precision < mejor.precision) mejor = punto;
-        if (opciones.alProgreso) opciones.alProgreso(mejor);
-        if (mejor.precision <= opciones.objetivoM) terminar(() => resolver(mejor));
+    let listo = false;
+    const seguidor = crearSeguidor({
+      ...opciones,
+      alCambiar: (e) => {
+        if (listo) return;
+        if (e.mejor && opciones.alProgreso) opciones.alProgreso(e.mejor);
+        if (e.error && (e.error.codigo === "denegado" || !e.mejor)) { listo = true; seguidor.detener(); rechazar(e.error); return; }
+        if (!e.buscando && e.mejor) { listo = true; resolver(e.mejor); }
       },
-      (error) => {
-        if (error.code === 1) {
-          terminar(() => rechazar(new ErrorUbicacion("Permiso de ubicación denegado", "denegado")));
-        } else if (mejor === null && error.code === 2) {
-          terminar(() => rechazar(new ErrorUbicacion("Ubicación no disponible", "no_disponible")));
-        }
-        // si ya hay un fix y llega un error pasajero, se sigue esperando
-      },
-      { enableHighAccuracy: true, maximumAge: 0, timeout: opciones.esperaMs }
-    );
+    });
+    seguidor.iniciar();
   });
 }
 

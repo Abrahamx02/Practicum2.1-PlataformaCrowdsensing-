@@ -1,0 +1,19 @@
+# Copiar como .env (en esta misma carpeta) y completar. Este archivo NUNCA se sube a GitHub.
+# Dominio publico del sistema (debe apuntar a la IP de este servidor)
+DOMINIO=reportes.ejemplo.gob.ec
+# Clave de la base de datos (larga y al azar): python3 -c "import secrets;print(secrets.token_urlsafe(32))"
+DB_CLAVE=
+# Secreto del servidor (32 caracteres o mas, al azar): python3 -c "import secrets;print(secrets.token_urlsafe(48))"
+SECRETO_APP=
+# Primera cuenta de administrador (solo se usa si la base no tiene cuentas). La clave se cambia al entrar.
+ADMIN_USUARIO=admin.municipio
+ADMIN_CLAVE_INICIAL=
+# Llave gratuita del mapa de fondo (opcional): https://carto.com/basemaps
+CARTO_API_KEY=
+# Espacio que se reserva para la base (para los avisos del panel), en bytes
+LIMITE_BYTES_BASE=100000000000
+# Procesos del servidor (1 por cada nucleo disponible es una buena regla) y conexiones a la base por proceso
+PROCESOS=2
+POOL_MAX=10
+# Dias que se guardan los respaldos diarios en ./respaldos
+DIAS_RESPALDO=14

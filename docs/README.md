@@ -22,6 +22,7 @@
 | [ARQUITECTURA.md](ARQUITECTURA.md) | Cómo está armado el sistema y análisis de REST, JWT, relaciones, caché, colas y balanceo |
 | [BASE_DE_DATOS.md](BASE_DE_DATOS.md) | Modelo entidad-relación, decisiones y cuánto cabe |
 | [DESPLIEGUE_Y_BASE_DE_DATOS.md](DESPLIEGUE_Y_BASE_DE_DATOS.md) | Base de 32 GB gratis en Azure, Render, secretos, retención y plan B |
+| [DESPLIEGUE_MUNICIPIO.md](DESPLIEGUE_MUNICIPIO.md) | Cómo pasar el sistema al Municipio: servidor propio o nube pagada, costos, ley y traspaso |
 | [APPS_MOVILES.md](APPS_MOVILES.md) | Cómo se generan e instalan las apps de Android e iOS |
 | [SEGURIDAD.md](SEGURIDAD.md) · [INFORME_SEGURIDAD_V5.md](INFORME_SEGURIDAD_V5.md) | Medidas de seguridad, contraseñas y resultados de las pruebas |
 | [diccionario_datos.md](diccionario_datos.md) · [contrato_datos.md](contrato_datos.md) | Campos y reglas de los datos |

@@ -322,7 +322,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .42); backdrop-filter: blur(6px); a
 .acciones.fija { position: sticky; bottom: calc(var(--alto-pestanas) + 8px); z-index: 6; margin: 20px -12px -10px; padding: 10px 12px; border-radius: 20px;
   background: color-mix(in srgb, var(--superficie) 92%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
   box-shadow: 0 -10px 24px -18px rgba(0, 0, 0, .45); transition: bottom .2s var(--suave); }
-body.teclado-abierto .pestanas { display: none; }
+@media (max-width: 899px) { body.teclado-abierto .pestanas { display: none; } }
 body.teclado-abierto .acciones.fija { bottom: calc(var(--teclado) + 8px); }
 body.teclado-abierto main { padding-bottom: calc(var(--teclado) + 24px); }
 .ver-mas-abajo { position: fixed; right: 14px; bottom: calc(var(--alto-pestanas) + 86px); z-index: 25; display: inline-flex; align-items: center; gap: 6px;

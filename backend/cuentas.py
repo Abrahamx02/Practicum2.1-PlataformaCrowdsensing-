@@ -105,6 +105,8 @@ def administradores_activos(con, excepto=None):
 
 def crear_admin_inicial(con):
     """Si la base no tiene ninguna cuenta y estan ADMIN_USUARIO y ADMIN_CLAVE_INICIAL, crea el primer administrador."""
+    # con varios procesos arrancando a la vez, solo uno la crea (los demas esperan y ven que ya existe)
+    con.execute("SELECT pg_advisory_xact_lock(hashtext('mcs-admin-inicial'))")
     if con.execute("SELECT 1 FROM usuarios LIMIT 1").fetchone():
         return None
     if not config.ADMIN_USUARIO or not config.ADMIN_CLAVE_INICIAL:

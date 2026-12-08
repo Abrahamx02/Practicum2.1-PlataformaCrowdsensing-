@@ -3,7 +3,7 @@
   "info": {
     "title": "MCS Loja",
     "description": "\nAPI del prototipo de **Mobile Crowdsensing** para analítica urbana en Loja.\n\n- **Participante** (app): sin cuenta; se identifica con la llave secreta de su celular (`token_participante` / `X-Token-Participante`).\n- **Equipo**: cuenta con usuario y contraseña (`POST /api/v1/auth/ingresar`). La sesión viaja en una cookie HttpOnly;\n  los cambios piden además la cabecera `X-MCS: 1`. Roles: **visualizador**, **operador** (municipio) y **administrador**.\n",
-    "version": "5.0.0"
+    "version": "5.1.0"
   },
   "paths": {
     "/api/v1/salud": {
@@ -396,6 +396,18 @@
             "description": "oeste,sur,este,norte"
           },
           {
+            "name": "principales",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "solo un reporte por problema (sin las confirmaciones)",
+              "default": false,
+              "title": "Principales"
+            },
+            "description": "solo un reporte por problema (sin las confirmaciones)"
+          },
+          {
             "name": "authorization",
             "in": "header",
             "required": false,
@@ -483,16 +495,10 @@
           {
             "name": "categoria",
             "in": "query",
-            "required": false,
+            "required": true,
             "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
+              "type": "string",
+              "maxLength": 40,
               "title": "Categoria"
             }
           }
@@ -513,6 +519,25 @@
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/participante/recuperar": {
+      "get": {
+        "tags": [
+          "Participante"
+        ],
+        "summary": "Recuperar Participante",
+        "operationId": "recuperar_participante_api_v1_participante_recuperar_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           }
@@ -1717,6 +1742,18 @@
             "description": "oeste,sur,este,norte"
           },
           {
+            "name": "principales",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "solo un reporte por problema (sin las confirmaciones)",
+              "default": false,
+              "title": "Principales"
+            },
+            "description": "solo un reporte por problema (sin las confirmaciones)"
+          },
+          {
             "name": "authorization",
             "in": "header",
             "required": false,
@@ -2024,6 +2061,18 @@
             "description": "oeste,sur,este,norte"
           },
           {
+            "name": "principales",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "solo un reporte por problema (sin las confirmaciones)",
+              "default": false,
+              "title": "Principales"
+            },
+            "description": "solo un reporte por problema (sin las confirmaciones)"
+          },
+          {
             "name": "authorization",
             "in": "header",
             "required": false,
@@ -2329,6 +2378,18 @@
               "title": "Bbox"
             },
             "description": "oeste,sur,este,norte"
+          },
+          {
+            "name": "principales",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "solo un reporte por problema (sin las confirmaciones)",
+              "default": false,
+              "title": "Principales"
+            },
+            "description": "solo un reporte por problema (sin las confirmaciones)"
           },
           {
             "name": "authorization",
@@ -2701,6 +2762,18 @@
             "description": "oeste,sur,este,norte"
           },
           {
+            "name": "principales",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "solo un reporte por problema (sin las confirmaciones)",
+              "default": false,
+              "title": "Principales"
+            },
+            "description": "solo un reporte por problema (sin las confirmaciones)"
+          },
+          {
             "name": "authorization",
             "in": "header",
             "required": false,
@@ -3006,6 +3079,18 @@
               "title": "Bbox"
             },
             "description": "oeste,sur,este,norte"
+          },
+          {
+            "name": "principales",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "solo un reporte por problema (sin las confirmaciones)",
+              "default": false,
+              "title": "Principales"
+            },
+            "description": "solo un reporte por problema (sin las confirmaciones)"
           },
           {
             "name": "authorization",
@@ -3323,6 +3408,18 @@
               "title": "Bbox"
             },
             "description": "oeste,sur,este,norte"
+          },
+          {
+            "name": "principales",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "solo un reporte por problema (sin las confirmaciones)",
+              "default": false,
+              "title": "Principales"
+            },
+            "description": "solo un reporte por problema (sin las confirmaciones)"
           },
           {
             "name": "authorization",
@@ -3693,6 +3790,18 @@
               "title": "Bbox"
             },
             "description": "oeste,sur,este,norte"
+          },
+          {
+            "name": "principales",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "solo un reporte por problema (sin las confirmaciones)",
+              "default": false,
+              "title": "Principales"
+            },
+            "description": "solo un reporte por problema (sin las confirmaciones)"
           },
           {
             "name": "authorization",
@@ -4171,6 +4280,18 @@
             "description": "oeste,sur,este,norte"
           },
           {
+            "name": "principales",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "solo un reporte por problema (sin las confirmaciones)",
+              "default": false,
+              "title": "Principales"
+            },
+            "description": "solo un reporte por problema (sin las confirmaciones)"
+          },
+          {
             "name": "authorization",
             "in": "header",
             "required": false,
@@ -4476,6 +4597,18 @@
               "title": "Bbox"
             },
             "description": "oeste,sur,este,norte"
+          },
+          {
+            "name": "principales",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "solo un reporte por problema (sin las confirmaciones)",
+              "default": false,
+              "title": "Principales"
+            },
+            "description": "solo un reporte por problema (sin las confirmaciones)"
           },
           {
             "name": "authorization",

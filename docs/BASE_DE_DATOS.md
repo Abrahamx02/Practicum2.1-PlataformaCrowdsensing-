@@ -1,6 +1,6 @@
-# Base de datos (versión 5.0)
+# Base de datos (versión 5.1)
 
-PostgreSQL 16 o 17 con PostGIS 3. Las tablas se crean solas al encender el servidor (migraciones `backend/migraciones/001` a `009`,
+PostgreSQL 16 o 17 con PostGIS 3. Las tablas se crean solas al encender el servidor (migraciones `backend/migraciones/001` a `010`,
 cada una en una sola transacción y con candado para que dos servidores no migren a la vez). La migración 009 convierte una base de la
 versión 4 sin perder reportes, fotos ni encuestas.
 
@@ -13,13 +13,14 @@ erDiagram
   reportes ||--o{ fotos : "tiene (máx. 5)"
   reportes ||--o{ historial_atencion : "seguimiento"
   zonas |o--o{ reportes : "contiene"
+  reportes |o--o{ reportes : "mismo problema (principal_id)"
   usuarios ||--o{ sesiones : "abre"
   usuarios |o--o{ historial_atencion : "registra"
   usuarios |o--o{ eventos : "auditoría"
   usuarios |o--o{ archivos_retencion : "archiva"
 
   participantes { text id PK "código al azar" text token_hash "huella de la llave del celular" }
-  reportes { int id PK uuid id_cliente UK text participante_id FK text categoria geography ubicacion "Point 4326" int zona_id FK smallint num_fotos real puntaje_calidad text estado_calidad text estado_atencion text prioridad }
+  reportes { int id PK uuid id_cliente UK text participante_id FK text categoria geography ubicacion "Point 4326" int zona_id FK int principal_id FK "reporte principal del problema" smallint num_fotos real puntaje_calidad text estado_calidad text estado_atencion text prioridad }
   fotos { int id PK int reporte_id FK smallint orden "1 a 5" bytea datos "o clave_objeto en S3" }
   zonas { int id PK text nombre UK geometry geom "MultiPolygon 4326" }
   historial_atencion { bigint id PK int reporte_id FK int usuario_id FK text estado_nuevo text nota }
@@ -39,6 +40,7 @@ erDiagram
 | Estados con `CHECK` (calidad, atención, prioridad, rol) | La base rechaza valores inventados aunque falle la validación de la API |
 | Sesiones en la base | Cierre inmediato de sesión con varios servidores |
 | `archivos_retencion` | Nada se borra sin que exista antes un archivo descargado con su huella SHA-256 |
+| `reportes.principal_id` (migración 010) | Varios reportes del mismo problema quedan unidos al primero sin borrar ninguno. El número de confirmaciones se calcula al consultar (personas distintas con reporte válido), así nunca queda desactualizado |
 
 ## Cuánto cabe
 
@@ -51,3 +53,22 @@ Un reporte sin foto ocupa unos 600 bytes con sus índices; una foto, unos 60–1
 | Fotos en R2/B2 (10 GB gratis) + Azure | ~50 millones | ~120 000 fotos en el almacén (más con plan pago) |
 
 Para el piloto (300 reportes) sobra todo; para el despliegue real en Loja, Azure con fotos en la base aguanta años. El panel avisa al 70 % y al 90 %.
+
+## Prueba con 100.000 reportes
+
+Se cargaron 100.000 reportes sintéticos repartidos en un año sobre la zona del piloto (8 de diciembre de 2026, servidor de 2 núcleos,
+un proceso, PostgreSQL en la misma máquina). Ocupan 58 MB con índices. Resultados:
+
+| Operación | Tiempo |
+|---|---|
+| Recibir un reporte (validación, zona, agrupación del mismo problema y calidad), 10 a la vez | 91 ms de mediana, p95 175 ms |
+| Lista de 50 reportes con el total / página siguiente | 25 ms / 9 ms |
+| Lista filtrada por zona, periodo y hora del día | 17 ms |
+| Bandeja del operador (un renglón por problema) | 11 ms |
+| Mapa de toda la ciudad (agrupado) / de una cuadra (puntos) | 78 ms / 6 ms |
+| Resumen de todo el año sin caché / de los últimos 30 días | 515 ms / 67 ms |
+| Exportar todo en CSV (29 MB) / paquete ZIP | 4 s / 7 s, con memoria estable (el ZIP se arma en disco) |
+| Recalcular calidad y agrupación de los 100.000 | 26 s |
+
+La búsqueda del problema abierto más cercano usa el índice espacial y el de categoría y fecha (0,7 ms). El servidor usó unos 160 MB de
+memoria durante toda la prueba.

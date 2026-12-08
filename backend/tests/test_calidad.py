@@ -38,19 +38,64 @@ def test_sin_descripcion_pero_con_foto_esta_completo(anonimo, visual):
     assert sin_nada["dimensiones_calidad"]["completitud"] == 0.5 and "sin descripción ni foto" in sin_nada["motivo_calidad"]
 
 
-def test_duplicado_cercano_y_reciente_se_descarta(anonimo, visual):
+def test_doble_envio_de_la_misma_persona_se_descarta(anonimo, visual):
     primero = enviar(anonimo)
-    segundo = enviar(anonimo, lat=-3.99311, participante_id=PREFIJO + "otra", fecha_dispositivo=(ahora() + timedelta(minutes=1)).isoformat())
+    segundo = enviar(anonimo, lat=-3.99311, fecha_dispositivo=(ahora() + timedelta(minutes=1)).isoformat())
     assert leer(visual, primero)["estado_calidad"] == "aceptar"
-    assert "duplicado" in leer(visual, segundo)["motivo_calidad"]
+    fila = leer(visual, segundo)
+    assert "duplicado" in fila["motivo_calidad"] and fila["estado_calidad"] == "descartar" and fila["principal_id"] == primero
+
+
+def test_otra_persona_confirma_el_problema_y_no_se_descarta(anonimo, visual, operador):
+    primero = enviar(anonimo, lat=-3.9921, lon=-79.2031, fecha_dispositivo=(ahora() - timedelta(hours=3)).isoformat())
+    segundo = enviar(anonimo, lat=-3.99218, lon=-79.2031, participante_id=PREFIJO + "vecina")
+    fila = leer(visual, segundo)
+    assert fila["principal_id"] == primero and "confirma otro reporte" in fila["motivo_calidad"]
+    assert fila["estado_calidad"] == "aceptar" and fila["dimensiones_calidad"]["unicidad"] == 0.5
+    principal = leer(visual, primero)
+    assert principal["confirmaciones"] == 1 and [g["id"] for g in principal["grupo"]] == [segundo]
+    # la bandeja del municipio muestra un renglon por problema
+    ids = [r["id"] for r in operador.get("/api/v1/reportes?principales=true&limite=200").json()["datos"]]
+    assert primero in ids and segundo not in ids
+    # el seguimiento se aplica a todo el grupo y el participante que confirmo lo ve
+    r = operador.patch("/api/v1/incidencias/" + str(segundo), json={"estado_atencion": "en_atencion", "nota": "cuadrilla asignada"},
+                       headers={"x-mcs": "1"})
+    assert r.status_code == 200
+    assert leer(visual, primero)["estado_atencion"] == "en_atencion" and leer(visual, segundo)["estado_atencion"] == "en_atencion"
+    assert leer(operador, segundo)["historial"][-1]["nota"] == "cuadrilla asignada"
+
+
+def test_un_problema_resuelto_no_recibe_reportes_nuevos(anonimo, visual, operador):
+    primero = enviar(anonimo, lat=-3.9902, lon=-79.1975, categoria="luminaria_danada", fecha_dispositivo=(ahora() - timedelta(hours=5)).isoformat())
+    operador.patch("/api/v1/incidencias/" + str(primero), json={"estado_atencion": "resuelto"}, headers={"x-mcs": "1"})
+    despues = enviar(anonimo, lat=-3.9902, lon=-79.1975, categoria="luminaria_danada", participante_id=PREFIJO + "otro")
+    assert leer(visual, despues)["principal_id"] is None     # volvio a fallar: es un problema nuevo
+
+
+def test_tres_confirmaciones_suben_la_prioridad(anonimo, visual):
+    primero = enviar(anonimo, lat=-4.0030, lon=-79.2010, categoria="basura", fecha_dispositivo=(ahora() - timedelta(hours=2)).isoformat())
+    for n in range(3):
+        enviar(anonimo, lat=-4.0030 + 0.00003 * n, lon=-79.2010, categoria="basura", participante_id=PREFIJO + "vecino" + str(n),
+               fecha_dispositivo=(ahora() - timedelta(minutes=30 - n)).isoformat())
+    assert leer(visual, primero)["prioridad"] == "alta" and leer(visual, primero)["confirmaciones"] == 3
+
+
+def test_descartar_el_principal_le_pasa_el_problema_a_la_confirmacion(anonimo, visual, operador):
+    primero = enviar(anonimo, lat=-3.9850, lon=-79.2150, categoria="basura", fecha_dispositivo=(ahora() - timedelta(hours=1)).isoformat())
+    segundo = enviar(anonimo, lat=-3.9850, lon=-79.2150, categoria="basura", participante_id=PREFIJO + "otra")
+    operador.put("/api/v1/reportes/" + str(primero) + "/decision", json={"decision": "descartar"}, headers={"x-mcs": "1"})
+    nuevo = leer(visual, segundo)
+    assert nuevo["principal_id"] is None and "confirma otro reporte" not in nuevo["motivo_calidad"]
+    assert leer(visual, primero)["principal_id"] == segundo
 
 
 def test_el_original_que_llega_tarde_corrige_al_repetido(anonimo, visual):
-    # el celular sin internet manda el reporte ORIGINAL despues de que llego el repetido de otra persona
-    tarde = enviar(anonimo, participante_id=PREFIJO + "b", fecha_dispositivo=(ahora() - timedelta(minutes=2)).isoformat())
-    temprano = enviar(anonimo, participante_id=PREFIJO + "a", lat=-3.99312, fecha_dispositivo=(ahora() - timedelta(minutes=5)).isoformat())
-    assert "duplicado" not in leer(visual, temprano)["motivo_calidad"]
-    assert "duplicado" in leer(visual, tarde)["motivo_calidad"]
+    # el celular sin internet manda primero el reporte REPETIDO y despues el original (mismo participante)
+    tarde = enviar(anonimo, participante_id=PREFIJO + "b", lat=-3.9960, lon=-79.2000, fecha_dispositivo=(ahora() - timedelta(minutes=2)).isoformat())
+    temprano = enviar(anonimo, participante_id=PREFIJO + "b", lat=-3.99602, lon=-79.2000, fecha_dispositivo=(ahora() - timedelta(minutes=5)).isoformat())
+    a, b = leer(visual, temprano), leer(visual, tarde)
+    assert "duplicado" not in a["motivo_calidad"] and a["principal_id"] is None
+    assert "duplicado" in b["motivo_calidad"] and b["principal_id"] == temprano
 
 
 def test_fecha_muy_vieja_es_incoherente(anonimo, visual):

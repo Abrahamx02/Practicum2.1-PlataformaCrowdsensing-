@@ -1,6 +1,7 @@
 # Rutas de la app del participante (PWA y apps Android/iOS). El participante no tiene cuenta ni contrasena: se identifica con
 # un codigo al azar y una llave secreta que vive en su celular (el servidor guarda solo la huella de la llave).
 # Asi se cumple la minimizacion de datos (LOPDP): nada de correo, telefono ni nombre.
+import re
 from typing import Optional
 
 from fastapi import APIRouter, Header, HTTPException, Path, Query, Request, Response
@@ -10,9 +11,23 @@ from backend.base import conexion
 from backend.config import CONFIG, IDS_CATEGORIAS
 from backend.esquemas import PATRON_CODIGO, PATRON_TOKEN, Encuesta, ReporteNuevo
 from backend.fotos import revisar_foto
-from backend.seguridad import huella, ip_del_cliente, limite_consultas, limite_reportes
+from backend.seguridad import es_https, huella, ip_del_cliente, limite_consultas, limite_por_codigo, limite_reportes
 
 router = APIRouter()
+
+# "Sesion" del participante en el navegador. El codigo y la llave viven en el celular (localStorage), pero Safari borra
+# ese almacenamiento si la persona no abre el sitio en 7 dias, y cualquiera puede limpiarlo sin querer. Por eso el servidor
+# tambien deja una cookie propia (HttpOnly: ningun script la lee) que solo viaja a /api/v1/participante y dura 400 dias.
+# Si el celular perdio su codigo, la app la usa para recuperarlo sola. No se usa IP, IMEI ni nada del aparato.
+COOKIE_PARTICIPANTE = "mcs_participante"
+RUTA_COOKIE = "/api/v1/participante"
+DURACION_COOKIE_S = 400 * 24 * 3600
+_VALOR_COOKIE = re.compile(r"^(" + PATRON_CODIGO.strip("^$") + r")\.(" + PATRON_TOKEN.strip("^$") + r")$")
+
+
+def _recordar_participante(request, respuesta, participante_id, token):
+    respuesta.set_cookie(COOKIE_PARTICIPANTE, participante_id + "." + token, max_age=DURACION_COOKIE_S, path=RUTA_COOKIE,
+                         httponly=True, secure=es_https(request), samesite="strict")
 
 
 def _exigir_dueno(con, participante_id, token, registrar=False):
@@ -47,7 +62,8 @@ def configuracion():
 
 @router.post("/reportes", status_code=201, tags=["Participante"])
 def crear_reporte(datos: ReporteNuevo, request: Request, respuesta: Response):
-    if not limite_reportes.permitir(ip_del_cliente(request)):
+    # dos limites: por IP (amplio, porque muchas personas pueden compartir una) y por codigo de participante
+    if not limite_reportes.permitir(ip_del_cliente(request)) or not limite_por_codigo.permitir(datos.participante_id):
         raise HTTPException(status_code=429, detail="Enviaste muchos reportes en poco tiempo. Espera un minuto.")
     if datos.consentimiento is not True:
         raise HTTPException(status_code=400, detail="Se necesita el consentimiento para guardar el reporte")
@@ -62,6 +78,7 @@ def crear_reporte(datos: ReporteNuevo, request: Request, respuesta: Response):
     with conexion() as con:
         _exigir_dueno(con, datos.participante_id, datos.token_participante, registrar=True)
         nuevo_id, creado = repositorio.guardar_reporte(con, datos, [f for f in fotos if f])
+    _recordar_participante(request, respuesta, datos.participante_id, datos.token_participante)
     if not creado:
         respuesta.status_code = 200
     return {"id": nuevo_id, "estado": "creado" if creado else "ya_recibido"}
@@ -69,21 +86,24 @@ def crear_reporte(datos: ReporteNuevo, request: Request, respuesta: Response):
 
 @router.get("/reportes/similares", tags=["Participante"])
 def reportes_similares(request: Request, lat: float = Query(ge=-90, le=90), lon: float = Query(ge=-180, le=180),
-                       categoria: Optional[str] = None):
-    # antes de enviar: avisa si ya hay un reporte parecido muy cerca y muy reciente (evita duplicados). Solo devuelve cuantos.
+                       categoria: str = Query(max_length=40)):
+    # antes de enviar: avisa si ese problema ya esta reportado y sigue abierto. El reporte se puede enviar igual: se suma
+    # como confirmacion y ayuda a priorizarlo. Solo devuelve cuantos hay, a que distancia y cuantas confirmaciones.
     if not limite_consultas.permitir(ip_del_cliente(request)):
         raise HTTPException(status_code=429, detail="Demasiadas consultas seguidas. Espera un minuto.")
-    if categoria is not None and categoria not in IDS_CATEGORIAS:
+    if categoria not in IDS_CATEGORIAS:
         raise HTTPException(status_code=422, detail="Categoría no permitida")
     with conexion() as con:
-        cercanos = repositorio.buscar_cercanos(con, lat, lon, CONFIG["calidad"]["distancia_duplicado_m"], categoria,
-                                               CONFIG["calidad"]["minutos_duplicado"])
-    return {"similares": len(cercanos), "mas_cercano_m": round(cercanos[0]["distancia_m"]) if cercanos else None}
+        cercanos = repositorio.problemas_abiertos_cerca(con, lat, lon, categoria)
+    return {"similares": len(cercanos), "mas_cercano_m": round(cercanos[0]["distancia_m"]) if cercanos else None,
+            "confirmaciones": cercanos[0]["confirmaciones"] if cercanos else 0}
 
 
 # ---------- lo que el participante puede hacer con lo suyo ----------
 CONSEJOS = {
-    "duplicado": "Ya había un reporte parecido muy cerca.",
+    "duplicado": "Ya habías enviado este mismo reporte hace unos minutos; contamos solo uno.",
+    "confirma otro reporte": "Otra persona ya lo había reportado: tu reporte lo confirma y ayuda a que se atienda antes.",
+    "repite un reporte propio": "Ya lo habías reportado antes; se suma a tu primer reporte.",
     "fuera de la zona": "Quedó fuera de la zona del estudio.",
     "baja precisión": "El GPS no fue muy preciso. La próxima vez sal a un lugar abierto y espera unos segundos.",
     "fecha incoherente": "La hora de tu celular no coincidió con la del servidor. Activa la hora automática.",
@@ -93,8 +113,26 @@ CONSEJOS = {
 ESTADOS_SIMPLES = {"aceptar": "aceptado", "revisar": "en_revision", "descartar": "descartado"}
 
 
+@router.get("/participante/recuperar", tags=["Participante"])
+def recuperar_participante(request: Request, respuesta: Response):
+    # devuelve el codigo y la llave guardados en la cookie, solo si el servidor todavia los reconoce
+    if not limite_consultas.permitir(ip_del_cliente(request)):
+        raise HTTPException(status_code=429, detail="Demasiadas consultas seguidas. Espera un minuto.")
+    respuesta.headers["Cache-Control"] = "no-store"
+    valor = _VALOR_COOKIE.match(request.cookies.get(COOKIE_PARTICIPANTE, ""))
+    if valor:
+        with conexion() as con:
+            if repositorio.comprobar_token(con, valor.group(1), valor.group(2)):
+                _recordar_participante(request, respuesta, valor.group(1), valor.group(2))
+                return {"participante_id": valor.group(1), "token_participante": valor.group(2)}
+    # sin codigo guardado no es un error: es lo normal la primera vez (204 = no hay nada que devolver)
+    sin_nada = Response(status_code=204, headers={"Cache-Control": "no-store"})
+    sin_nada.delete_cookie(COOKIE_PARTICIPANTE, path=RUTA_COOKIE)
+    return sin_nada
+
+
 @router.get("/mis-reportes", tags=["Participante"])
-def mis_reportes(request: Request, participante_id: str = Query(pattern=PATRON_CODIGO),
+def mis_reportes(request: Request, respuesta: Response, participante_id: str = Query(pattern=PATRON_CODIGO),
                  x_token_participante: Optional[str] = Header(default=None, pattern=PATRON_TOKEN)):
     # el participante ve como le fue a cada reporte y si el municipio ya lo atendio. Los avisos antifraude no se explican.
     if not limite_consultas.permitir(ip_del_cliente(request)):
@@ -102,6 +140,7 @@ def mis_reportes(request: Request, participante_id: str = Query(pattern=PATRON_C
     with conexion() as con:
         _exigir_dueno(con, participante_id, x_token_participante)
         filas = repositorio.mis_reportes(con, participante_id)
+    _recordar_participante(request, respuesta, participante_id, x_token_participante)
     salida = []
     for f in filas:
         motivos = [m for m in f["motivo_calidad"].split(", ") if m]
@@ -115,7 +154,7 @@ def mis_reportes(request: Request, participante_id: str = Query(pattern=PATRON_C
 
 
 @router.delete("/mis-datos/{participante_id}", tags=["Participante"])
-def retirarme(request: Request, participante_id: str = Path(pattern=PATRON_CODIGO),
+def retirarme(request: Request, respuesta: Response, participante_id: str = Path(pattern=PATRON_CODIGO),
               x_token_participante: Optional[str] = Header(default=None, pattern=PATRON_TOKEN)):
     # derecho a retirarse: quien tiene la llave de su celular borra sus reportes, fotos y encuesta sin pedirselo a nadie
     if not limite_consultas.permitir(ip_del_cliente(request)):
@@ -127,13 +166,16 @@ def retirarme(request: Request, participante_id: str = Path(pattern=PATRON_CODIG
         repositorio.registrar_evento(con, "participante", "retiro_voluntario", "código " + huella(participante_id) + ": " +
                                      str(borrados) + " reportes", huella(ip_del_cliente(request)))
     almacen.borrar_objetos(claves)
+    respuesta.delete_cookie(COOKIE_PARTICIPANTE, path=RUTA_COOKIE)
     return {"reportes_borrados": borrados}
 
 
 @router.post("/encuesta", status_code=201, tags=["Participante"])
-def enviar_encuesta(datos: Encuesta, request: Request):
+def enviar_encuesta(datos: Encuesta, request: Request, respuesta: Response):
     if not limite_consultas.permitir(ip_del_cliente(request)):
         raise HTTPException(status_code=429, detail="Demasiados envíos seguidos. Espera un minuto.")
     with conexion() as con:
         _exigir_dueno(con, datos.participante_id, datos.token_participante, registrar=True)
-        return {"id": repositorio.guardar_encuesta(con, datos)}
+        nuevo = repositorio.guardar_encuesta(con, datos)
+    _recordar_participante(request, respuesta, datos.participante_id, datos.token_participante)
+    return {"id": nuevo}

@@ -13,9 +13,10 @@ from backend.cache import Limitador
 limite_reportes = Limitador("reportes", int(os.getenv("LIMITE_REPORTES_POR_MINUTO", config.LIMITES["reportes_por_minuto_por_ip"])), 60)
 limite_fallos = Limitador("fallos", config.LIMITES["fallos_de_clave_por_minuto"], 60)
 limite_logins = Limitador("logins", config.LIMITES["logins_por_minuto_por_ip"], 60)
-limite_consultas = Limitador("consultas", 60, 60)     # "parecidos", "mis reportes", encuesta y retiro, por IP
+limite_por_codigo = Limitador("reportes_codigo", int(os.getenv("LIMITE_REPORTES_POR_CODIGO", config.LIMITES["reportes_por_minuto_por_participante"])), 60)
+limite_consultas = Limitador("consultas", int(os.getenv("LIMITE_CONSULTAS_POR_MINUTO", config.LIMITES["consultas_por_minuto_por_ip"])), 60)
 limite_mapa = Limitador("mapa", 1200, 60)              # mosaicos del mapa por IP y por minuto
-LIMITADORES = (limite_reportes, limite_fallos, limite_logins, limite_consultas, limite_mapa)
+LIMITADORES = (limite_reportes, limite_por_codigo, limite_fallos, limite_logins, limite_consultas, limite_mapa)
 
 # Solo se confia en X-Forwarded-For si el servidor esta detras de un proxy conocido (Render, un tunel propio). Si no,
 # cualquiera podria escribir esa cabecera para esquivar los limites. El proxy agrega la IP real al FINAL de la lista.

@@ -1,0 +1,86 @@
+# Instalacion en un servidor propio (por ejemplo, el centro de datos del Municipio de Loja) con HTTPS, base de datos,
+# cache compartida y respaldo diario. Los datos no salen del servidor: no hay transferencia internacional de datos.
+#
+# Requisitos: un servidor Linux con Docker, un dominio (p. ej. reportes.loja.gob.ec) que apunte a su IP y los puertos
+# 80 y 443 abiertos. Pasos: copiar variables.ejemplo como .env, completarlo y ejecutar:
+#     docker compose up -d --build
+# Guia completa: docs/DESPLIEGUE_MUNICIPIO.md
+name: observatorio-loja
+
+services:
+  db:
+    image: postgis/postgis:17-3.5
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mcs
+      POSTGRES_PASSWORD: ${DB_CLAVE:?falta DB_CLAVE en .env}
+      POSTGRES_DB: mcs
+    volumes:
+      - datos_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mcs -d mcs"]
+      interval: 10s
+      retries: 10
+    # sin "ports": la base solo es visible para los otros contenedores, nunca desde la red
+
+  cache:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+
+  servidor:
+    build: ../..
+    restart: unless-stopped
+    # varios procesos atendiendo a la vez; los limites de envio y la cache se comparten en Redis
+    command: ["sh", "-c", "uvicorn backend.main:app --host 0.0.0.0 --port 8000 --no-server-header --workers ${PROCESOS:-2}"]
+    environment:
+      DATABASE_URL: postgresql://mcs:${DB_CLAVE}@db:5432/mcs
+      SECRETO_APP: ${SECRETO_APP:?falta SECRETO_APP en .env}
+      ADMIN_USUARIO: ${ADMIN_USUARIO:-admin}
+      ADMIN_CLAVE_INICIAL: ${ADMIN_CLAVE_INICIAL:-}
+      REDIS_URL: redis://cache:6379/0
+      CONFIAR_EN_PROXY: "1"          # solo Caddy (abajo) puede hablar con este contenedor
+      CARTO_API_KEY: ${CARTO_API_KEY:-}
+      MAPA_RESPALDO_OSM: "1"
+      LIMITE_BYTES_BASE: ${LIMITE_BYTES_BASE:-100000000000}
+      POOL_MAX: ${POOL_MAX:-10}
+      MIGRAR_AL_INICIAR: "1"
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_started
+
+  # HTTPS automatico con Let's Encrypt (o el certificado que el Municipio ya tenga, ver Caddyfile)
+  web:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMINIO: ${DOMINIO:?falta DOMINIO en .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificados:/data
+    depends_on:
+      - servidor
+
+  # respaldo diario de la base en ./respaldos (se guardan los ultimos DIAS_RESPALDO dias). Copiar esa carpeta fuera del
+  # servidor (otra unidad o el sistema de respaldos del Municipio) es parte del procedimiento.
+  respaldo:
+    image: postgis/postgis:17-3.5
+    restart: unless-stopped
+    environment:
+      PGPASSWORD: ${DB_CLAVE}
+      DIAS_RESPALDO: ${DIAS_RESPALDO:-14}
+    volumes:
+      - ./respaldos:/respaldos
+    entrypoint: ["sh", "-c", "while true; do pg_dump -h db -U mcs -d mcs --no-owner --no-acl -Fc -f /respaldos/mcs_$$(date +%Y%m%d_%H%M).dump && find /respaldos -name 'mcs_*.dump' -mtime +$${DIAS_RESPALDO} -delete; sleep 86400; done"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  datos_db:
+  certificados:

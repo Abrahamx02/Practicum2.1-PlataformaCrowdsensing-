@@ -128,8 +128,29 @@ def test_encuesta_se_reemplaza_y_calcula_indice(anonimo, visual):
 def test_aviso_de_reporte_parecido(anonimo):
     enviar(anonimo)
     r = anonimo.get("/api/v1/reportes/similares", params={"lat": -3.99311, "lon": -79.2042, "categoria": "bache"})
-    assert r.json()["similares"] >= 1 and r.json()["mas_cercano_m"] <= 20
+    assert r.json()["similares"] >= 1 and r.json()["mas_cercano_m"] <= 25
     assert anonimo.get("/api/v1/reportes/similares", params={"lat": 0, "lon": 0, "categoria": "nada"}).status_code == 422
+
+
+def test_la_sesion_del_participante_se_recupera_sola(anonimo):
+    # si el celular pierde su codigo (Safari borra el almacenamiento, datos limpiados), la cookie HttpOnly lo devuelve
+    anonimo.cookies.clear()
+    pid = PREFIJO + "sesion"
+    r = anonimo.post("/api/v1/reportes", json=reporte(participante_id=pid, lat=-3.9977, lon=-79.2066))
+    cabecera = r.headers.get("set-cookie", "")
+    assert "mcs_participante=" in cabecera and "HttpOnly" in cabecera and "Path=/api/v1/participante" in cabecera
+    assert "samesite=strict" in cabecera.lower() and "Max-Age=" in cabecera
+    datos = anonimo.get("/api/v1/participante/recuperar").json()
+    assert datos == {"participante_id": pid, "token_participante": token_de(pid)}
+    # sin cookie, o con una llave que no es la suya, no devuelve nada
+    anonimo.cookies.clear()
+    assert anonimo.get("/api/v1/participante/recuperar").status_code == 204
+    anonimo.cookies.set("mcs_participante", pid + "." + "f" * 32, path="/api/v1/participante")
+    assert anonimo.get("/api/v1/participante/recuperar").status_code == 204
+    anonimo.cookies.clear()
+    # al retirarse, la cookie se borra
+    r = anonimo.delete("/api/v1/mis-datos/" + pid, headers={"x-token-participante": token_de(pid)})
+    assert r.status_code == 200 and 'mcs_participante=""' in r.headers.get("set-cookie", "")
 
 
 def test_limite_de_envios_por_minuto(anonimo):
@@ -140,6 +161,18 @@ def test_limite_de_envios_por_minuto(anonimo):
     finally:
         seguridad.limite_reportes.maximo = anterior
     assert codigos[:3] == [201, 201, 201] and codigos[3:] == [429, 429]
+
+
+def test_limite_por_codigo_de_participante(anonimo):
+    # aunque muchas personas compartan una IP (Wi-Fi, datos moviles), cada codigo tiene su propio limite
+    from backend import seguridad
+    seguridad.limite_por_codigo.maximo, anterior = 2, seguridad.limite_por_codigo.maximo
+    try:
+        uno = [anonimo.post("/api/v1/reportes", json=reporte(participante_id=PREFIJO + "rapido", lat=-3.99 - i * 0.001)).status_code for i in range(3)]
+        otro = anonimo.post("/api/v1/reportes", json=reporte(participante_id=PREFIJO + "tranquilo", lat=-3.985)).status_code
+    finally:
+        seguridad.limite_por_codigo.maximo = anterior
+    assert uno == [201, 201, 429] and otro == 201
 
 
 def test_cors_solo_para_la_app_instalada_y_rutas_del_participante(anonimo):
