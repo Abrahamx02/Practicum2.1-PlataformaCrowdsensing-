@@ -127,7 +127,8 @@ export function crearMapa(opciones = {}) {
     reloj = setTimeout(async () => {
       const mio = ++pedido;
       try {
-        const r = await api("/mapa-datos?" + parametros({ bbox: caja_geo(), zoom: vista.z }).toString());
+        // el operador ve un punto por problema (las confirmaciones van dentro); el visualizador ve todos los reportes
+        const r = await api("/mapa-datos?" + parametros({ bbox: caja_geo(), zoom: vista.z, ...(modo === "atencion" ? { principales: "true" } : {}) }).toString());
         if (mio !== pedido) return;                 // llego una respuesta vieja: se ignora
         datos = r;
         limpiarMarcas();

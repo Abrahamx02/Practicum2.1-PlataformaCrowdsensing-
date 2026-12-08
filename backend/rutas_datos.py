@@ -99,7 +99,8 @@ def estadisticas(f: Filtros = Depends(filtros_de_consulta), usuario=Depends(requ
     cal = CONFIG["calidad"]
     datos["reglas"] = {"pesos": cal["pesos"], "minimo_aceptar": cal["minimo_aceptar"], "minimo_revisar": cal["minimo_revisar"],
                        "precision_maxima_m": cal["precision_maxima_m"], "distancia_duplicado_m": cal["distancia_duplicado_m"],
-                       "minutos_duplicado": cal["minutos_duplicado"], "zona": CONFIG["zona"]}
+                       "minutos_duplicado": cal["minutos_duplicado"], "zona": CONFIG["zona"],
+                       "agrupar_distancia_m": CONFIG["incidencias"]["agrupar_distancia_m"]}
     datos["piloto"] = CONFIG["piloto"]
     cache.guardar(clave, datos, 20)           # 20 s: muchas personas mirando el tablero no repiten la consulta
     return datos

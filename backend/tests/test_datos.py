@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 import psycopg
 
+from backend.config import CONFIG
 from backend.tests.conftest import JPEG_B64, PREFIJO, URL, enviar
 
 
@@ -48,7 +49,7 @@ def test_capacidad_y_servidor(admin):
     cap = admin.get("/api/v1/capacidad").json()
     assert cap["limite_bytes"] >= 30_000_000_000 and cap["nivel"] in ("ok", "aviso", "alerta") and cap["reportes_restantes_estimados"] > 0
     servidor = admin.get("/api/v1/servidor").json()
-    assert servidor["version"] == "5.0.0" and servidor["postgis"] and servidor["zonas"] >= 1
+    assert servidor["version"] == CONFIG["version_api"] and servidor["postgis"] and servidor["zonas"] >= 1
 
 
 def test_revision_de_seguridad_responde(admin):

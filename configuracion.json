@@ -1,5 +1,5 @@
 {
-  "version_api": "5.0.0",
+  "version_api": "5.1.0",
   "categorias": [
     {
       "id": "bache",
@@ -74,13 +74,16 @@
     "cambios": "v3: hasta 5 fotos y acceso del personal autorizado del municipio para atender el problema"
   },
   "limites": {
-    "reportes_por_minuto_por_ip": 30,
+    "reportes_por_minuto_por_ip": 60,
     "fallos_de_clave_por_minuto": 10,
     "fecha_minima": "2020-01-01",
     "dias_maximos_futuro": 365,
     "tamano_maximo_foto_bytes": 500000,
     "max_fotos": 5,
-    "logins_por_minuto_por_ip": 10
+    "logins_por_minuto_por_ip": 10,
+    "reportes_por_minuto_por_participante": 10,
+    "consultas_por_minuto_por_ip": 120,
+    "nota": "Los limites por IP se pensaron para redes donde muchas personas comparten una sola IP (Wi-Fi de la universidad, datos moviles con CGNAT): por eso son amplios y, ademas, cada codigo de participante tiene su propio limite."
   },
   "piloto": {
     "meta_observaciones": 300,
@@ -128,7 +131,11 @@
         "nombre": "Baja"
       }
     ],
-    "dias_bandeja": 30
+    "dias_bandeja": 30,
+    "agrupar_distancia_m": 25,
+    "agrupar_dias": 30,
+    "prioridad_alta_desde_confirmaciones": 3,
+    "nota_agrupar": "Un reporte nuevo del mismo tipo a menos de agrupar_distancia_m de un problema abierto (de los ultimos agrupar_dias) se suma a ese problema como confirmacion. Con prioridad_alta_desde_confirmaciones personas distintas, la prioridad sube sola a alta."
   },
   "cuentas": {
     "sesion_horas": 8,

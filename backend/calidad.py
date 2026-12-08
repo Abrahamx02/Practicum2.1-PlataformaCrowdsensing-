@@ -46,9 +46,13 @@ def senales(r, anterior=None, recientes=0):
     return avisos
 
 
-def evaluar(r, duplicado=False, anterior=None, recientes=0):
+def evaluar(r, duplicado=False, anterior=None, recientes=0, confirma=None):
     """r: dict con categoria, lat, lon, precision_m, fecha_dispositivo, recibido_en, descripcion, tiene_foto
-    (y, si los hay, ubicacion_ajustada y velocidad_ms)."""
+    (y, si los hay, ubicacion_ajustada y velocidad_ms).
+    duplicado: la misma persona ya mando este reporte hace pocos minutos (doble envio): se descarta.
+    confirma: "otra_persona" si otra persona ya habia reportado este problema y sigue abierto (es un dato valido que lo
+    confirma, pero no es un problema nuevo: unicidad a medias y en el dataset depurado cuenta dentro del principal);
+    "misma_persona" si es la misma persona que vuelve a reportar su propio problema mas tarde."""
     faltan = not r["categoria"] or r["lat"] is None or r["lon"] is None or r["fecha_dispositivo"] is None
     tiene_texto = bool((r["descripcion"] or "").strip()) or bool(r["tiene_foto"])
     precision = r["precision_m"]
@@ -72,7 +76,7 @@ def evaluar(r, duplicado=False, anterior=None, recientes=0):
         "validez": 1.0 if valida else 0.0,
         "exactitud": 0.0,
         "consistencia": 0.0 if (faltan or fecha_mala) else 1.0,
-        "unicidad": 0.0 if duplicado else 1.0,
+        "unicidad": 0.0 if duplicado else (0.5 if confirma else 1.0),
         "oportunidad": 0.0,
     }
     if not faltan and not fuera_zona and precision is not None:
@@ -102,6 +106,10 @@ def evaluar(r, duplicado=False, anterior=None, recientes=0):
     motivos = []
     if duplicado:
         motivos.append("duplicado")
+    elif confirma == "otra_persona":
+        motivos.append("confirma otro reporte")
+    elif confirma:
+        motivos.append("repite un reporte propio")
     if fuera_zona:
         motivos.append("fuera de la zona")
     if fecha_mala:
@@ -114,19 +122,3 @@ def evaluar(r, duplicado=False, anterior=None, recientes=0):
         motivos.append("baja precisión")
     motivos.extend(avisos)
     return {"puntaje": puntaje, "estado": estado, "motivo": ", ".join(motivos), "dimensiones": p, "avisos": avisos}
-
-
-def marcar_duplicados(filas):
-    """filas: lista de dicts ordenada por (fecha_dispositivo, id). Devuelve el conjunto de ids duplicados.
-    Duplicado = misma categoria, a menos de distancia_duplicado_m y dentro de minutos_duplicado de uno anterior."""
-    limite_m, minutos = CAL["distancia_duplicado_m"], CAL["minutos_duplicado"]
-    duplicados = set()
-    for i, a in enumerate(filas):
-        if a["id"] in duplicados:
-            continue
-        for b in filas[i + 1:]:
-            if (b["fecha_dispositivo"] - a["fecha_dispositivo"]).total_seconds() / 60 > minutos:
-                break
-            if a["categoria"] == b["categoria"] and distancia_m(a["lat"], a["lon"], b["lat"], b["lon"]) < limite_m:
-                duplicados.add(b["id"])
-    return duplicados

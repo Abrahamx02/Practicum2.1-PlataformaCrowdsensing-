@@ -21,7 +21,9 @@ export function crearLista({ modo = "calidad", extra = {} } = {}) {
     return el("button", { type: "button", class: "fila-reporte", onclick: () => abrirHoja(r.id) },
       el("span", { class: "ico-cat c-" + r.categoria }, icono(r.categoria)),
       el("span", { class: "fila-texto" }, el("strong", { text: nombreCategoria(estado.config, r.categoria) + " · #" + r.id }),
-        el("small", { text: hace(r.recibido_en) + " · " + (r.zona || "Fuera de las zonas") + " · " + (r.descripcion || "Sin descripción") + (r.num_fotos ? " · " + r.num_fotos + " foto" + (r.num_fotos > 1 ? "s" : "") : "") })),
+        el("small", { text: hace(r.recibido_en) + " · " + (r.zona || "Fuera de las zonas") + " · " + (r.descripcion || "Sin descripción") + (r.num_fotos ? " · " + r.num_fotos + " foto" + (r.num_fotos > 1 ? "s" : "") : "") }),
+        r.confirmaciones ? el("small", { class: "confirmado", text: "Confirmado por " + r.confirmaciones + (r.confirmaciones === 1 ? " persona más" : " personas más") })
+          : r.principal_id ? el("small", { class: "confirmado", text: "Mismo problema que el #" + r.principal_id }) : null),
       derecha, icono("siguiente", "icono chevron"));
   }
 
@@ -114,6 +116,27 @@ function controlesDeAtencion(r) {
     el("div", { class: "segmentos segmentos-ancho", role: "group", "aria-label": "Estado de atención" }, ...botones), prioridad, nota, guardar);
 }
 
+// Reportes del mismo problema: una confirmacion lleva a su principal; el principal muestra quienes lo confirmaron.
+function mismoProblema(r) {
+  if (r.principal_id) {
+    return el("div", { class: "alerta" }, icono("enlace"), el("p", {}, "Este reporte es del mismo problema que el ",
+      el("button", { type: "button", class: "boton-enlace", text: "#" + r.principal_id, onclick: () => abrirHoja(r.principal_id) }),
+      ". El seguimiento del municipio se hace en ese reporte y se aplica a los dos."));
+  }
+  if (!r.grupo || !r.grupo.length) return null;
+  return el("div", { class: "alerta ok" }, icono("usuarios"), el("div", {},
+    el("p", { text: r.confirmaciones ? (r.confirmaciones === 1 ? "Otra persona confirmó" : r.confirmaciones + " personas más confirmaron") + " este problema." : "Hay reportes repetidos de este problema." }),
+    el("p", { class: "lista-enlaces" }, ...r.grupo.map((g) => el("button", { type: "button", class: "boton-enlace", text: "#" + g.id, title: g.estado_calidad || "", onclick: () => abrirHoja(g.id) })))));
+}
+
+// "confirma otro reporte" no es un problema del dato: se muestra como informacion, no como advertencia
+function avisoDeCalidad(r) {
+  const motivos = (r.motivo_calidad || "").split(", ").filter(Boolean);
+  const problemas = motivos.filter((m) => m !== "confirma otro reporte");
+  if (problemas.length) return el("div", { class: "alerta aviso" }, icono("alerta"), el("p", { text: "Calidad: " + problemas.join(", ") + "." }));
+  return el("div", { class: "alerta ok" }, icono("check"), el("p", { text: "Calidad: todo en orden con este dato" + (motivos.length ? " (confirma un problema ya reportado)." : ".") }));
+}
+
 function historial(r) {
   if (!r.historial || !r.historial.length) return null;
   return el("div", {}, el("h3", { text: "Historial" }), el("ol", { class: "historial" }, ...r.historial.map((h) =>
@@ -149,9 +172,10 @@ function pintarHoja(r) {
         r.revisado ? el("span", { class: "etiqueta-chica", text: "Calidad decidida a mano" }) : null,
         el("span", { class: "etiqueta-chica prioridad-" + r.prioridad, text: "Prioridad " + NOMBRE_PRIORIDAD[r.prioridad].toLowerCase() })),
       el("p", { class: "descripcion-reporte", text: r.descripcion || "Sin descripción." }),
+      mismoProblema(r),
       controlesDeAtencion(r),
       historial(r),
-      r.motivo_calidad ? el("div", { class: "alerta aviso" }, icono("alerta"), el("p", { text: "Calidad: " + r.motivo_calidad + "." })) : el("div", { class: "alerta ok" }, icono("check"), el("p", { text: "Calidad: todo en orden con este dato." })),
+      avisoDeCalidad(r),
       el("h3", { text: "Cómo sacó su puntaje de calidad" }), porQue,
       el("h3", { text: "Datos" }),
       el("dl", { class: "datos" },

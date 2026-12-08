@@ -4,6 +4,7 @@ import csv
 import hashlib
 import io
 import json
+import os
 import tempfile
 import zipfile
 from datetime import datetime, timezone
@@ -52,6 +53,33 @@ def csv_por_partes(filas, bom=True):
     yield salida.getvalue()
 
 
+class _EscritorCsv:
+    """Convierte filas a texto CSV de a una (para escribirlas directo en un archivo)."""
+    def __init__(self):
+        self.salida = io.StringIO()
+        self.escritor = csv.DictWriter(self.salida, fieldnames=COLUMNAS_CSV, extrasaction="ignore")
+
+    def _tomar(self):
+        texto = self.salida.getvalue()
+        self.salida.seek(0)
+        self.salida.truncate(0)
+        return texto
+
+    def encabezado(self):
+        self.salida.write("\ufeff")                # para que Excel lea bien las tildes
+        self.escritor.writeheader()
+        return self._tomar()
+
+    def fila(self, fila):
+        self.escritor.writerow(_fila_csv(fila))
+        return self._tomar()
+
+
+def _rasgo(fila):
+    return json.dumps({"type": "Feature", "geometry": {"type": "Point", "coordinates": [fila["lon"], fila["lat"]]},
+                       "properties": _propiedades(fila)}, default=str, ensure_ascii=False)
+
+
 def _propiedades(fila):
     props = {k: (v.isoformat() if isinstance(v, datetime) else v) for k, v in fila.items() if k not in ("lat", "lon")}
     return props
@@ -78,50 +106,95 @@ def para_publicar(fila, numeros):
     return fila
 
 
-def construir_zip(filas, publico=False, fotos=None, con_fotos_de=None):
-    """Arma el ZIP en un archivo temporal (no en memoria) y devuelve (archivo_abierto, nombre, sha256, conteos).
+class _Salida:
+    """Archivo temporal en disco que se va escribiendo por partes y calcula su huella SHA-256 al mismo tiempo."""
+    def __init__(self):
+        self.archivo = tempfile.NamedTemporaryFile(prefix="mcs_", suffix=".tmp", delete=False)
+        self.huella, self.bytes = hashlib.sha256(), 0
+
+    def escribir(self, texto):
+        datos = texto.encode("utf-8")
+        if datos:
+            self.archivo.write(datos)
+            self.huella.update(datos)
+            self.bytes += len(datos)
+
+    def cerrar(self):
+        self.archivo.close()
+        return {"bytes": self.bytes, "sha256": self.huella.hexdigest()}
+
+
+def construir_zip(filas, publico=False, fotos=None):
+    """Arma el ZIP en un archivo temporal y devuelve (archivo_abierto, nombre, sha256, conteos).
+    Las filas se recorren UNA sola vez y se escriben a la vez en el CSV crudo, el depurado y el GeoJSON (en disco), asi la
+    memoria no crece con la cantidad de reportes (cientos de miles en un servidor de 512 MB).
     fotos: iterador de filas (id, reporte_id, orden, datos, clave_objeto) para incluir las fotos (solo respaldo/archivo)."""
     ahora = datetime.now(timezone.utc)
     sello = "v" + CONFIG["version_api"] + "_" + ahora.strftime("%Y%m%d_%H%M") + ("_publicable" if publico else "")
     numeros = {}
-    filas = [para_publicar(f, numeros) if publico else f for f in filas]
-    depurados = [f for f in filas if f.get("estado_calidad") in ("aceptar", "revisar")]
-    archivos = {
-        "reportes_crudo_" + sello + ".csv": "".join(csv_por_partes(filas)).encode("utf-8"),
-        "reportes_depurado_" + sello + ".csv": "".join(csv_por_partes(depurados)).encode("utf-8"),
-        "reportes_" + sello + ".geojson": "".join(geojson_por_partes(filas)).encode("utf-8"),
-        "diccionario_datos.md": diccionario.a_markdown().encode("utf-8"),
-    }
-    cal = CONFIG["calidad"]
-    manifiesto = {
-        "version": CONFIG["version_api"], "generado_en": ahora.isoformat(), "reportes": len(filas), "reportes_depurados": len(depurados),
-        "zona_del_piloto": CONFIG["zona"], "reglas_de_calidad": {"pesos": cal["pesos"], "minimo_aceptar": cal["minimo_aceptar"],
-                                                              "minimo_revisar": cal["minimo_revisar"]},
-        "archivos": {n: {"bytes": len(b), "sha256": hashlib.sha256(b).hexdigest()} for n, b in archivos.items()},
-        "uso": "Datos con fines académicos y de investigación. Los participantes aparecen con seudónimos.",
-        "version_publicable": publico,
-        "sin": ["seudónimos (reemplazados por P001, P002...)", "navegador", "fotos"] if publico else ["códigos reales de participante"],
-    }
-    temporal = tempfile.SpooledTemporaryFile(max_size=50_000_000)
-    n_fotos = 0
-    with zipfile.ZipFile(temporal, "w", zipfile.ZIP_DEFLATED) as zip_:
-        for nombre, contenido in archivos.items():
-            zip_.writestr(nombre, contenido)
-        # las fotos entran de a una (sin comprimir: un JPEG ya viene comprimido) y quedan en el manifiesto con su huella
-        for id_foto, reporte_id, orden, datos, clave in (fotos or []):
-            crudo = almacen.leer(datos, clave)
-            ruta = "fotos/reporte_" + str(reporte_id) + "_" + str(orden) + ".jpg"
-            manifiesto["archivos"][ruta] = {"bytes": len(crudo), "sha256": hashlib.sha256(crudo).hexdigest()}
-            zip_.writestr(ruta, crudo, compress_type=zipfile.ZIP_STORED)
-            n_fotos += 1
-        manifiesto["fotos"] = n_fotos
-        zip_.writestr("manifiesto.json", json.dumps(manifiesto, indent=2, ensure_ascii=False, default=str).encode("utf-8"))
+    crudo, depurado, geo = _Salida(), _Salida(), _Salida()
+    n_filas = n_depurados = 0
+    try:
+        partes_crudo, partes_depurado = _EscritorCsv(), _EscritorCsv()
+        crudo.escribir(partes_crudo.encabezado())
+        depurado.escribir(partes_depurado.encabezado())
+        geo.escribir('{"type": "FeatureCollection", "features": [')
+        for fila in filas:
+            if publico:
+                fila = para_publicar(fila, numeros)
+            crudo.escribir(partes_crudo.fila(fila))
+            geo.escribir(("," if n_filas else "") + _rasgo(fila))
+            n_filas += 1
+            # depurado: un reporte por problema (las confirmaciones cuentan en la columna "confirmaciones" de su principal)
+            if fila.get("estado_calidad") in ("aceptar", "revisar") and not fila.get("principal_id"):
+                depurado.escribir(partes_depurado.fila(fila))
+                n_depurados += 1
+        geo.escribir("]}")
+        temporales = {"reportes_crudo_" + sello + ".csv": crudo, "reportes_depurado_" + sello + ".csv": depurado,
+                      "reportes_" + sello + ".geojson": geo}
+        resumen = {nombre: salida.cerrar() for nombre, salida in temporales.items()}
+        texto_diccionario = diccionario.a_markdown().encode("utf-8")
+        resumen["diccionario_datos.md"] = {"bytes": len(texto_diccionario), "sha256": hashlib.sha256(texto_diccionario).hexdigest()}
+        cal = CONFIG["calidad"]
+        manifiesto = {
+            "version": CONFIG["version_api"], "generado_en": ahora.isoformat(), "reportes": n_filas, "reportes_depurados": n_depurados,
+            "zona_del_piloto": CONFIG["zona"], "reglas_de_calidad": {"pesos": cal["pesos"], "minimo_aceptar": cal["minimo_aceptar"],
+                                                                  "minimo_revisar": cal["minimo_revisar"]},
+            "agrupacion_de_repetidos": {k: CONFIG["incidencias"][k] for k in ("agrupar_distancia_m", "agrupar_dias")},
+            "archivos": resumen,
+            "uso": "Datos con fines académicos y de investigación. Los participantes aparecen con seudónimos.",
+            "version_publicable": publico,
+            "sin": ["seudónimos (reemplazados por P001, P002...)", "navegador", "fotos"] if publico else ["códigos reales de participante"],
+        }
+        temporal = tempfile.SpooledTemporaryFile(max_size=50_000_000)
+        n_fotos = 0
+        with zipfile.ZipFile(temporal, "w", zipfile.ZIP_DEFLATED) as zip_:
+            for nombre, salida in temporales.items():
+                zip_.write(salida.archivo.name, nombre)
+            zip_.writestr("diccionario_datos.md", texto_diccionario)
+            # las fotos entran de a una (sin comprimir: un JPEG ya viene comprimido) y quedan en el manifiesto con su huella
+            for id_foto, reporte_id, orden, datos, clave in (fotos or []):
+                foto = almacen.leer(datos, clave)
+                ruta = "fotos/reporte_" + str(reporte_id) + "_" + str(orden) + ".jpg"
+                manifiesto["archivos"][ruta] = {"bytes": len(foto), "sha256": hashlib.sha256(foto).hexdigest()}
+                zip_.writestr(ruta, foto, compress_type=zipfile.ZIP_STORED)
+                n_fotos += 1
+            manifiesto["fotos"] = n_fotos
+            zip_.writestr("manifiesto.json", json.dumps(manifiesto, indent=2, ensure_ascii=False, default=str).encode("utf-8"))
+    finally:
+        for salida in (crudo, depurado, geo):
+            if not salida.archivo.closed:
+                salida.archivo.close()
+            try:
+                os.unlink(salida.archivo.name)
+            except OSError:
+                pass
     temporal.seek(0)
     huella = hashlib.sha256()
     for trozo in iter(lambda: temporal.read(1 << 20), b""):
         huella.update(trozo)
     temporal.seek(0)
-    return temporal, "observatorio_loja_" + sello + ".zip", huella.hexdigest(), {"reportes": len(filas), "fotos": n_fotos}
+    return temporal, "observatorio_loja_" + sello + ".zip", huella.hexdigest(), {"reportes": n_filas, "fotos": n_fotos}
 
 
 def leer_por_partes(archivo, trozo=1 << 16):

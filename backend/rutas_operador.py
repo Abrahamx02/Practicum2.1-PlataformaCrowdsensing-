@@ -21,7 +21,9 @@ ID = Annotated[int, Path(ge=1, le=2147483647)]
 
 
 def _periodo_por_defecto(f: Filtros):
-    # la bandeja muestra lo reciente (corto plazo): si no se elige fecha, los ultimos N dias
+    # la bandeja muestra lo reciente (corto plazo): si no se elige fecha, los ultimos N dias. Y cuenta problemas, no
+    # reportes: las confirmaciones de un mismo bache van dentro de su reporte principal.
+    f.solo_principales = True
     if not f.desde and not f.hasta:
         f.desde = datetime.now(timezone.utc) - timedelta(days=CONFIG["incidencias"]["dias_bandeja"])
     return f
@@ -89,7 +91,7 @@ def informe(f: Filtros = Depends(filtros_de_consulta), usuario=Depends(requiere(
         filas, _ = repositorio.listar_reportes(con, f, None, 1000)
     datos.update({"generado_en": datetime.now(timezone.utc), "desde": f.desde, "hasta": f.hasta,
                   "lista": [{k: r[k] for k in ("id", "recibido_en", "categoria", "descripcion", "zona", "lat", "lon", "estado_atencion",
-                                               "prioridad", "estado_calidad", "num_fotos", "atencion_actualizada_en")} for r in filas]})
+                                               "prioridad", "estado_calidad", "num_fotos", "atencion_actualizada_en", "confirmaciones")} for r in filas]})
     return datos
 
 
@@ -103,7 +105,7 @@ def informe_csv(request: Request, f: Filtros = Depends(filtros_de_consulta), usu
     salida.write("﻿")
     escritor = csv.writer(salida)
     columnas = ["id", "recibido_en", "categoria", "descripcion", "zona", "lat", "lon", "estado_atencion", "prioridad", "estado_calidad",
-                "num_fotos", "atencion_actualizada_en"]
+                "num_fotos", "atencion_actualizada_en", "confirmaciones"]
     escritor.writerow(columnas)
     for r in filas:
         escritor.writerow([paquete.neutralizar(r[c]) if isinstance(r[c], str) else (r[c].isoformat() if isinstance(r[c], datetime) else r[c])

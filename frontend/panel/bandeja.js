@@ -15,9 +15,9 @@ function tarjetaNumero(titulo, valor, nota, clase, accion) {
 export async function pintarBandeja() {
   const raiz = $("vista-bandeja");
   const resumen = el("div", { class: "kpis" }, el("div", { class: "esqueleto" }));
-  lista = crearLista({ modo: "atencion" });
+  lista = crearLista({ modo: "atencion", extra: { principales: "true" } });   // un renglon por problema
   raiz.replaceChildren(encabezado("Bandeja de incidencias"),
-    el("p", { class: "sub-titulo", text: "Lo más reciente primero. Toca un reporte para ver fotos, cambiar su estado o su prioridad. Si no eliges periodo, se muestran los últimos 30 días." }),
+    el("p", { class: "sub-titulo", text: "Lo más reciente primero, un renglón por problema: si varias personas reportaron el mismo, se ve una sola vez con sus confirmaciones. Toca un reporte para ver fotos, cambiar su estado o su prioridad. Si no eliges periodo, se muestran los últimos 30 días." }),
     resumen, barraDeFiltros(["texto", "periodo", "zona", "hora", "categoria", "atencion", "prioridad"]), lista.elemento);
   lista.cargar();
   try {
@@ -28,7 +28,7 @@ export async function pintarBandeja() {
       tarjetaNumero("Prioridad alta", r.alta_abiertos, "abiertos con prioridad alta", "k-alta", () => cambiarFiltros({ atencion: "nuevo,en_atencion", prioridad: "alta" })),
       tarjetaNumero("Resueltos", r.resueltos, r.horas_hasta_resolver != null ? "en " + Math.round(r.horas_hasta_resolver) + " h en promedio" : "en este periodo", "k-resuelto", () => cambiarFiltros({ atencion: "resuelto", prioridad: "" })),
       tarjetaNumero("Últimas 24 h", r.ultimas_24h, "reportes que llegaron", "", () => cambiarFiltros({ periodo: "hoy", atencion: "", prioridad: "" })),
-      tarjetaNumero("Total", r.total, "con estos filtros", "", () => cambiarFiltros({ atencion: "", prioridad: "" })));
+      tarjetaNumero("Total", r.total, (r.confirmaciones ? num(r.confirmaciones) + " confirmaciones de vecinos" : "problemas con estos filtros"), "", () => cambiarFiltros({ atencion: "", prioridad: "" })));
   } catch (e) { resumen.replaceChildren(el("div", { class: "alerta error" }, el("p", { text: e.message }))); }
 }
 
@@ -51,7 +51,7 @@ export async function pintarInforme() {
     el("h1", { text: "Informe de incidencias urbanas · Loja" }),
     el("p", { class: "sub-titulo", text: "Generado el " + fechaLarga(r.generado_en) + " por " + (estado.perfil.nombre || estado.perfil.usuario) + " · " + periodo + " · " + zona + "." }),
     el("div", { class: "kpis" },
-      ...[["Total", r.total], ["Nuevos", r.nuevos], ["En atención", r.en_atencion], ["Resueltos", r.resueltos], ["No procede", r.no_procede],
+      ...[["Problemas", r.total], ["Nuevos", r.nuevos], ["En atención", r.en_atencion], ["Resueltos", r.resueltos], ["No procede", r.no_procede],
           ["Horas hasta resolver", r.horas_hasta_resolver != null ? Math.round(r.horas_hasta_resolver) : null]]
         .map(([t, v]) => el("div", { class: "kpi" }, el("span", { text: t }), el("strong", { text: v == null ? "—" : num(v) })))),
     el("div", { class: "rejilla dos" },
@@ -61,9 +61,10 @@ export async function pintarInforme() {
         el("tbody", {}, ...r.por_categoria.map((c) => el("tr", {}, el("td", { text: nombreCategoria(estado.config, c.categoria) }), el("td", { text: num(c.total) }), el("td", { text: num(c.abiertos) }))))))),
     el("h2", { text: "Detalle" + (r.lista.length >= 1000 ? " (primeros 1000)" : "") }),
     el("div", { class: "contenedor-tabla" }, el("table", { class: "tabla-simple" },
-      el("thead", {}, el("tr", {}, ...["#", "Llegó", "Tipo", "Zona", "Descripción", "Estado", "Prioridad", "Ubicación"].map((t) => el("th", { text: t })))),
+      el("thead", {}, el("tr", {}, ...["#", "Llegó", "Tipo", "Zona", "Descripción", "Confirmado por", "Estado", "Prioridad", "Ubicación"].map((t) => el("th", { text: t })))),
       el("tbody", {}, ...r.lista.map((x) => el("tr", {}, el("td", { text: String(x.id) }), el("td", { text: fechaLarga(x.recibido_en) }),
         el("td", { text: nombreCategoria(estado.config, x.categoria) }), el("td", { text: x.zona || "—" }), el("td", { text: x.descripcion || "—" }),
+        el("td", { text: x.confirmaciones ? "+" + x.confirmaciones + (x.confirmaciones === 1 ? " persona" : " personas") : "—" }),
         el("td", { text: NOMBRE_ATENCION[x.estado_atencion] }), el("td", { text: NOMBRE_PRIORIDAD[x.prioridad] }),
         el("td", {}, el("code", { text: x.lat.toFixed(5) + ", " + x.lon.toFixed(5) }))))))),
     el("p", { class: "sub-titulo", text: "Datos de un proyecto académico de la UTPL (Mobile Crowdsensing). Los reportes son de ciudadanos voluntarios y no incluyen datos personales." }));

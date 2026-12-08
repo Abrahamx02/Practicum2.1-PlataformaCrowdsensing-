@@ -20,6 +20,7 @@ def filtros_de_consulta(
     con_fotos: Optional[bool] = None,
     texto: Optional[str] = Query(default=None, max_length=100),
     bbox: Optional[str] = Query(default=None, max_length=120, description="oeste,sur,este,norte"),
+    principales: bool = Query(default=False, description="solo un reporte por problema (sin las confirmaciones)"),
 ) -> Filtros:
     categorias = [c for c in (categoria or "").split(",") if c]
     if any(c not in IDS_CATEGORIAS for c in categorias):
@@ -39,4 +40,4 @@ def filtros_de_consulta(
         raise HTTPException(status_code=422, detail="La fecha «desde» debe ser anterior a «hasta»")
     return Filtros(categorias=categorias, estado=estado, atencion=estados, prioridad=prioridad, zona_id=zona, desde=desde, hasta=hasta,
                    hora_desde=hora_desde, hora_hasta=hora_hasta, plataforma=plataforma, con_fotos=con_fotos,
-                   texto=(texto or "").strip() or None, bbox=caja)
+                   texto=(texto or "").strip() or None, bbox=caja, solo_principales=principales)
