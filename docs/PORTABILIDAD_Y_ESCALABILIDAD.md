@@ -8,40 +8,37 @@ la versión viva se descarga en el panel: Sistema → API). Cualquier cliente pu
 | Camino | Esfuerzo | Cómo |
 |---|---|---|
 | Instalar el formulario como app (PWA) | Ya está | Safari: Compartir > Añadir a pantalla de inicio. Chrome: Instalar app |
-| Publicar en tiendas con la misma página | Bajo | Envolver el `frontend/` con **Capacitor** (Android/iOS) y apuntar a la URL del servidor; el GPS y la cámara se piden igual |
+| Apps de Android e iOS | **Ya está (v5)** | `movil/` con **Capacitor**; GitHub Actions genera el APK y el IPA ([APPS_MOVILES.md](APPS_MOVILES.md)) |
 | App nativa o Flutter / React Native | Medio | Generar el cliente desde `docs/openapi.json`; la lógica de cola y de precisión (`js/cola.js`, `js/ubicacion.js`) está escrita para trasladarse |
 | Otra ciudad | Bajo | Cambiar `zona` y `categorias` en `configuracion.json` |
 | Otro servidor | Bajo | `Dockerfile` y `render.yaml` incluidos; el servidor no guarda estado propio |
 
-## Escalabilidad sin salir del plan gratuito
+## Escalabilidad (versión 5)
 
-Medido: un reporte sin foto ocupa **unos 490 bytes** (con índices). Una base de PostGIS vacía ocupa ~16 MB. Una foto reducida (800 px) suele
-pesar 60 a 200 KB.
+Un reporte sin foto ocupa unos 600 bytes con índices; una foto reducida (800 px), 60 a 120 KB.
 
-| Escenario (Neon gratuito: 1 GB por proyecto) | Capacidad aproximada |
-|---|---|
-| Solo reportes sin foto | más de 1 800 000 |
-| Con una foto de 100 KB cada 5 reportes | unos 40 000 |
-| Todos con foto de 100 KB | unos 9 500 |
-| Meta del piloto (300 observaciones, fotos en la mitad) | menos del 3 % |
+| Base | Solo reportes | Con fotos en la base (0,6 por reporte) |
+|---|---|---|
+| Neon gratis (0,5–1 GB) | ~1 millón | ~10 000 |
+| **Azure for Students (32 GB)** | ~50 millones | ~500 000 |
 
-Medir lo real: el panel de administración (Sistema → Servidor) (muestra uso, nivel de aviso y reportes restantes estimados). El estimado es prudente: mientras hay pocos datos supone que el 30 % de los reportes lleva una foto de 100 KB, y se afina solo con los datos reales.
-Los límites de los planes gratuitos cambian: revísalos al crear cuentas y cada vez que el panel avise.
+El panel (administrador → Sistema → Servidor) muestra el uso, el nivel de aviso (70 % y 90 %) y cuántos reportes caben.
 
-### Si algún día se acerca el límite (escalera, de menos a más trabajo)
+### Escalera para crecer
 
-| Nivel | Cuándo | Qué hacer | Mantenimiento |
+| Nivel | Cuándo | Qué hacer | Cambio de código |
 |---|---|---|---|
-| 0. Hoy | < 70 % | Nada. Revisar el panel una vez por semana | Ninguno |
-| 1. Respaldar y limpiar | 70 % | `exportar`; borrar fotos descartadas; bajar `foto_max_lado_px` o `foto_calidad` en `configuracion.json` (las fotos pesan menos) | Mínimo |
-| 2. Fotos fuera de la base | 90 % | Mover solo las fotos a un almacén de archivos (Cloudflare R2, Backblaze B2 u Object Storage de Neon, verificar planes). La base guarda solo la dirección. Cambio acotado: `fotos.py`, `repositorio.py` y dos rutas | Medio, una vez |
-| 3. Otra base | Si todo lo anterior no alcanza | Mismo PostgreSQL en otro proveedor (`pg_dump` / `pg_restore`), o plan de pago de Neon (cobra por uso) | Bajo |
-| 4. Servidor propio | Operación permanente | Docker en un VPS pequeño o servidor institucional | Alto (respaldos y actualizaciones los hace el equipo) |
+| 0. Piloto | Hoy | Render gratis + Azure 32 GB | Ninguno |
+| 1. Fotos fuera de la base | Si la base pasa el 70 % | `ALMACEN_FOTOS=s3` con Cloudflare R2 o Backblaze B2 | Ninguno (variables) |
+| 2. Archivo de datos antiguos | Cada año | Panel → Datos → Datos antiguos (archivo con huella y después borrado) | Ninguno |
+| 3. Varios servidores | Muchas personas a la vez | Render con varias instancias (pago) o Nginx/HAProxy + `REDIS_URL` para límites y caché compartidos | Ninguno: el servidor no guarda estado |
+| 4. Tareas en segundo plano | Avisos al municipio, miniaturas | Tabla `tareas` con `FOR UPDATE SKIP LOCKED` o Render Key Value como cola | Acotado |
+| 5. Tablas muy grandes | > 10 millones de reportes | Particionar `reportes` por mes y vistas materializadas para el tablero | Migración nueva |
 
-Neon **no condiciona el desarrollo**: es PostgreSQL estándar. Todo lo que usa PostGIS (`ST_DWithin`, índices GiST) funciona igual en cualquier
-PostgreSQL con PostGIS, y la capa `repositorio.py` es el único lugar con SQL.
-
-### Rendimiento (qué ya está resuelto)
-- *Pool* de conexiones, respuestas comprimidas (gzip), paginación, índices por fecha/categoría/estado/ubicación.
-- Cifras del servidor: prueba de carga en una máquina de desarrollo con base local: ~275 reportes por segundo con 12 envíos simultáneos (mediana 39 ms, p95 89 ms). Con Neon en la nube se suma la latencia de red (decenas de ms por consulta) y el servicio gratuito de Render tarda ~1 min en despertar tras 15 min sin uso. Medir en tu entorno: panel → Sistema → Servidor → «Medir velocidad» (envíos de prueba uno tras otro, incluida la base real; se deshacen al terminar).
-- Calidad: 20 000 reportes en ~1,5 s.
+### Qué ya está resuelto
+- Pool de conexiones configurable (`POOL_MAX`) y tiempo máximo por consulta (`TIEMPO_MAXIMO_CONSULTA_MS`).
+- El panel pide páginas de 40 reportes y el mapa solo el área visible; con más de 2 500 puntos llegan agrupados en celdas.
+- Exportaciones por partes con cursores del servidor; ZIP en archivo temporal.
+- Índices espaciales (GiST), por fecha de llegada y de captura, por zona y fecha, y parcial para incidencias abiertas.
+- Caché del tablero (20 s) y de las zonas (5 min); mosaicos del mapa en memoria y en el navegador.
+- Calidad: 20 000 reportes recalculados en pocos segundos, sin cargar la tabla en memoria.

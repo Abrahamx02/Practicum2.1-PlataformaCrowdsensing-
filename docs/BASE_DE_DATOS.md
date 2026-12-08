@@ -1,0 +1,53 @@
+# Base de datos (versión 5.0)
+
+PostgreSQL 16 o 17 con PostGIS 3. Las tablas se crean solas al encender el servidor (migraciones `backend/migraciones/001` a `009`,
+cada una en una sola transacción y con candado para que dos servidores no migren a la vez). La migración 009 convierte una base de la
+versión 4 sin perder reportes, fotos ni encuestas.
+
+## Modelo
+
+```mermaid
+erDiagram
+  participantes ||--o{ reportes : "envía"
+  participantes ||--o| encuestas : "responde"
+  reportes ||--o{ fotos : "tiene (máx. 5)"
+  reportes ||--o{ historial_atencion : "seguimiento"
+  zonas |o--o{ reportes : "contiene"
+  usuarios ||--o{ sesiones : "abre"
+  usuarios |o--o{ historial_atencion : "registra"
+  usuarios |o--o{ eventos : "auditoría"
+  usuarios |o--o{ archivos_retencion : "archiva"
+
+  participantes { text id PK "código al azar" text token_hash "huella de la llave del celular" }
+  reportes { int id PK uuid id_cliente UK text participante_id FK text categoria geography ubicacion "Point 4326" int zona_id FK smallint num_fotos real puntaje_calidad text estado_calidad text estado_atencion text prioridad }
+  fotos { int id PK int reporte_id FK smallint orden "1 a 5" bytea datos "o clave_objeto en S3" }
+  zonas { int id PK text nombre UK geometry geom "MultiPolygon 4326" }
+  historial_atencion { bigint id PK int reporte_id FK int usuario_id FK text estado_nuevo text nota }
+  usuarios { int id PK text usuario UK text rol text clave_hash "scrypt" int clave_version bool debe_cambiar_clave }
+  sesiones { text jti PK int usuario_id FK timestamptz vence_en bool revocada }
+```
+
+## Decisiones
+
+| Decisión | Por qué |
+|---|---|
+| `participantes` como tabla propia (antes el código solo vivía en cada reporte) | Normaliza la relación uno a muchos y permite que el **retiro** sea un solo `DELETE` que borra en cascada reportes, fotos, historial y encuesta |
+| `fotos.reporte_id` + `orden` (antes `reportes.foto_id`) | Hasta 5 fotos por reporte; `UNIQUE (reporte_id, orden)` y `CHECK (orden BETWEEN 1 AND 5)`. Un disparador mantiene `reportes.num_fotos` para la calidad y las listas sin unir tablas |
+| `fotos.datos` o `fotos.clave_objeto` | Las fotos pueden vivir en la base (simple) o en un almacén S3 (R2, B2): `CHECK` exige una de las dos |
+| Zonas como polígonos PostGIS y un disparador que asigna `zona_id` | Filtrar por zona es un índice, no un cálculo en cada consulta; al cambiar las zonas se reasignan todos los reportes |
+| `geography(Point)` para la ubicación | Distancias en metros reales (`ST_DWithin`) con índice GiST |
+| Estados con `CHECK` (calidad, atención, prioridad, rol) | La base rechaza valores inventados aunque falle la validación de la API |
+| Sesiones en la base | Cierre inmediato de sesión con varios servidores |
+| `archivos_retencion` | Nada se borra sin que exista antes un archivo descargado con su huella SHA-256 |
+
+## Cuánto cabe
+
+Un reporte sin foto ocupa unos 600 bytes con sus índices; una foto, unos 60–120 KB (800 px, JPEG 70 %).
+
+| Base | Solo reportes | Con 0,6 fotos por reporte en la base |
+|---|---|---|
+| Neon gratis (0,5–1 GB) | ~1 millón | ~10 000 |
+| Azure for Students (32 GB) | ~50 millones | ~500 000 |
+| Fotos en R2/B2 (10 GB gratis) + Azure | ~50 millones | ~120 000 fotos en el almacén (más con plan pago) |
+
+Para el piloto (300 reportes) sobra todo; para el despliegue real en Loja, Azure con fotos en la base aguanta años. El panel avisa al 70 % y al 90 %.

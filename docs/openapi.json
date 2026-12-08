@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "MCS Loja",
-    "description": "\nAPI del prototipo de **Mobile Crowdsensing** para analítica urbana en Loja.\n\nRoles (clave en el encabezado `x-clave`): **participante** (enviar reportes), **analista** (leer y exportar) y **administrador** (todo).\n",
-    "version": "4.1.0"
+    "description": "\nAPI del prototipo de **Mobile Crowdsensing** para analítica urbana en Loja.\n\n- **Participante** (app): sin cuenta; se identifica con la llave secreta de su celular (`token_participante` / `X-Token-Participante`).\n- **Equipo**: cuenta con usuario y contraseña (`POST /api/v1/auth/ingresar`). La sesión viaja en una cookie HttpOnly;\n  los cambios piden además la cabecera `X-MCS: 1`. Roles: **visualizador**, **operador** (municipio) y **administrador**.\n",
+    "version": "5.0.0"
   },
   "paths": {
     "/api/v1/salud": {
@@ -73,24 +73,6 @@
         ],
         "summary": "Crear Reporte",
         "operationId": "crear_reporte_api_v1_reportes_post",
-        "parameters": [
-          {
-            "name": "x-clave",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Clave"
-            }
-          }
-        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -124,11 +106,51 @@
       },
       "get": {
         "tags": [
-          "Analista"
+          "Visualizador y operador"
         ],
         "summary": "Listar Reportes",
         "operationId": "listar_reportes_api_v1_reportes_get",
         "parameters": [
+          {
+            "name": "antes_de_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2147483647,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Antes De Id"
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limite"
+            }
+          },
+          {
+            "name": "contar",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Contar"
+            }
+          },
           {
             "name": "categoria",
             "in": "query",
@@ -136,14 +158,17 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "string",
+                  "maxLength": 200
                 },
                 {
                   "type": "null"
                 }
               ],
+              "description": "una o varias, separadas por coma",
               "title": "Categoria"
-            }
+            },
+            "description": "una o varias, separadas por coma"
           },
           {
             "name": "estado",
@@ -168,16 +193,35 @@
             }
           },
           {
-            "name": "plataforma",
+            "name": "atencion",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "nuevo, en_atencion, resuelto, no_procede (coma)",
+              "title": "Atencion"
+            },
+            "description": "nuevo, en_atencion, resuelto, no_procede (coma)"
+          },
+          {
+            "name": "prioridad",
             "in": "query",
             "required": false,
             "schema": {
               "anyOf": [
                 {
                   "enum": [
-                    "ios",
-                    "android",
-                    "otro"
+                    "baja",
+                    "media",
+                    "alta"
                   ],
                   "type": "string"
                 },
@@ -185,8 +229,28 @@
                   "type": "null"
                 }
               ],
-              "title": "Plataforma"
+              "title": "Prioridad"
             }
+          },
+          {
+            "name": "zona",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2147483647,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "id de la zona; 0 = fuera de todas",
+              "title": "Zona"
+            },
+            "description": "id de la zona; 0 = fuera de todas"
           },
           {
             "name": "desde",
@@ -223,30 +287,116 @@
             }
           },
           {
-            "name": "despues_de_id",
+            "name": "hora_desde",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "default": 0,
-              "title": "Despues De Id"
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 23,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hora Desde"
             }
           },
           {
-            "name": "limite",
+            "name": "hora_hasta",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "integer",
-              "maximum": 5000,
-              "minimum": 1,
-              "default": 1000,
-              "title": "Limite"
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 23,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hora Hasta"
             }
           },
           {
-            "name": "x-clave",
+            "name": "plataforma",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ios",
+                    "android",
+                    "otro"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Plataforma"
+            }
+          },
+          {
+            "name": "con_fotos",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Con Fotos"
+            }
+          },
+          {
+            "name": "texto",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Texto"
+            }
+          },
+          {
+            "name": "bbox",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "oeste,sur,este,norte",
+              "title": "Bbox"
+            },
+            "description": "oeste,sur,este,norte"
+          },
+          {
+            "name": "authorization",
             "in": "header",
             "required": false,
             "schema": {
@@ -258,11 +408,11 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Clave"
+              "title": "Authorization"
             }
           },
           {
-            "name": "x-sesion",
+            "name": "x-mcs",
             "in": "header",
             "required": false,
             "schema": {
@@ -274,7 +424,7 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Sesion"
+              "title": "X-Mcs"
             }
           }
         ],
@@ -345,22 +495,6 @@
               ],
               "title": "Categoria"
             }
-          },
-          {
-            "name": "x-clave",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Clave"
-            }
           }
         ],
         "responses": {
@@ -410,29 +544,14 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{16,128}$"
                 },
                 {
                   "type": "null"
                 }
               ],
               "title": "X-Token-Participante"
-            }
-          },
-          {
-            "name": "x-clave",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Clave"
             }
           }
         ],
@@ -483,29 +602,14 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{16,128}$"
                 },
                 {
                   "type": "null"
                 }
               ],
               "title": "X-Token-Participante"
-            }
-          },
-          {
-            "name": "x-clave",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Clave"
             }
           }
         ],
@@ -538,9 +642,87 @@
         ],
         "summary": "Enviar Encuesta",
         "operationId": "enviar_encuesta_api_v1_encuesta_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Encuesta"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/ingresar": {
+      "post": {
+        "tags": [
+          "Cuentas"
+        ],
+        "summary": "Ingresar",
+        "operationId": "ingresar_api_v1_auth_ingresar_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingreso"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/salir": {
+      "post": {
+        "tags": [
+          "Cuentas"
+        ],
+        "summary": "Salir",
+        "operationId": "salir_api_v1_auth_salir_post",
         "parameters": [
           {
-            "name": "x-clave",
+            "name": "authorization",
             "in": "header",
             "required": false,
             "schema": {
@@ -552,7 +734,149 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Clave"
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/yo": {
+      "get": {
+        "tags": [
+          "Cuentas"
+        ],
+        "summary": "Yo",
+        "operationId": "yo_api_v1_auth_yo_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/clave": {
+      "post": {
+        "tags": [
+          "Cuentas"
+        ],
+        "summary": "Cambiar Clave",
+        "operationId": "cambiar_clave_api_v1_auth_clave_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
             }
           }
         ],
@@ -561,7 +885,151 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Encuesta"
+                "$ref": "#/components/schemas/CambioDeClave"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/zonas": {
+      "get": {
+        "tags": [
+          "Equipo"
+        ],
+        "summary": "Zonas",
+        "operationId": "zonas_api_v1_zonas_get",
+        "parameters": [
+          {
+            "name": "geometria",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Geometria"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Administrador"
+        ],
+        "summary": "Crear Zona",
+        "operationId": "crear_zona_api_v1_zonas_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ZonaNueva"
               }
             }
           }
@@ -588,10 +1056,73 @@
         }
       }
     },
+    "/api/v1/diccionario": {
+      "get": {
+        "tags": [
+          "Equipo"
+        ],
+        "summary": "Diccionario De Datos",
+        "operationId": "diccionario_de_datos_api_v1_diccionario_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/reportes/cercanos": {
       "get": {
         "tags": [
-          "Analista"
+          "Visualizador y operador"
         ],
         "summary": "Reportes Cercanos",
         "operationId": "reportes_cercanos_api_v1_reportes_cercanos_get",
@@ -647,7 +1178,7 @@
             }
           },
           {
-            "name": "x-clave",
+            "name": "authorization",
             "in": "header",
             "required": false,
             "schema": {
@@ -659,11 +1190,11 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Clave"
+              "title": "Authorization"
             }
           },
           {
-            "name": "x-sesion",
+            "name": "x-mcs",
             "in": "header",
             "required": false,
             "schema": {
@@ -675,7 +1206,7 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Sesion"
+              "title": "X-Mcs"
             }
           }
         ],
@@ -704,7 +1235,7 @@
     "/api/v1/reportes/{reporte_id}": {
       "get": {
         "tags": [
-          "Analista"
+          "Visualizador y operador"
         ],
         "summary": "Un Reporte",
         "operationId": "un_reporte_api_v1_reportes__reporte_id__get",
@@ -721,7 +1252,7 @@
             }
           },
           {
-            "name": "x-clave",
+            "name": "authorization",
             "in": "header",
             "required": false,
             "schema": {
@@ -733,11 +1264,11 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Clave"
+              "title": "Authorization"
             }
           },
           {
-            "name": "x-sesion",
+            "name": "x-mcs",
             "in": "header",
             "required": false,
             "schema": {
@@ -749,7 +1280,472 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Sesion"
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/fotos/{foto_id}": {
+      "get": {
+        "tags": [
+          "Visualizador y operador"
+        ],
+        "summary": "Ver Foto",
+        "operationId": "ver_foto_api_v1_fotos__foto_id__get",
+        "parameters": [
+          {
+            "name": "foto_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Foto Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Operador municipal"
+        ],
+        "summary": "Quitar Foto",
+        "operationId": "quitar_foto_api_v1_fotos__foto_id__delete",
+        "parameters": [
+          {
+            "name": "foto_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Foto Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mapa-datos": {
+      "get": {
+        "tags": [
+          "Visualizador y operador"
+        ],
+        "summary": "Mapa Datos",
+        "operationId": "mapa_datos_api_v1_mapa_datos_get",
+        "parameters": [
+          {
+            "name": "zoom",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 22,
+              "minimum": 1,
+              "default": 15,
+              "title": "Zoom"
+            }
+          },
+          {
+            "name": "categoria",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "una o varias, separadas por coma",
+              "title": "Categoria"
+            },
+            "description": "una o varias, separadas por coma"
+          },
+          {
+            "name": "estado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "aceptar",
+                    "revisar",
+                    "descartar",
+                    "sin_calcular"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Estado"
+            }
+          },
+          {
+            "name": "atencion",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "nuevo, en_atencion, resuelto, no_procede (coma)",
+              "title": "Atencion"
+            },
+            "description": "nuevo, en_atencion, resuelto, no_procede (coma)"
+          },
+          {
+            "name": "prioridad",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "baja",
+                    "media",
+                    "alta"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Prioridad"
+            }
+          },
+          {
+            "name": "zona",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2147483647,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "id de la zona; 0 = fuera de todas",
+              "title": "Zona"
+            },
+            "description": "id de la zona; 0 = fuera de todas"
+          },
+          {
+            "name": "desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Desde"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hasta"
+            }
+          },
+          {
+            "name": "hora_desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 23,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hora Desde"
+            }
+          },
+          {
+            "name": "hora_hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 23,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hora Hasta"
+            }
+          },
+          {
+            "name": "plataforma",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ios",
+                    "android",
+                    "otro"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Plataforma"
+            }
+          },
+          {
+            "name": "con_fotos",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Con Fotos"
+            }
+          },
+          {
+            "name": "texto",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Texto"
+            }
+          },
+          {
+            "name": "bbox",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "oeste,sur,este,norte",
+              "title": "Bbox"
+            },
+            "description": "oeste,sur,este,norte"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
             }
           }
         ],
@@ -778,29 +1774,257 @@
     "/api/v1/estadisticas": {
       "get": {
         "tags": [
-          "Analista"
+          "Visualizador"
         ],
         "summary": "Estadisticas",
         "operationId": "estadisticas_api_v1_estadisticas_get",
         "parameters": [
           {
-            "name": "x-clave",
-            "in": "header",
+            "name": "categoria",
+            "in": "query",
             "required": false,
             "schema": {
               "anyOf": [
                 {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "una o varias, separadas por coma",
+              "title": "Categoria"
+            },
+            "description": "una o varias, separadas por coma"
+          },
+          {
+            "name": "estado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "aceptar",
+                    "revisar",
+                    "descartar",
+                    "sin_calcular"
+                  ],
                   "type": "string"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "title": "X-Clave"
+              "title": "Estado"
             }
           },
           {
-            "name": "x-sesion",
+            "name": "atencion",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "nuevo, en_atencion, resuelto, no_procede (coma)",
+              "title": "Atencion"
+            },
+            "description": "nuevo, en_atencion, resuelto, no_procede (coma)"
+          },
+          {
+            "name": "prioridad",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "baja",
+                    "media",
+                    "alta"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Prioridad"
+            }
+          },
+          {
+            "name": "zona",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2147483647,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "id de la zona; 0 = fuera de todas",
+              "title": "Zona"
+            },
+            "description": "id de la zona; 0 = fuera de todas"
+          },
+          {
+            "name": "desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Desde"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hasta"
+            }
+          },
+          {
+            "name": "hora_desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 23,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hora Desde"
+            }
+          },
+          {
+            "name": "hora_hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 23,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hora Hasta"
+            }
+          },
+          {
+            "name": "plataforma",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ios",
+                    "android",
+                    "otro"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Plataforma"
+            }
+          },
+          {
+            "name": "con_fotos",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Con Fotos"
+            }
+          },
+          {
+            "name": "texto",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Texto"
+            }
+          },
+          {
+            "name": "bbox",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "oeste,sur,este,norte",
+              "title": "Bbox"
+            },
+            "description": "oeste,sur,este,norte"
+          },
+          {
+            "name": "authorization",
             "in": "header",
             "required": false,
             "schema": {
@@ -812,7 +2036,23 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Sesion"
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
             }
           }
         ],
@@ -838,32 +2078,260 @@
         }
       }
     },
-    "/api/v1/participantes": {
+    "/api/v1/participacion": {
       "get": {
         "tags": [
-          "Analista"
+          "Visualizador"
         ],
-        "summary": "Participantes",
-        "operationId": "participantes_api_v1_participantes_get",
+        "summary": "Participacion",
+        "operationId": "participacion_api_v1_participacion_get",
         "parameters": [
           {
-            "name": "x-clave",
-            "in": "header",
+            "name": "categoria",
+            "in": "query",
             "required": false,
             "schema": {
               "anyOf": [
                 {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "una o varias, separadas por coma",
+              "title": "Categoria"
+            },
+            "description": "una o varias, separadas por coma"
+          },
+          {
+            "name": "estado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "aceptar",
+                    "revisar",
+                    "descartar",
+                    "sin_calcular"
+                  ],
                   "type": "string"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "title": "X-Clave"
+              "title": "Estado"
             }
           },
           {
-            "name": "x-sesion",
+            "name": "atencion",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "nuevo, en_atencion, resuelto, no_procede (coma)",
+              "title": "Atencion"
+            },
+            "description": "nuevo, en_atencion, resuelto, no_procede (coma)"
+          },
+          {
+            "name": "prioridad",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "baja",
+                    "media",
+                    "alta"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Prioridad"
+            }
+          },
+          {
+            "name": "zona",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2147483647,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "id de la zona; 0 = fuera de todas",
+              "title": "Zona"
+            },
+            "description": "id de la zona; 0 = fuera de todas"
+          },
+          {
+            "name": "desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Desde"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hasta"
+            }
+          },
+          {
+            "name": "hora_desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 23,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hora Desde"
+            }
+          },
+          {
+            "name": "hora_hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 23,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hora Hasta"
+            }
+          },
+          {
+            "name": "plataforma",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ios",
+                    "android",
+                    "otro"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Plataforma"
+            }
+          },
+          {
+            "name": "con_fotos",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Con Fotos"
+            }
+          },
+          {
+            "name": "texto",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Texto"
+            }
+          },
+          {
+            "name": "bbox",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "oeste,sur,este,norte",
+              "title": "Bbox"
+            },
+            "description": "oeste,sur,este,norte"
+          },
+          {
+            "name": "authorization",
             "in": "header",
             "required": false,
             "schema": {
@@ -875,7 +2343,23 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Sesion"
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
             }
           }
         ],
@@ -901,16 +2385,16 @@
         }
       }
     },
-    "/api/v1/diccionario": {
+    "/api/v1/encuestas": {
       "get": {
         "tags": [
-          "Analista"
+          "Visualizador"
         ],
-        "summary": "Diccionario De Datos",
-        "operationId": "diccionario_de_datos_api_v1_diccionario_get",
+        "summary": "Encuestas",
+        "operationId": "encuestas_api_v1_encuestas_get",
         "parameters": [
           {
-            "name": "x-clave",
+            "name": "authorization",
             "in": "header",
             "required": false,
             "schema": {
@@ -922,11 +2406,11 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Clave"
+              "title": "Authorization"
             }
           },
           {
-            "name": "x-sesion",
+            "name": "x-mcs",
             "in": "header",
             "required": false,
             "schema": {
@@ -938,7 +2422,7 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Sesion"
+              "title": "X-Mcs"
             }
           }
         ],
@@ -967,106 +2451,257 @@
     "/api/v1/exportar.csv": {
       "get": {
         "tags": [
-          "Analista"
+          "Visualizador"
         ],
         "summary": "Exportar Csv",
         "operationId": "exportar_csv_api_v1_exportar_csv_get",
         "parameters": [
           {
-            "name": "x-clave",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Clave"
-            }
-          },
-          {
-            "name": "x-sesion",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Sesion"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/dataset-sintetico": {
-      "get": {
-        "tags": [
-          "Analista"
-        ],
-        "summary": "Dataset Sintetico",
-        "operationId": "dataset_sintetico_api_v1_dataset_sintetico_get",
-        "parameters": [
-          {
-            "name": "cantidad",
+            "name": "categoria",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "integer",
-              "maximum": 2000,
-              "minimum": 20,
-              "default": 300,
-              "title": "Cantidad"
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "una o varias, separadas por coma",
+              "title": "Categoria"
+            },
+            "description": "una o varias, separadas por coma"
+          },
+          {
+            "name": "estado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "aceptar",
+                    "revisar",
+                    "descartar",
+                    "sin_calcular"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Estado"
             }
           },
           {
-            "name": "semilla",
+            "name": "atencion",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "nuevo, en_atencion, resuelto, no_procede (coma)",
+              "title": "Atencion"
+            },
+            "description": "nuevo, en_atencion, resuelto, no_procede (coma)"
+          },
+          {
+            "name": "prioridad",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "baja",
+                    "media",
+                    "alta"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Prioridad"
+            }
+          },
+          {
+            "name": "zona",
             "in": "query",
             "required": false,
             "schema": {
               "anyOf": [
                 {
                   "type": "integer",
-                  "maximum": 2147483648,
+                  "maximum": 2147483647,
                   "minimum": 0
                 },
                 {
                   "type": "null"
                 }
               ],
-              "title": "Semilla"
+              "description": "id de la zona; 0 = fuera de todas",
+              "title": "Zona"
+            },
+            "description": "id de la zona; 0 = fuera de todas"
+          },
+          {
+            "name": "desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Desde"
             }
           },
           {
-            "name": "x-clave",
+            "name": "hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hasta"
+            }
+          },
+          {
+            "name": "hora_desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 23,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hora Desde"
+            }
+          },
+          {
+            "name": "hora_hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 23,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hora Hasta"
+            }
+          },
+          {
+            "name": "plataforma",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ios",
+                    "android",
+                    "otro"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Plataforma"
+            }
+          },
+          {
+            "name": "con_fotos",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Con Fotos"
+            }
+          },
+          {
+            "name": "texto",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Texto"
+            }
+          },
+          {
+            "name": "bbox",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "oeste,sur,este,norte",
+              "title": "Bbox"
+            },
+            "description": "oeste,sur,este,norte"
+          },
+          {
+            "name": "authorization",
             "in": "header",
             "required": false,
             "schema": {
@@ -1078,11 +2713,11 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Clave"
+              "title": "Authorization"
             }
           },
           {
-            "name": "x-sesion",
+            "name": "x-mcs",
             "in": "header",
             "required": false,
             "schema": {
@@ -1094,70 +2729,7 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Sesion"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/validar": {
-      "post": {
-        "tags": [
-          "Analista"
-        ],
-        "summary": "Validar",
-        "operationId": "validar_api_v1_validar_post",
-        "parameters": [
-          {
-            "name": "x-clave",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Clave"
-            }
-          },
-          {
-            "name": "x-sesion",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Sesion"
+              "title": "X-Mcs"
             }
           }
         ],
@@ -1186,29 +2758,257 @@
     "/api/v1/exportar.geojson": {
       "get": {
         "tags": [
-          "Analista"
+          "Visualizador"
         ],
         "summary": "Exportar Geojson",
         "operationId": "exportar_geojson_api_v1_exportar_geojson_get",
         "parameters": [
           {
-            "name": "x-clave",
-            "in": "header",
+            "name": "categoria",
+            "in": "query",
             "required": false,
             "schema": {
               "anyOf": [
                 {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "una o varias, separadas por coma",
+              "title": "Categoria"
+            },
+            "description": "una o varias, separadas por coma"
+          },
+          {
+            "name": "estado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "aceptar",
+                    "revisar",
+                    "descartar",
+                    "sin_calcular"
+                  ],
                   "type": "string"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "title": "X-Clave"
+              "title": "Estado"
             }
           },
           {
-            "name": "x-sesion",
+            "name": "atencion",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "nuevo, en_atencion, resuelto, no_procede (coma)",
+              "title": "Atencion"
+            },
+            "description": "nuevo, en_atencion, resuelto, no_procede (coma)"
+          },
+          {
+            "name": "prioridad",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "baja",
+                    "media",
+                    "alta"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Prioridad"
+            }
+          },
+          {
+            "name": "zona",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2147483647,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "id de la zona; 0 = fuera de todas",
+              "title": "Zona"
+            },
+            "description": "id de la zona; 0 = fuera de todas"
+          },
+          {
+            "name": "desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Desde"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hasta"
+            }
+          },
+          {
+            "name": "hora_desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 23,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hora Desde"
+            }
+          },
+          {
+            "name": "hora_hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 23,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hora Hasta"
+            }
+          },
+          {
+            "name": "plataforma",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ios",
+                    "android",
+                    "otro"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Plataforma"
+            }
+          },
+          {
+            "name": "con_fotos",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Con Fotos"
+            }
+          },
+          {
+            "name": "texto",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Texto"
+            }
+          },
+          {
+            "name": "bbox",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "oeste,sur,este,norte",
+              "title": "Bbox"
+            },
+            "description": "oeste,sur,este,norte"
+          },
+          {
+            "name": "authorization",
             "in": "header",
             "required": false,
             "schema": {
@@ -1220,7 +3020,23 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Sesion"
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
             }
           }
         ],
@@ -1249,21 +3065,11 @@
     "/api/v1/exportar.zip": {
       "get": {
         "tags": [
-          "Analista"
+          "Visualizador"
         ],
         "summary": "Exportar Zip",
         "operationId": "exportar_zip_api_v1_exportar_zip_get",
         "parameters": [
-          {
-            "name": "fotos",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "boolean",
-              "default": false,
-              "title": "Fotos"
-            }
-          },
           {
             "name": "publico",
             "in": "query",
@@ -1275,23 +3081,251 @@
             }
           },
           {
-            "name": "x-clave",
-            "in": "header",
+            "name": "categoria",
+            "in": "query",
             "required": false,
             "schema": {
               "anyOf": [
                 {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "una o varias, separadas por coma",
+              "title": "Categoria"
+            },
+            "description": "una o varias, separadas por coma"
+          },
+          {
+            "name": "estado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "aceptar",
+                    "revisar",
+                    "descartar",
+                    "sin_calcular"
+                  ],
                   "type": "string"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "title": "X-Clave"
+              "title": "Estado"
             }
           },
           {
-            "name": "x-sesion",
+            "name": "atencion",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "nuevo, en_atencion, resuelto, no_procede (coma)",
+              "title": "Atencion"
+            },
+            "description": "nuevo, en_atencion, resuelto, no_procede (coma)"
+          },
+          {
+            "name": "prioridad",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "baja",
+                    "media",
+                    "alta"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Prioridad"
+            }
+          },
+          {
+            "name": "zona",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2147483647,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "id de la zona; 0 = fuera de todas",
+              "title": "Zona"
+            },
+            "description": "id de la zona; 0 = fuera de todas"
+          },
+          {
+            "name": "desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Desde"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hasta"
+            }
+          },
+          {
+            "name": "hora_desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 23,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hora Desde"
+            }
+          },
+          {
+            "name": "hora_hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 23,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hora Hasta"
+            }
+          },
+          {
+            "name": "plataforma",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ios",
+                    "android",
+                    "otro"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Plataforma"
+            }
+          },
+          {
+            "name": "con_fotos",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Con Fotos"
+            }
+          },
+          {
+            "name": "texto",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Texto"
+            }
+          },
+          {
+            "name": "bbox",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "oeste,sur,este,norte",
+              "title": "Bbox"
+            },
+            "description": "oeste,sur,este,norte"
+          },
+          {
+            "name": "authorization",
             "in": "header",
             "required": false,
             "schema": {
@@ -1303,7 +3337,23 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Sesion"
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
             }
           }
         ],
@@ -1329,16 +3379,16 @@
         }
       }
     },
-    "/api/v1/importar": {
-      "post": {
+    "/api/v1/encuestas.csv": {
+      "get": {
         "tags": [
-          "Administrador"
+          "Visualizador"
         ],
-        "summary": "Importar",
-        "operationId": "importar_api_v1_importar_post",
+        "summary": "Encuestas Csv",
+        "operationId": "encuestas_csv_api_v1_encuestas_csv_get",
         "parameters": [
           {
-            "name": "x-clave",
+            "name": "authorization",
             "in": "header",
             "required": false,
             "schema": {
@@ -1350,11 +3400,11 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Clave"
+              "title": "Authorization"
             }
           },
           {
-            "name": "x-sesion",
+            "name": "x-mcs",
             "in": "header",
             "required": false,
             "schema": {
@@ -1366,7 +3416,7 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Sesion"
+              "title": "X-Mcs"
             }
           }
         ],
@@ -1392,32 +3442,260 @@
         }
       }
     },
-    "/api/v1/calidad": {
-      "post": {
+    "/api/v1/incidencias/resumen": {
+      "get": {
         "tags": [
-          "Administrador"
+          "Operador municipal"
         ],
-        "summary": "Guardar Calidad",
-        "operationId": "guardar_calidad_api_v1_calidad_post",
+        "summary": "Resumen",
+        "operationId": "resumen_api_v1_incidencias_resumen_get",
         "parameters": [
           {
-            "name": "x-clave",
-            "in": "header",
+            "name": "categoria",
+            "in": "query",
             "required": false,
             "schema": {
               "anyOf": [
                 {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "una o varias, separadas por coma",
+              "title": "Categoria"
+            },
+            "description": "una o varias, separadas por coma"
+          },
+          {
+            "name": "estado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "aceptar",
+                    "revisar",
+                    "descartar",
+                    "sin_calcular"
+                  ],
                   "type": "string"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "title": "X-Clave"
+              "title": "Estado"
             }
           },
           {
-            "name": "x-sesion",
+            "name": "atencion",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "nuevo, en_atencion, resuelto, no_procede (coma)",
+              "title": "Atencion"
+            },
+            "description": "nuevo, en_atencion, resuelto, no_procede (coma)"
+          },
+          {
+            "name": "prioridad",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "baja",
+                    "media",
+                    "alta"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Prioridad"
+            }
+          },
+          {
+            "name": "zona",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2147483647,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "id de la zona; 0 = fuera de todas",
+              "title": "Zona"
+            },
+            "description": "id de la zona; 0 = fuera de todas"
+          },
+          {
+            "name": "desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Desde"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hasta"
+            }
+          },
+          {
+            "name": "hora_desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 23,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hora Desde"
+            }
+          },
+          {
+            "name": "hora_hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 23,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hora Hasta"
+            }
+          },
+          {
+            "name": "plataforma",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ios",
+                    "android",
+                    "otro"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Plataforma"
+            }
+          },
+          {
+            "name": "con_fotos",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Con Fotos"
+            }
+          },
+          {
+            "name": "texto",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Texto"
+            }
+          },
+          {
+            "name": "bbox",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "oeste,sur,este,norte",
+              "title": "Bbox"
+            },
+            "description": "oeste,sur,este,norte"
+          },
+          {
+            "name": "authorization",
             "in": "header",
             "required": false,
             "schema": {
@@ -1429,7 +3707,97 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Sesion"
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/incidencias/{reporte_id}": {
+      "patch": {
+        "tags": [
+          "Operador municipal"
+        ],
+        "summary": "Atender",
+        "operationId": "atender_api_v1_incidencias__reporte_id__patch",
+        "parameters": [
+          {
+            "name": "reporte_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Reporte Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
             }
           }
         ],
@@ -1438,12 +3806,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/components/schemas/ResultadoCalidad"
-                },
-                "maxItems": 10000,
-                "title": "Resultados"
+                "$ref": "#/components/schemas/CambioDeAtencion"
               }
             }
           }
@@ -1470,73 +3833,10 @@
         }
       }
     },
-    "/api/v1/calidad/recalcular": {
-      "post": {
-        "tags": [
-          "Administrador"
-        ],
-        "summary": "Recalcular",
-        "operationId": "recalcular_api_v1_calidad_recalcular_post",
-        "parameters": [
-          {
-            "name": "x-clave",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Clave"
-            }
-          },
-          {
-            "name": "x-sesion",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Sesion"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/reportes/{reporte_id}/decision": {
       "put": {
         "tags": [
-          "Administrador"
+          "Operador municipal"
         ],
         "summary": "Decidir",
         "operationId": "decidir_api_v1_reportes__reporte_id__decision_put",
@@ -1553,7 +3853,7 @@
             }
           },
           {
-            "name": "x-clave",
+            "name": "authorization",
             "in": "header",
             "required": false,
             "schema": {
@@ -1565,11 +3865,11 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Clave"
+              "title": "Authorization"
             }
           },
           {
-            "name": "x-sesion",
+            "name": "x-mcs",
             "in": "header",
             "required": false,
             "schema": {
@@ -1581,7 +3881,7 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Sesion"
+              "title": "X-Mcs"
             }
           }
         ],
@@ -1617,32 +3917,261 @@
         }
       }
     },
-    "/api/v1/fotos": {
+    "/api/v1/incidencias/informe": {
       "get": {
         "tags": [
-          "Administrador"
+          "Operador municipal"
         ],
-        "summary": "Listar Fotos",
-        "operationId": "listar_fotos_api_v1_fotos_get",
+        "summary": "Informe",
+        "description": "Informe de incidencias para el municipio: totales, por zona y categoria, tiempos y la lista (hasta 1000).",
+        "operationId": "informe_api_v1_incidencias_informe_get",
         "parameters": [
           {
-            "name": "x-clave",
-            "in": "header",
+            "name": "categoria",
+            "in": "query",
             "required": false,
             "schema": {
               "anyOf": [
                 {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "una o varias, separadas por coma",
+              "title": "Categoria"
+            },
+            "description": "una o varias, separadas por coma"
+          },
+          {
+            "name": "estado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "aceptar",
+                    "revisar",
+                    "descartar",
+                    "sin_calcular"
+                  ],
                   "type": "string"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "title": "X-Clave"
+              "title": "Estado"
             }
           },
           {
-            "name": "x-sesion",
+            "name": "atencion",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "nuevo, en_atencion, resuelto, no_procede (coma)",
+              "title": "Atencion"
+            },
+            "description": "nuevo, en_atencion, resuelto, no_procede (coma)"
+          },
+          {
+            "name": "prioridad",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "baja",
+                    "media",
+                    "alta"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Prioridad"
+            }
+          },
+          {
+            "name": "zona",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2147483647,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "id de la zona; 0 = fuera de todas",
+              "title": "Zona"
+            },
+            "description": "id de la zona; 0 = fuera de todas"
+          },
+          {
+            "name": "desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Desde"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hasta"
+            }
+          },
+          {
+            "name": "hora_desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 23,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hora Desde"
+            }
+          },
+          {
+            "name": "hora_hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 23,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hora Hasta"
+            }
+          },
+          {
+            "name": "plataforma",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ios",
+                    "android",
+                    "otro"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Plataforma"
+            }
+          },
+          {
+            "name": "con_fotos",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Con Fotos"
+            }
+          },
+          {
+            "name": "texto",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Texto"
+            }
+          },
+          {
+            "name": "bbox",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "oeste,sur,este,norte",
+              "title": "Bbox"
+            },
+            "description": "oeste,sur,este,norte"
+          },
+          {
+            "name": "authorization",
             "in": "header",
             "required": false,
             "schema": {
@@ -1654,7 +4183,23 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Sesion"
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
             }
           }
         ],
@@ -1680,27 +4225,468 @@
         }
       }
     },
-    "/api/v1/fotos/{foto_id}": {
+    "/api/v1/incidencias/informe.csv": {
+      "get": {
+        "tags": [
+          "Operador municipal"
+        ],
+        "summary": "Informe Csv",
+        "operationId": "informe_csv_api_v1_incidencias_informe_csv_get",
+        "parameters": [
+          {
+            "name": "categoria",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "una o varias, separadas por coma",
+              "title": "Categoria"
+            },
+            "description": "una o varias, separadas por coma"
+          },
+          {
+            "name": "estado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "aceptar",
+                    "revisar",
+                    "descartar",
+                    "sin_calcular"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Estado"
+            }
+          },
+          {
+            "name": "atencion",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "nuevo, en_atencion, resuelto, no_procede (coma)",
+              "title": "Atencion"
+            },
+            "description": "nuevo, en_atencion, resuelto, no_procede (coma)"
+          },
+          {
+            "name": "prioridad",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "baja",
+                    "media",
+                    "alta"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Prioridad"
+            }
+          },
+          {
+            "name": "zona",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2147483647,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "id de la zona; 0 = fuera de todas",
+              "title": "Zona"
+            },
+            "description": "id de la zona; 0 = fuera de todas"
+          },
+          {
+            "name": "desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Desde"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hasta"
+            }
+          },
+          {
+            "name": "hora_desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 23,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hora Desde"
+            }
+          },
+          {
+            "name": "hora_hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 23,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hora Hasta"
+            }
+          },
+          {
+            "name": "plataforma",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ios",
+                    "android",
+                    "otro"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Plataforma"
+            }
+          },
+          {
+            "name": "con_fotos",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Con Fotos"
+            }
+          },
+          {
+            "name": "texto",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Texto"
+            }
+          },
+          {
+            "name": "bbox",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "oeste,sur,este,norte",
+              "title": "Bbox"
+            },
+            "description": "oeste,sur,este,norte"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/usuarios": {
       "get": {
         "tags": [
           "Administrador"
         ],
-        "summary": "Ver Foto",
-        "operationId": "ver_foto_api_v1_fotos__foto_id__get",
+        "summary": "Usuarios",
+        "operationId": "usuarios_api_v1_usuarios_get",
         "parameters": [
           {
-            "name": "foto_id",
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Administrador"
+        ],
+        "summary": "Crear Usuario",
+        "operationId": "crear_usuario_api_v1_usuarios_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UsuarioNuevo"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/usuarios/{usuario_id}": {
+      "patch": {
+        "tags": [
+          "Administrador"
+        ],
+        "summary": "Cambiar Usuario",
+        "operationId": "cambiar_usuario_api_v1_usuarios__usuario_id__patch",
+        "parameters": [
+          {
+            "name": "usuario_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "integer",
               "maximum": 2147483647,
               "minimum": 1,
-              "title": "Foto Id"
+              "title": "Usuario Id"
             }
           },
           {
-            "name": "x-clave",
+            "name": "authorization",
             "in": "header",
             "required": false,
             "schema": {
@@ -1712,11 +4698,11 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Clave"
+              "title": "Authorization"
             }
           },
           {
-            "name": "x-sesion",
+            "name": "x-mcs",
             "in": "header",
             "required": false,
             "schema": {
@@ -1728,10 +4714,20 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Sesion"
+              "title": "X-Mcs"
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambioDeUsuario"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -1757,22 +4753,22 @@
         "tags": [
           "Administrador"
         ],
-        "summary": "Descartar Foto",
-        "operationId": "descartar_foto_api_v1_fotos__foto_id__delete",
+        "summary": "Borrar Usuario",
+        "operationId": "borrar_usuario_api_v1_usuarios__usuario_id__delete",
         "parameters": [
           {
-            "name": "foto_id",
+            "name": "usuario_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "integer",
               "maximum": 2147483647,
               "minimum": 1,
-              "title": "Foto Id"
+              "title": "Usuario Id"
             }
           },
           {
-            "name": "x-clave",
+            "name": "authorization",
             "in": "header",
             "required": false,
             "schema": {
@@ -1784,11 +4780,11 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Clave"
+              "title": "Authorization"
             }
           },
           {
-            "name": "x-sesion",
+            "name": "x-mcs",
             "in": "header",
             "required": false,
             "schema": {
@@ -1800,7 +4796,364 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Sesion"
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/usuarios/{usuario_id}/restablecer": {
+      "post": {
+        "tags": [
+          "Administrador"
+        ],
+        "summary": "Restablecer Clave",
+        "operationId": "restablecer_clave_api_v1_usuarios__usuario_id__restablecer_post",
+        "parameters": [
+          {
+            "name": "usuario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Usuario Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/zonas/{zona_id}": {
+      "put": {
+        "tags": [
+          "Administrador"
+        ],
+        "summary": "Cambiar Zona",
+        "operationId": "cambiar_zona_api_v1_zonas__zona_id__put",
+        "parameters": [
+          {
+            "name": "zona_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Zona Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ZonaNueva"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Administrador"
+        ],
+        "summary": "Borrar Zona",
+        "operationId": "borrar_zona_api_v1_zonas__zona_id__delete",
+        "parameters": [
+          {
+            "name": "zona_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Zona Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/zonas/importar": {
+      "post": {
+        "tags": [
+          "Administrador"
+        ],
+        "summary": "Importar Zonas",
+        "description": "Recibe un GeoJSON (FeatureCollection) con poligonos y una propiedad \"nombre\" (o \"name\"). Reemplaza las zonas con ese nombre.",
+        "operationId": "importar_zonas_api_v1_zonas_importar_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/participantes": {
+      "get": {
+        "tags": [
+          "Administrador"
+        ],
+        "summary": "Participantes",
+        "operationId": "participantes_api_v1_participantes_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
             }
           }
         ],
@@ -1845,7 +5198,7 @@
             }
           },
           {
-            "name": "x-clave",
+            "name": "authorization",
             "in": "header",
             "required": false,
             "schema": {
@@ -1857,11 +5210,11 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Clave"
+              "title": "Authorization"
             }
           },
           {
-            "name": "x-sesion",
+            "name": "x-mcs",
             "in": "header",
             "required": false,
             "schema": {
@@ -1873,7 +5226,133 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Sesion"
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/importar": {
+      "post": {
+        "tags": [
+          "Administrador"
+        ],
+        "summary": "Importar",
+        "operationId": "importar_api_v1_importar_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/calidad/recalcular": {
+      "post": {
+        "tags": [
+          "Administrador"
+        ],
+        "summary": "Recalcular",
+        "operationId": "recalcular_api_v1_calidad_recalcular_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
             }
           }
         ],
@@ -1908,7 +5387,7 @@
         "operationId": "auditoria_api_v1_auditoria_get",
         "parameters": [
           {
-            "name": "x-clave",
+            "name": "authorization",
             "in": "header",
             "required": false,
             "schema": {
@@ -1920,11 +5399,11 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Clave"
+              "title": "Authorization"
             }
           },
           {
-            "name": "x-sesion",
+            "name": "x-mcs",
             "in": "header",
             "required": false,
             "schema": {
@@ -1936,7 +5415,7 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Sesion"
+              "title": "X-Mcs"
             }
           }
         ],
@@ -1971,7 +5450,7 @@
         "operationId": "capacidad_api_v1_capacidad_get",
         "parameters": [
           {
-            "name": "x-clave",
+            "name": "authorization",
             "in": "header",
             "required": false,
             "schema": {
@@ -1983,11 +5462,11 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Clave"
+              "title": "Authorization"
             }
           },
           {
-            "name": "x-sesion",
+            "name": "x-mcs",
             "in": "header",
             "required": false,
             "schema": {
@@ -1999,115 +5478,7 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Sesion"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/sesion": {
-      "post": {
-        "tags": [
-          "Administrador"
-        ],
-        "summary": "Abrir Sesion",
-        "operationId": "abrir_sesion_api_v1_sesion_post",
-        "parameters": [
-          {
-            "name": "x-clave",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Clave"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "Administrador"
-        ],
-        "summary": "Cerrar Sesion",
-        "operationId": "cerrar_sesion_api_v1_sesion_delete",
-        "parameters": [
-          {
-            "name": "x-sesion",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Sesion"
-            }
-          },
-          {
-            "name": "x-clave",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Clave"
+              "title": "X-Mcs"
             }
           }
         ],
@@ -2142,7 +5513,7 @@
         "operationId": "servidor_api_v1_servidor_get",
         "parameters": [
           {
-            "name": "x-clave",
+            "name": "authorization",
             "in": "header",
             "required": false,
             "schema": {
@@ -2154,11 +5525,11 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Clave"
+              "title": "Authorization"
             }
           },
           {
-            "name": "x-sesion",
+            "name": "x-mcs",
             "in": "header",
             "required": false,
             "schema": {
@@ -2170,7 +5541,7 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Sesion"
+              "title": "X-Mcs"
             }
           }
         ],
@@ -2205,7 +5576,7 @@
         "operationId": "revision_de_seguridad_api_v1_seguridad_get",
         "parameters": [
           {
-            "name": "x-clave",
+            "name": "authorization",
             "in": "header",
             "required": false,
             "schema": {
@@ -2217,11 +5588,11 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Clave"
+              "title": "Authorization"
             }
           },
           {
-            "name": "x-sesion",
+            "name": "x-mcs",
             "in": "header",
             "required": false,
             "schema": {
@@ -2233,7 +5604,7 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Sesion"
+              "title": "X-Mcs"
             }
           }
         ],
@@ -2268,7 +5639,7 @@
         "operationId": "estado_del_mapa_api_v1_mapa_estado_get",
         "parameters": [
           {
-            "name": "x-clave",
+            "name": "authorization",
             "in": "header",
             "required": false,
             "schema": {
@@ -2280,11 +5651,11 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Clave"
+              "title": "Authorization"
             }
           },
           {
-            "name": "x-sesion",
+            "name": "x-mcs",
             "in": "header",
             "required": false,
             "schema": {
@@ -2296,83 +5667,10 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Sesion"
+              "title": "X-Mcs"
             }
           }
         ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/rendimiento": {
-      "post": {
-        "tags": [
-          "Administrador"
-        ],
-        "summary": "Medir Velocidad",
-        "operationId": "medir_velocidad_api_v1_rendimiento_post",
-        "parameters": [
-          {
-            "name": "x-clave",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Clave"
-            }
-          },
-          {
-            "name": "x-sesion",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Sesion"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PedidoMedicion"
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -2404,7 +5702,7 @@
         "operationId": "especificacion_api_v1_especificacion_get",
         "parameters": [
           {
-            "name": "x-clave",
+            "name": "authorization",
             "in": "header",
             "required": false,
             "schema": {
@@ -2416,11 +5714,11 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Clave"
+              "title": "Authorization"
             }
           },
           {
-            "name": "x-sesion",
+            "name": "x-mcs",
             "in": "header",
             "required": false,
             "schema": {
@@ -2432,7 +5730,7 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Sesion"
+              "title": "X-Mcs"
             }
           }
         ],
@@ -2458,16 +5756,16 @@
         }
       }
     },
-    "/api/v1/autoverificacion": {
-      "post": {
+    "/api/v1/retencion": {
+      "get": {
         "tags": [
           "Administrador"
         ],
-        "summary": "Autoverificar",
-        "operationId": "autoverificar_api_v1_autoverificacion_post",
+        "summary": "Estado Retencion",
+        "operationId": "estado_retencion_api_v1_retencion_get",
         "parameters": [
           {
-            "name": "x-clave",
+            "name": "authorization",
             "in": "header",
             "required": false,
             "schema": {
@@ -2479,11 +5777,11 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Clave"
+              "title": "Authorization"
             }
           },
           {
-            "name": "x-sesion",
+            "name": "x-mcs",
             "in": "header",
             "required": false,
             "schema": {
@@ -2495,7 +5793,7 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Sesion"
+              "title": "X-Mcs"
             }
           }
         ],
@@ -2521,16 +5819,17 @@
         }
       }
     },
-    "/api/v1/ejemplos": {
+    "/api/v1/retencion/archivo": {
       "post": {
         "tags": [
           "Administrador"
         ],
-        "summary": "Cargar Ejemplos",
-        "operationId": "cargar_ejemplos_api_v1_ejemplos_post",
+        "summary": "Crear Archivo",
+        "description": "Descarga un ZIP con los reportes y fotos anteriores a la fecha (nada se borra todavia). Queda anotado con su huella.",
+        "operationId": "crear_archivo_api_v1_retencion_archivo_post",
         "parameters": [
           {
-            "name": "x-clave",
+            "name": "authorization",
             "in": "header",
             "required": false,
             "schema": {
@@ -2542,11 +5841,11 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Clave"
+              "title": "Authorization"
             }
           },
           {
-            "name": "x-sesion",
+            "name": "x-mcs",
             "in": "header",
             "required": false,
             "schema": {
@@ -2558,7 +5857,7 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Sesion"
+              "title": "X-Mcs"
             }
           }
         ],
@@ -2567,13 +5866,13 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PedidoEjemplos"
+                "$ref": "#/components/schemas/PedidoArchivo"
               }
             }
           }
         },
         "responses": {
-          "201": {
+          "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
@@ -2592,16 +5891,19 @@
             }
           }
         }
-      },
-      "delete": {
+      }
+    },
+    "/api/v1/retencion/purgar": {
+      "post": {
         "tags": [
           "Administrador"
         ],
-        "summary": "Quitar Ejemplos",
-        "operationId": "quitar_ejemplos_api_v1_ejemplos_delete",
+        "summary": "Purgar",
+        "description": "Borra los reportes (y sus fotos) anteriores a la fecha. Solo si ya se descargo un archivo que los cubre.",
+        "operationId": "purgar_api_v1_retencion_purgar_post",
         "parameters": [
           {
-            "name": "x-clave",
+            "name": "authorization",
             "in": "header",
             "required": false,
             "schema": {
@@ -2613,11 +5915,11 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Clave"
+              "title": "Authorization"
             }
           },
           {
-            "name": "x-sesion",
+            "name": "x-mcs",
             "in": "header",
             "required": false,
             "schema": {
@@ -2629,10 +5931,20 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Sesion"
+              "title": "X-Mcs"
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoPurga"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -2655,16 +5967,17 @@
         }
       }
     },
-    "/api/v1/encuestas.csv": {
+    "/api/v1/respaldo.zip": {
       "get": {
         "tags": [
           "Administrador"
         ],
-        "summary": "Encuestas Csv",
-        "operationId": "encuestas_csv_api_v1_encuestas_csv_get",
+        "summary": "Respaldo",
+        "description": "Respaldo completo (reportes con seudonimo, fotos, diccionario y manifiesto) para guardar fuera de la plataforma.",
+        "operationId": "respaldo_api_v1_respaldo_zip_get",
         "parameters": [
           {
-            "name": "x-clave",
+            "name": "authorization",
             "in": "header",
             "required": false,
             "schema": {
@@ -2676,11 +5989,11 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Clave"
+              "title": "Authorization"
             }
           },
           {
-            "name": "x-sesion",
+            "name": "x-mcs",
             "in": "header",
             "required": false,
             "schema": {
@@ -2692,70 +6005,7 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Sesion"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/encuestas": {
-      "get": {
-        "tags": [
-          "Administrador"
-        ],
-        "summary": "Encuestas",
-        "operationId": "encuestas_api_v1_encuestas_get",
-        "parameters": [
-          {
-            "name": "x-clave",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Clave"
-            }
-          },
-          {
-            "name": "x-sesion",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Sesion"
+              "title": "X-Mcs"
             }
           }
         ],
@@ -2784,6 +6034,118 @@
   },
   "components": {
     "schemas": {
+      "CambioDeAtencion": {
+        "properties": {
+          "estado_atencion": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "nuevo",
+                  "en_atencion",
+                  "resuelto",
+                  "no_procede"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estado Atencion"
+          },
+          "prioridad": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "baja",
+                  "media",
+                  "alta"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prioridad"
+          },
+          "nota": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Nota",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "CambioDeAtencion"
+      },
+      "CambioDeClave": {
+        "properties": {
+          "actual": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Actual"
+          },
+          "nueva": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Nueva"
+          }
+        },
+        "type": "object",
+        "required": [
+          "actual",
+          "nueva"
+        ],
+        "title": "CambioDeClave"
+      },
+      "CambioDeUsuario": {
+        "properties": {
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          },
+          "rol": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "visualizador",
+                  "operador",
+                  "administrador"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rol"
+          },
+          "activo": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activo"
+          }
+        },
+        "type": "object",
+        "title": "CambioDeUsuario"
+      },
       "Decision": {
         "properties": {
           "decision": {
@@ -2858,31 +6220,68 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
-      "PedidoEjemplos": {
+      "Ingreso": {
         "properties": {
-          "cantidad": {
-            "type": "integer",
-            "maximum": 400.0,
-            "minimum": 10.0,
-            "title": "Cantidad",
-            "default": 120
+          "usuario": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Usuario"
+          },
+          "clave": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Clave"
           }
         },
         "type": "object",
-        "title": "PedidoEjemplos"
+        "required": [
+          "usuario",
+          "clave"
+        ],
+        "title": "Ingreso"
       },
-      "PedidoMedicion": {
+      "PedidoArchivo": {
         "properties": {
-          "cantidad": {
-            "type": "integer",
-            "maximum": 500.0,
-            "minimum": 20.0,
-            "title": "Cantidad",
-            "default": 100
+          "antes_de": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Antes De"
           }
         },
         "type": "object",
-        "title": "PedidoMedicion"
+        "required": [
+          "antes_de"
+        ],
+        "title": "PedidoArchivo"
+      },
+      "PedidoPurga": {
+        "properties": {
+          "antes_de": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Antes De"
+          },
+          "archivo_id": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Archivo Id"
+          },
+          "confirmacion": {
+            "type": "string",
+            "const": "BORRAR",
+            "title": "Confirmacion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "antes_de",
+          "archivo_id",
+          "confirmacion"
+        ],
+        "title": "PedidoPurga"
       },
       "ReporteNuevo": {
         "properties": {
@@ -2967,7 +6366,15 @@
             "type": "string",
             "pattern": "^v[0-9]{1,3}$",
             "title": "Consentimiento Version",
-            "default": "v2"
+            "default": "v3"
+          },
+          "fotos_base64": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Fotos Base64"
           },
           "foto_base64": {
             "anyOf": [
@@ -3023,37 +6430,35 @@
         ],
         "title": "ReporteNuevo"
       },
-      "ResultadoCalidad": {
+      "UsuarioNuevo": {
         "properties": {
-          "id": {
-            "type": "integer",
-            "maximum": 2147483647.0,
-            "minimum": 1.0,
-            "title": "Id"
+          "usuario": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._-]{3,40}$",
+            "title": "Usuario"
           },
-          "puntaje_calidad": {
-            "type": "number",
-            "maximum": 100.0,
-            "minimum": 0.0,
-            "title": "Puntaje Calidad"
+          "nombre": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Nombre",
+            "default": ""
           },
-          "estado_calidad": {
+          "rol": {
             "type": "string",
             "enum": [
-              "aceptar",
-              "revisar",
-              "descartar"
+              "visualizador",
+              "operador",
+              "administrador"
             ],
-            "title": "Estado Calidad"
+            "title": "Rol"
           }
         },
         "type": "object",
         "required": [
-          "id",
-          "puntaje_calidad",
-          "estado_calidad"
+          "usuario",
+          "rol"
         ],
-        "title": "ResultadoCalidad"
+        "title": "UsuarioNuevo"
       },
       "ValidationError": {
         "properties": {
@@ -3094,6 +6499,27 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "ZonaNueva": {
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Nombre"
+          },
+          "geometria": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Geometria"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nombre",
+          "geometria"
+        ],
+        "title": "ZonaNueva"
       }
     }
   }

@@ -26,7 +26,7 @@ docker compose up --build -d          (las migraciones nuevas se aplican solas a
 python -m pytest -q                   (y  npm test )
 ```
 
-En el panel: **Defensa → Prueba en vivo → Probar todo ahora** debe salir completa. Luego:
+En el panel (administrador): **Sistema → Seguridad** no debe mostrar alertas. Luego:
 
 ```
 git add -A
@@ -50,7 +50,7 @@ git push --tags
 ## Si algo falla
 | Situación | Qué hacer |
 |---|---|
-| Las pruebas o la «Prueba en vivo» fallan | No hagas commit. Lee el mensaje; si no lo entiendes, pásalo con el nombre de la versión. |
+| Las pruebas o la revisión de seguridad fallan | No hagas commit. Lee el mensaje; si no lo entiendes, pásalo con el nombre de la versión. |
 | Quieres volver atrás antes de commit | `git checkout .` descarta los cambios sin commit (los archivos nuevos se borran con `git clean -fd`). |
 | Ya hiciste commit y quieres deshacerlo | `git reset --soft HEAD~1` (conserva los cambios) o cierra el Pull Request sin unir. |
 | Cambió la base de datos | Las migraciones se aplican al encender y solo agregan; nunca borran datos (se revisan antes de entregarse). |
@@ -58,6 +58,6 @@ git push --tags
 
 ## Reglas de este protocolo
 1. Una versión nueva **siempre** entra por rama y Pull Request, nunca directo a `main`.
-2. Antes de unir: pruebas sin fallas, «Prueba en vivo» completa y el CI en verde.
+2. Antes de unir: pruebas sin fallas, revisión de seguridad sin alertas y el CI en verde.
 3. El piloto en marcha **no se actualiza** salvo errores graves (el contrato de datos no cambia desde el 10 de diciembre).
 4. Si dos personas actualizan a la vez, solo una crea la rama; la otra espera a que se una y hace `git pull`.

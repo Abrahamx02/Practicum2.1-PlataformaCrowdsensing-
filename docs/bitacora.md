@@ -65,28 +65,40 @@ Registro semanal de horas, actividades y evidencias (lo pide la ruta de trabajo,
 |---|---|---|---|
 | Lun 30 nov | Revisión de seguridad a fondo: pruebas con entradas hostiles (SQL, JSON anidado, archivos falsos, rutas con ../); fotos revisadas por dentro (solo JPEG real, sin EXIF ni datos pegados); dependencias sin vulnerabilidades conocidas (pip-audit). | backend/fotos.py · test_seguridad_v41.py | [completar] |
 | Lun 30 nov | «Validación v1» dentro del panel (dataset sintético y calificación de CSV sin guardar) como entregable de scripts de validación; código de recuperación del participante; descarga de la encuesta en CSV; prueba que impide subir secretos a GitHub. | backend/validacion.py · test_repositorio_limpio.py | [completar] |
-| Mar 1 dic | Presentación de avance de 17 diapositivas con capturas de la app y del panel, y guía de estudio en PDF con preguntas probables, fortalezas y debilidades. | Documentos/Presentacion_avance_MCS_Loja.pptx · Guia_de_estudio_MCS_Loja.pdf | [completar] |
+| Mar 1 dic | Presentación de avance de 17 diapositivas con capturas de la app y del panel, y guía de estudio en PDF con preguntas probables, fortalezas y debilidades. | Presentacion_avance_MCS_Loja.pptx y Guia_de_estudio_MCS_Loja.pdf (archivos del equipo, fuera del repositorio) | [completar] |
 | Mar 1 dic | Corrección de un defecto de la interfaz: el resultado de Validación v1 desaparecía al refrescarse el panel. | frontend/admin/calidad.js | [completar] |
+| Por registrar | Presentación del primer avance a las tutoras (demostración de la app y del panel). | Presentacion_avance_MCS_Loja.pptx (fuera del repositorio) | [completar] |
+| Por registrar | Observaciones de las tutoras: reporte con incidencia; filtros por zona y tiempo; base de datos con prolongación de datos y almacenamiento (mínimo 30 GB, gratis); 4 roles (reporta, visualizador sin permisos de admin, municipio para información de corto plazo, administrador sin opciones de visualizador); hasta 5 fotos; quitar la demo y los datos sintéticos; entregar APK de Android e iOS además de la PWA; subir un escalón en escalabilidad; accesibilidad (los botones quedaban debajo del teclado); una sola versión del proyecto en GitHub; contraseñas; pruebas de seguridad. | docs/CUMPLIMIENTO_INDICACIONES.md (primera tabla) | [completar] |
 | Por registrar | Reunión semanal con la tutora (30 a 45 min). | Tema y acuerdos: [completar] | [completar] |
 
-### Semana 7 · 7 – 13 dic 2026 · Despliegue y prueba de humo
+### Semana 7 · 7 – 13 dic 2026 · Versión 5.0: respuesta a las observaciones del avance
 
 | Fecha | Qué se hizo | Evidencia | Horas (quién) |
 |---|---|---|---|
-| Por registrar | Desplegar en Render y Neon; poner CARTO_API_KEY en Render; comprobar «Probar el mapa ahora» y «Medir velocidad». | Captura del panel · Sistema → Servidor | [completar] |
-| Por registrar | Prueba de humo: 50 observaciones en el campus, con iPhone y Android reales. | docs/pruebas_celulares.md | [completar] |
+| Mar 8 dic | Investigación de bases de datos gratuitas de 30 GB o más: Neon, Supabase, Aiven y Render dan de 0,5 a 1 GB; se eligió Azure Database for PostgreSQL con Azure for Students (32 GB, sin tarjeta, 12 meses) y Oracle Always Free (200 GB) como plan B. | docs/DESPLIEGUE_Y_BASE_DE_DATOS.md | [completar] |
+| Mar 8 dic | Cuentas con contraseña (scrypt, clave temporal, bloqueo por intentos, sesión JWT en cookie HttpOnly guardada en la base) y cuatro roles con tabla de permisos; el administrador ya no ve datos. | backend/cuentas.py · backend/permisos.py · test_cuentas.py · test_roles.py | [completar] |
+| Mar 8 dic | Migración 009: participantes normalizados (retiro en cascada), hasta 5 fotos por reporte, zonas PostGIS con asignación automática, incidencias con historial, sesiones y archivo de retención. Probada sobre una copia de la base de la versión 4. | backend/migraciones/009_… · docs/BASE_DE_DATOS.md | [completar] |
+| Mar 8 dic | Panel nuevo por rol: Resumen, Mapa, Reportes, Calidad y Exportar (visualizador); Bandeja, Mapa e Informe de incidencias (operador); Cuentas, Zonas, Participantes, Datos y Sistema (administrador). Filtros por zona, periodo, hora del día, tipo, calidad y atención. | frontend/panel | [completar] |
+| Mar 8 dic | App: hasta 5 fotos con miniaturas, cola sin conexión en IndexedDB, botones siempre visibles encima del teclado y aviso «Ver más»; consentimiento v3. | frontend/js/teclado.js · frontend/js/cola.js | [completar] |
+| Mar 8 dic | Escalabilidad: páginas y mapa por área con agrupación, exportaciones por partes, caché y límites en Redis opcional, archivo de datos antiguos antes de borrar. | docs/ARQUITECTURA.md · docs/PORTABILIDAD_Y_ESCALABILIDAD.md | [completar] |
+| Mar 8 dic | Apps de Android e iOS con Capacitor y compilación en GitHub Actions. | movil/ · .github/workflows/apps.yml · docs/APPS_MOVILES.md | [completar] |
+| Mar 8 dic | Se quitó todo lo de demostración (datos de ejemplo, dataset sintético, validación v1, prueba en vivo, medición de velocidad, pestaña Defensa). | CHANGELOG 5.0.0 | [completar] |
+| Mar 8 dic | Pruebas de seguridad: inyección SQL, XSS, CSRF, tokens falsificados, fuerza bruta, escalada de privilegios, archivos maliciosos, tamaños; pip-audit, bandit, npm audit y revisión del historial de Git. 118 pruebas de Python y 18 de JavaScript. | docs/INFORME_SEGURIDAD_V5.md | [completar] |
+| Mar 8 dic | Una sola versión del proyecto (se unificaron la carpeta personal y la del repositorio) y publicación en GitHub con commits por tema (versiones 4.1.0 y 5.0.0). | Historial de GitHub · etiquetas v4.1.0 y v5.0.0 | [completar] |
+| Por registrar | Crear la base en Azure, desplegar en Render, crear las cuentas del equipo y definir MCS_SERVIDOR para las apps. | docs/DESPLIEGUE_Y_BASE_DE_DATOS.md | [completar] |
+| Por registrar | Prueba de humo: 50 observaciones en el campus, con iPhone y Android reales (PWA y apps). | docs/pruebas_celulares.md | [completar] |
 
 ### Semana 8 · 14 – 20 dic 2026 · Piloto (semana 1)
 
 | Fecha | Qué se hizo | Evidencia | Horas (quién) |
 |---|---|---|---|
-| Por registrar | Convocatoria y acompañamiento de voluntarios; seguimiento diario del panel. | Panel · Inicio (avance del piloto) | [completar] |
+| Por registrar | Convocatoria y acompañamiento de voluntarios; seguimiento diario del panel. | Panel · Resumen (avance del piloto) | [completar] |
 
 ### Semana 9 · 21 – 27 dic 2026 · Piloto (semana 2)
 
 | Fecha | Qué se hizo | Evidencia | Horas (quién) |
 |---|---|---|---|
-| Por registrar | Cierre de la recolección; revisión de fotos y de reportes por revisar; encuesta de experiencia. | Panel · Defensa (encuesta) | [completar] |
+| Por registrar | Cierre de la recolección; revisión de fotos y de reportes por revisar; encuesta de experiencia. | Panel · Calidad (encuesta) y Bandeja | [completar] |
 
 ### Semana 10 · 28 dic 2026 – 7 ene 2027 · Análisis, informe y entrega final
 
@@ -102,18 +114,16 @@ Registro semanal de horas, actividades y evidencias (lo pide la ruta de trabajo,
 | [completar] | [completar] | [completar] | [completar] |
 | [completar] | [completar] | [completar] | [completar] |
 
-## Inventario de lo construido
-
-Resumen de lo que existe hoy en el repositorio (útil para repartir las horas y para el informe final).
+## Inventario de lo construido (versión 5.0)
 
 | Módulo | Qué incluye | Dónde está |
 |---|---|---|
-| Captura (app) | App web instalable en tres pasos; GPS con varias lecturas y medidor de precisión; minimapa con corrección del pin; foto opcional reducida en el celular; cola sin conexión con reenvío; aviso de reporte similar; consentimiento versionado; Mis reportes, Ayuda, encuesta, retiro y código de recuperación; modo claro/oscuro. | frontend/js · frontend/index.html |
-| Recepción y datos | API REST con 40 operaciones; PostgreSQL + PostGIS con 8 migraciones; validaciones; tres roles; importación y exportación (CSV, GeoJSON, ZIP con huellas); auditoría; límites de envío; fotos revisadas por dentro. | backend/ · backend/migraciones |
-| Calidad | Seis dimensiones con pesos y umbrales en configuración; señales de confianza; detección de repetidos con concurrencia; calibrador; Validación v1 con dataset sintético. | backend/calidad.py · backend/validacion.py |
-| Panel | Inicio, Mapa, Reportes (con foto y decisión manual), Calidad, Participantes, Sistema (datos, seguridad, servidor, API, auditoría) y Defensa (prueba en vivo, entregables, informe, ficha, encuesta). | frontend/admin |
-| Pruebas | 105 pruebas de Python con PostgreSQL + PostGIS; 17 de JavaScript; 22 comprobaciones en vivo; integración continua en GitHub. | backend/tests · pruebas_frontend · .github/workflows |
-| Documentación | Documento de diseño, consentimiento, ficha del dataset, calidad de datos, benchmarking, plan del piloto, manuales de usuario y técnico, informe de pruebas, guion de defensa, API, seguridad y arquitectura. | docs/entregables · docs/*.md |
+| Captura (app y apps móviles) | App instalable en tres pasos; GPS con varias lecturas y medidor; minimapa con corrección del pin; hasta 5 fotos reducidas en el celular; cola sin conexión (IndexedDB); aviso de reporte similar; consentimiento v3; Mis reportes con estado de atención, Ayuda, encuesta, retiro y código de recuperación; botones visibles con el teclado; APK e IPA con Capacitor. | frontend/js · frontend/index.html · movil/ |
+| Recepción y datos | API REST con 54 operaciones; PostgreSQL + PostGIS con 9 migraciones; validaciones; cuentas y 4 roles; zonas; incidencias con historial; importación y exportación (CSV, GeoJSON, ZIP con huellas); respaldo y archivo de datos antiguos; auditoría; límites; fotos revisadas por dentro. | backend/ · backend/migraciones |
+| Calidad | Seis dimensiones con pesos y umbrales en configuración; señales de confianza; repetidos con concurrencia; calibrador con muestra. | backend/calidad.py · frontend/panel/calidad.js |
+| Panel | Visualizador (Resumen, Mapa, Reportes, Calidad, Exportar), operador (Bandeja, Mapa, Informe) y administrador (Cuentas, Zonas, Participantes, Datos, Sistema). | frontend/panel |
+| Pruebas | 118 pruebas de Python con PostgreSQL + PostGIS; 18 de JavaScript; CI con pip-audit, bandit y gitleaks. | backend/tests · pruebas_frontend · .github/workflows |
+| Documentación | Diseño, consentimiento v3, ficha del dataset, calidad, benchmarking, plan del piloto, manuales, informe de pruebas, arquitectura, base de datos, despliegue, apps, seguridad. | docs/entregables · docs/*.md |
 
 ## Problemas y cómo se resolvieron
 
@@ -124,6 +134,12 @@ Resumen de lo que existe hoy en el repositorio (útil para repartir las horas y 
 | El código del participante servía de contraseña | Llave secreta por celular; el servidor guarda solo su huella | 4.1.0 |
 | Un archivo con texto o programas podía pasar como foto | La foto se revisa por dentro y se limpia | 4.1.0 |
 | Quedaban scripts sueltos fuera de la aplicación | Todo se movió al panel | 4.1.0 |
+| Neon gratis solo da 0,5–1 GB y se pidieron 30 GB | Azure Database for PostgreSQL con Azure for Students (32 GB) y plan B en Oracle Always Free | 5.0.0 |
+| La ingeniera no podía continuar: los botones quedaban debajo del teclado | Barra de acciones fija encima del teclado, se ocultan las pestañas al escribir y aviso «Ver más» | 5.0.0 |
+| Una sola clave de administrador compartida | Cuentas personales con contraseña y cuatro roles | 5.0.0 |
+| Con 5 fotos la cola del celular (localStorage, ~5 MB) se llenaba | La cola pasó a IndexedDB | 5.0.0 |
+| El panel descargaba todos los reportes (no escalaba) | Páginas, mapa por área con agrupación y estadísticas en el servidor | 5.0.0 |
+| Dos versiones del proyecto (personal y repositorio) | Una sola, igual a GitHub | 5.0.0 |
 | Poco avance el jueves 5 de noviembre | [completar causa y cómo se recuperó] | |
 
 ## Aprendizajes y pendientes

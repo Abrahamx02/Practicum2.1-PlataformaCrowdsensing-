@@ -1,0 +1,98 @@
+# Despliegue gratuito y base de datos de 32 GB
+
+Requisito: base de **al menos 30 GB**, **gratis**, **siempre encendida** como Neon, **fácil de integrar**, sin pagar y sin dejar
+ninguna computadora del equipo prendida.
+
+## Comparación (consultada en diciembre de 2026)
+
+| Opción | Espacio gratis | ¿Siempre encendida? | ¿PostGIS? | Costo | Integración |
+|---|---|---|---|---|---|
+| Neon (actual) | 0,5–1 GB por proyecto | Se duerme y despierta sola | Sí | Gratis | Ya está |
+| Supabase | 500 MB | Se pausa tras 1 semana sin uso | Sí | Gratis | Cambiar `DATABASE_URL` |
+| Aiven | 1 GB | Se apaga por inactividad | Sí | Gratis | Cambiar `DATABASE_URL` |
+| Render Postgres | 1 GB | Vence a los 30 días | Sí | Gratis | — |
+| **Azure Database for PostgreSQL (Azure for Students)** | **32 GB + 32 GB de respaldos** | **Sí (750 h/mes = todo el mes)** | **Sí** (se habilita) | **Gratis 12 meses, sin tarjeta** | **Cambiar `DATABASE_URL`** |
+| Oracle Cloud Always Free (máquina virtual) | 200 GB de disco | Sí, para siempre | Sí (lo instalas tú) | Gratis (pide tarjeta para verificar) | Instalar PostgreSQL en la VM |
+
+**Recomendación:** Azure Database for PostgreSQL *Flexible Server* con la suscripción **Azure for Students** (estudiantes con correo
+de la UTPL, sin tarjeta). Es la única opción administrada que cumple los 30 GB sin pagar. Límite: los servicios gratis de Azure duran
+12 meses; antes de que venzan se migra con `pg_dump` al plan B (Oracle Always Free, 200 GB para siempre) o a la cuenta institucional
+de la UTPL. El código no cambia: solo la variable `DATABASE_URL`.
+
+## Paso a paso: base en Azure (una vez, ~20 minutos)
+
+1. Activar **Azure for Students** en <https://azure.microsoft.com/free/students> con el correo `@utpl.edu.ec` (no pide tarjeta).
+2. En el portal de Azure: **Crear un recurso → Azure Database for PostgreSQL → Servidor flexible**.
+   - Grupo de recursos: `mcs-loja`. Nombre del servidor: `mcs-loja-db`. Región: **East US 2** o **Brazil South** (cerca de Render Oregon o de Loja).
+   - Versión de PostgreSQL: **16**. Tipo de carga: **Desarrollo**.
+   - **Proceso y almacenamiento → Configurar**: nivel **Flexible (Burstable)**, **B1ms**, almacenamiento **32 GiB**. Desactivar
+     el crecimiento automático del almacenamiento (para no salir del plan gratis).
+   - Autenticación: **solo PostgreSQL**. Usuario administrador: `mcsadmin`. Contraseña: larga y al azar (guárdala en un gestor de contraseñas).
+3. **Redes**: acceso público. Marcar *Permitir el acceso público desde cualquier servicio de Azure*… y agregar la regla
+   `0.0.0.0 – 255.255.255.255` (Render gratis no tiene IP fija). La conexión siempre va cifrada (`require_secure_transport = ON`, viene así).
+4. Crear. Cuando termine: **Parámetros del servidor → `azure.extensions`** → marcar **POSTGIS** → Guardar.
+5. **Bases de datos → Agregar**: `mcs`.
+6. La cadena de conexión queda así (va en Render, nunca en GitHub):
+   `postgresql://mcsadmin:<CONTRASEÑA>@mcs-loja-db.postgres.database.azure.com:5432/mcs?sslmode=require`
+7. En el portal: **Cost Management → Presupuestos** → crear un presupuesto de 1 USD con aviso por correo. Así cualquier cobro inesperado se ve enseguida.
+
+La primera vez que el servidor arranque con esa cadena, crea todas las tablas solo (migraciones). Para pasar los datos de Neon:
+
+```
+pg_dump "CADENA_DE_NEON" --no-owner --no-acl -Fc -f respaldo.dump
+pg_restore --no-owner --no-acl -d "CADENA_DE_AZURE" respaldo.dump
+```
+
+## Paso a paso: servidor en Render
+
+1. <https://dashboard.render.com> → **New → Blueprint** → elegir este repositorio (usa `render.yaml`).
+2. En **Environment** escribir: `DATABASE_URL` (la de Azure), `ADMIN_USUARIO` (por ejemplo `carlos`), `ADMIN_CLAVE_INICIAL`
+   (12+ caracteres; al entrar la cambias) y `CARTO_API_KEY`. `SECRETO_APP` lo genera Render solo.
+3. Al terminar, abrir `https://NOMBRE.onrender.com/panel/`, entrar con la primera cuenta y cambiar la clave. Después se puede borrar
+   `ADMIN_CLAVE_INICIAL` de Render.
+4. En GitHub: **Settings → Secrets and variables → Actions → Variables → New**: `MCS_SERVIDOR` = `https://NOMBRE.onrender.com`.
+   Así las apps de Android e iOS apuntan a ese servidor (ver [APPS_MOVILES.md](APPS_MOVILES.md)).
+
+Render gratis se duerme a los 15 minutos sin visitas y tarda ~1 minuto en despertar: la app espera hasta 60 s y, si no hay respuesta,
+guarda el reporte en el celular y lo reenvía después. La base de Azure **no** se duerme.
+
+## Dónde viven las contraseñas y secretos
+
+| Qué | Dónde | Quién lo ve |
+|---|---|---|
+| Contraseñas del equipo | Tabla `usuarios`, solo su huella scrypt | Nadie (ni el administrador) |
+| Contraseña de la base de Azure | Variable `DATABASE_URL` en Render + gestor de contraseñas del equipo | Quien administra Render/Azure |
+| `SECRETO_APP` | Variable en Render (generada al azar) | Nadie necesita verla |
+| Llave de CARTO | Variable `CARTO_API_KEY` en Render | Solo el servidor |
+| Llave de firma de Android (opcional) | Secretos de GitHub Actions | Solo GitHub Actions |
+| Llave de cada celular | En el celular; el servidor guarda su huella | El participante |
+
+Nada de esto va en el repositorio: el archivo `.env` está en `.gitignore`, y una prueba automática (`test_repositorio_limpio.py`)
+más `gitleaks` en GitHub Actions fallan si alguien sube una clave.
+
+## Prolongación de los datos (retención, archivo y respaldo)
+
+- **Respaldos automáticos**: Azure guarda respaldos diarios (7 días, incluidos en los 32 GB de respaldo gratis) y permite restaurar a un momento.
+- **Respaldo manual**: panel → **Datos → Descargar respaldo completo** (reportes, fotos, diccionario y manifiesto con huellas). Guardarlo en
+  una unidad institucional, cifrada, al menos una vez por semana durante el piloto.
+- **Archivo de datos antiguos**: panel → **Datos → Datos antiguos**. Primero se descarga un ZIP con todo lo anterior a una fecha (queda
+  registrada su huella SHA-256); solo después se habilita el botón para borrar esos reportes de la base. Así la base nunca se llena y
+  ningún dato se pierde sin archivo.
+- **Auditoría y sesiones**: se limpian solas (auditoría a los 24 meses, sesiones vencidas a los 30 días; `configuracion.json → retencion`).
+- **Fotos fuera de la base (opcional)**: `ALMACEN_FOTOS=s3` + `S3_*` manda las fotos nuevas a Cloudflare R2 o Backblaze B2 (10 GB gratis,
+  privados). Las fotos viejas siguen leyéndose desde la base.
+
+## Plan B permanente: Oracle Cloud Always Free (200 GB)
+
+Si se acaban los 12 meses de Azure: crear una VM **Ampere A1** (Ubuntu, 2 OCPU, 12 GB, disco de 100 GB) y correr PostgreSQL + PostGIS:
+
+```
+sudo apt update && sudo apt install -y postgresql-16-postgis-3
+sudo -u postgres psql -c "CREATE USER mcs WITH PASSWORD 'CLAVE_LARGA';" -c "CREATE DATABASE mcs OWNER mcs;"
+sudo -u postgres psql -d mcs -c "CREATE EXTENSION postgis;"
+# postgresql.conf: listen_addresses='*' y ssl=on · pg_hba.conf: hostssl mcs mcs 0.0.0.0/0 scram-sha-256
+# Abrir el puerto 5432 en la "Security List" de Oracle y en el firewall de Ubuntu (ufw)
+```
+
+Luego `pg_dump`/`pg_restore` desde Azure y cambiar `DATABASE_URL` en Render. Oracle pide una tarjeta solo para verificar la identidad;
+los recursos *Always Free* no cobran.
