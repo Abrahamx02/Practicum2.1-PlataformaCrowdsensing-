@@ -1,0 +1,167 @@
+// Lista de reportes (paginas del servidor, con filtros) y la hoja de detalle. El operador cambia el estado de atencion,
+// la prioridad, decide la calidad y quita fotos con datos personales; el visualizador solo mira.
+import { api, enviarJson, estado, olvidarFoto, parametros, urlDeFoto } from "./datos.js";
+import { $, NOMBRE_ATENCION, NOMBRE_DIMENSION, NOMBRE_PRIORIDAD, aviso, colorDeNota, confirmar, conCarga, el, fechaLarga, hace, icono,
+         nombreCategoria, num, pildora, pildoraAtencion } from "./ui.js";
+
+export const ganchos = { irAlMapa: null, alCambiar: null };
+const puede = (permiso) => estado.perfil && estado.perfil.permisos.includes(permiso);
+
+// ---------- lista ----------
+export function crearLista({ modo = "calidad", extra = {} } = {}) {
+  const lista = el("div", { class: "lista lista-reportes" });
+  const cuenta = el("span", { class: "cuenta" });
+  const mas = el("button", { type: "button", class: "boton boton-secundario", text: "Ver más", hidden: true });
+  let siguiente = null, pedido = 0;
+
+  function fila(r) {
+    const derecha = modo === "atencion"
+      ? el("span", { class: "pildoras-columna" }, pildoraAtencion(r.estado_atencion), r.prioridad === "alta" ? el("small", { class: "prioridad-alta", text: "Prioridad alta" }) : null)
+      : pildora(r.estado_calidad, r.puntaje_calidad);
+    return el("button", { type: "button", class: "fila-reporte", onclick: () => abrirHoja(r.id) },
+      el("span", { class: "ico-cat c-" + r.categoria }, icono(r.categoria)),
+      el("span", { class: "fila-texto" }, el("strong", { text: nombreCategoria(estado.config, r.categoria) + " · #" + r.id }),
+        el("small", { text: hace(r.recibido_en) + " · " + (r.zona || "Fuera de las zonas") + " · " + (r.descripcion || "Sin descripción") + (r.num_fotos ? " · " + r.num_fotos + " foto" + (r.num_fotos > 1 ? "s" : "") : "") })),
+      derecha, icono("siguiente", "icono chevron"));
+  }
+
+  async function cargar(desdeCero = true) {
+    const mio = ++pedido;
+    if (desdeCero) { siguiente = null; lista.replaceChildren(...[1, 2, 3].map(() => el("div", { class: "esqueleto" }))); }
+    try {
+      const r = await api("/reportes?" + parametros({ limite: 40, antes_de_id: desdeCero ? "" : siguiente, contar: desdeCero ? "true" : "false", ...extra }).toString());
+      if (mio !== pedido) return;
+      if (desdeCero) {
+        cuenta.textContent = num(r.total) + (r.total === 1 ? " reporte" : " reportes");
+        lista.replaceChildren();
+      }
+      siguiente = r.siguiente;
+      if (desdeCero && !r.datos.length) {
+        lista.append(el("div", { class: "vacio-grande" }, icono("reportes"), el("strong", { text: "Nada con estos filtros" }),
+          el("span", { text: "Prueba con otro periodo, otra zona o quita los filtros." })));
+      }
+      lista.append(...r.datos.map(fila));
+      mas.hidden = siguiente === null;
+    } catch (e) {
+      if (mio === pedido) lista.replaceChildren(el("div", { class: "alerta error" }, icono("alerta"), el("p", { text: e.message })));
+    }
+  }
+  mas.addEventListener("click", () => conCarga(mas, () => cargar(false)));
+  ganchos.alCambiar = () => cargar(true);
+  return { elemento: el("div", {}, el("div", { class: "fila-cuenta" }, cuenta), lista, el("div", { class: "centrado" }, mas)), cargar };
+}
+
+// ---------- hoja de detalle ----------
+function dato(titulo, valor) {
+  return el("div", { class: "dato" }, el("dt", { text: titulo }), el("dd", {}, valor));
+}
+
+export async function abrirHoja(id) {
+  const hoja = $("hoja");
+  hoja.replaceChildren(el("div", { class: "hoja-caja" }, el("div", { class: "hoja-cuerpo" }, el("div", { class: "esqueleto" }), el("div", { class: "esqueleto" }))));
+  if (!hoja.open) hoja.showModal();
+  try {
+    pintarHoja(await api("/reportes/" + id));
+  } catch (e) {
+    hoja.close();
+    aviso(e.message, "error");
+  }
+}
+
+async function despuesDeCambiar(r, mensaje) {
+  aviso(mensaje);
+  pintarHoja(r);
+  if (ganchos.alCambiar) ganchos.alCambiar();
+}
+
+function fotosDelReporte(r) {
+  if (!r.fotos || !r.fotos.length) return null;
+  return el("div", { class: "hoja-fotos" }, ...r.fotos.map((f) => {
+    const caja = el("figure", { class: "hoja-foto cargando-foto" });
+    const imagen = el("img", { alt: "Foto " + f.orden + " del reporte " + r.id });
+    urlDeFoto(f.id).then((u) => { imagen.src = u; caja.classList.remove("cargando-foto"); }).catch(() => { caja.textContent = "No se pudo abrir la foto"; });
+    caja.append(imagen);
+    if (puede("moderar_fotos")) {
+      caja.append(el("button", { type: "button", class: "quitar", "aria-label": "Quitar la foto " + f.orden + " (caras, placas u otros datos personales)",
+        onclick: async () => {
+          if (!await confirmar({ titulo: "¿Quitar esta foto?", texto: "El reporte se queda, pero sin esta foto. Hazlo si se ven caras, placas u otros datos personales.", boton: "Quitar foto", peligro: true })) return;
+          try {
+            await api("/fotos/" + f.id, { method: "DELETE" });
+            olvidarFoto(f.id);
+            despuesDeCambiar(await api("/reportes/" + r.id), "Foto quitada.");
+          } catch (e) { aviso(e.message, "error"); }
+        } }, icono("cerrar")));
+    }
+    return caja;
+  }));
+}
+
+function controlesDeAtencion(r) {
+  if (!puede("gestionar_incidencias")) return null;
+  let elegido = r.estado_atencion;
+  const botones = Object.entries(NOMBRE_ATENCION).map(([clave, texto]) => el("button", { type: "button", "aria-pressed": String(clave === elegido), text: texto,
+    onclick: (e) => { elegido = clave; botones.forEach((b) => b.setAttribute("aria-pressed", String(b === e.currentTarget))); } }));
+  const prioridad = el("select", { "aria-label": "Prioridad" }, ...Object.entries(NOMBRE_PRIORIDAD).map(([k, t]) => el("option", { value: k, text: "Prioridad " + t.toLowerCase() })));
+  prioridad.value = r.prioridad;
+  const nota = el("textarea", { rows: "2", maxlength: "500", placeholder: "Nota para el historial (opcional): qué se hizo, quién lo atiende…" });
+  const guardar = el("button", { type: "button", class: "boton boton-primario", text: "Guardar seguimiento", onclick: () => conCarga(guardar, async () => {
+    try {
+      const nuevo = await enviarJson("/incidencias/" + r.id, "PATCH", { estado_atencion: elegido, prioridad: prioridad.value, nota: nota.value.trim() });
+      despuesDeCambiar(nuevo, "Seguimiento guardado.");
+    } catch (e) { aviso(e.message, "error"); }
+  }) });
+  return el("section", { class: "seguimiento" }, el("h3", { text: "Seguimiento del municipio" }),
+    el("div", { class: "segmentos segmentos-ancho", role: "group", "aria-label": "Estado de atención" }, ...botones), prioridad, nota, guardar);
+}
+
+function historial(r) {
+  if (!r.historial || !r.historial.length) return null;
+  return el("div", {}, el("h3", { text: "Historial" }), el("ol", { class: "historial" }, ...r.historial.map((h) =>
+    el("li", {}, el("strong", { text: (NOMBRE_ATENCION[h.estado_nuevo] || h.estado_nuevo) + (h.estado_anterior !== h.estado_nuevo ? "" : " (sin cambio)") }),
+      el("small", { text: fechaLarga(h.cuando) + " · " + h.quien + " · prioridad " + h.prioridad }), h.nota ? el("p", { text: h.nota }) : null))));
+}
+
+function pintarHoja(r) {
+  const hoja = $("hoja");
+  const dims = r.dimensiones_calidad;
+  const porQue = dims ? el("div", { class: "por-que" }, ...Object.keys(NOMBRE_DIMENSION).map((d) => {
+    const v = Math.round(100 * (dims[d] ?? 0));
+    const barra = el("i"); barra.style.width = v + "%";
+    return el("div", { class: "fila-barra mini n-" + colorDeNota(v) }, el("span", { text: NOMBRE_DIMENSION[d] }), el("div", { class: "pista" }, barra), el("span", { class: "valor", text: v + " %" }));
+  })) : el("p", { class: "paso-ayuda", text: "Este reporte todavía no tiene el detalle por dimensión." });
+  const demora = Math.max(0, Math.round((new Date(r.recibido_en) - new Date(r.fecha_dispositivo)) / 60000));
+  const decidir = async (decision, mensaje) => {
+    try { despuesDeCambiar(await enviarJson("/reportes/" + r.id + "/decision", "PUT", { decision }), mensaje); } catch (e) { aviso(e.message, "error"); }
+  };
+  const acciones = puede("decidir_calidad") ? el("div", { class: "hoja-acciones" },
+    el("button", { type: "button", class: "boton boton-secundario", text: "Aceptar dato", disabled: r.estado_calidad === "aceptar" && r.revisado, onclick: () => decidir("aceptar", "Dato aceptado.") }),
+    el("button", { type: "button", class: "boton boton-peligro", text: "Descartar dato", disabled: r.estado_calidad === "descartar" && r.revisado, onclick: () => decidir("descartar", "Dato descartado.") }),
+    r.revisado ? el("button", { type: "button", class: "boton boton-texto", text: "Volver al cálculo automático", onclick: () => decidir("auto", "Vuelve al cálculo automático.") }) : null) : null;
+  hoja.replaceChildren(el("div", { class: "hoja-caja" },
+    el("div", { class: "hoja-asa", "aria-hidden": "true" }),
+    el("div", { class: "hoja-cabecera" },
+      el("span", { class: "ico-cat grande c-" + r.categoria }, icono(r.categoria)),
+      el("div", {}, el("h2", { text: nombreCategoria(estado.config, r.categoria) }), el("small", { text: "Reporte #" + r.id + " · " + hace(r.recibido_en) + " · " + (r.zona || "Fuera de las zonas") })),
+      el("button", { type: "button", class: "boton-icono", "aria-label": "Cerrar", onclick: () => hoja.close() }, icono("cerrar"))),
+    el("div", { class: "hoja-cuerpo" },
+      fotosDelReporte(r),
+      el("div", { class: "fila-pildoras" }, pildoraAtencion(r.estado_atencion), pildora(r.estado_calidad, r.puntaje_calidad),
+        r.revisado ? el("span", { class: "etiqueta-chica", text: "Calidad decidida a mano" }) : null,
+        el("span", { class: "etiqueta-chica prioridad-" + r.prioridad, text: "Prioridad " + NOMBRE_PRIORIDAD[r.prioridad].toLowerCase() })),
+      el("p", { class: "descripcion-reporte", text: r.descripcion || "Sin descripción." }),
+      controlesDeAtencion(r),
+      historial(r),
+      r.motivo_calidad ? el("div", { class: "alerta aviso" }, icono("alerta"), el("p", { text: "Calidad: " + r.motivo_calidad + "." })) : el("div", { class: "alerta ok" }, icono("check"), el("p", { text: "Calidad: todo en orden con este dato." })),
+      el("h3", { text: "Cómo sacó su puntaje de calidad" }), porQue,
+      el("h3", { text: "Datos" }),
+      el("dl", { class: "datos" },
+        dato("Dónde", el("span", {}, r.lat.toFixed(5) + ", " + r.lon.toFixed(5) + (r.precision_m != null ? " (±" + Math.round(r.precision_m) + " m) " : " "),
+          ganchos.irAlMapa ? el("button", { type: "button", class: "boton-enlace", text: "Ver en el mapa", onclick: () => { hoja.close(); ganchos.irAlMapa(r.lat, r.lon); } }) : null)),
+        dato("Capturado", fechaLarga(r.fecha_dispositivo)),
+        dato("Llegó", fechaLarga(r.recibido_en) + (demora > 1 ? " (tardó " + demora + " min)" : "")),
+        dato("Celular", r.plataforma === "ios" ? "iPhone" : r.plataforma === "android" ? "Android" : "Otro"),
+        dato("Participante", el("code", { text: r.participante })),
+        dato("Consentimiento", "Aceptado · " + r.consentimiento_version))),
+    acciones));
+  hoja.onclick = (e) => { if (e.target === hoja) hoja.close(); };
+}

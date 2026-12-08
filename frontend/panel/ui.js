@@ -55,3 +55,30 @@ export function tarjeta(titulo, ...contenido) {
   return el("section", { class: "tarjeta" }, titulo ? el("h2", { text: titulo }) : null, ...contenido);
 }
 export { icono as iconoPanel };
+
+export const NOMBRE_ATENCION = { nuevo: "Nuevo", en_atencion: "En atención", resuelto: "Resuelto", no_procede: "No procede" };
+export const NOMBRE_PRIORIDAD = { alta: "Alta", media: "Media", baja: "Baja" };
+export const NOMBRE_ROL = { visualizador: "Visualizador de datos", operador: "Operador municipal", administrador: "Administrador" };
+
+export function pildoraAtencion(clave) {
+  return el("span", { class: "pildora a-" + clave }, el("i"), NOMBRE_ATENCION[clave] || clave);
+}
+
+// texto corto en bytes
+export function bytes(n) {
+  if (n == null) return "—";
+  if (n < 1024) return n + " B";
+  if (n < 1048576) return Math.round(n / 1024) + " KB";
+  if (n < 1073741824) return (n / 1048576).toFixed(1).replace(".", ",") + " MB";
+  return (n / 1073741824).toFixed(2).replace(".", ",") + " GB";
+}
+
+// boton que muestra que esta trabajando mientras espera una promesa
+export async function conCarga(boton, trabajo) {
+  if (boton) { boton.disabled = true; boton.classList.add("cargando"); }
+  try { return await trabajo(); } finally { if (boton) { boton.disabled = false; boton.classList.remove("cargando"); } }
+}
+
+export function encabezado(titulo, ...extra) {
+  return el("div", { class: "encabezado-vista" }, el("h2", { text: titulo }), ...extra);
+}

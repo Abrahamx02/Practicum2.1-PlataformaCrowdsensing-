@@ -94,3 +94,23 @@ export function graficoAnillo(contenedor, datos, nombres = {}, etiquetaCentro = 
   caja.append(dibujo, leyenda);
   contenedor.replaceChildren(caja);
 }
+
+// Columnas con etiquetas fijas (horas del dia, dias de la semana)
+export function graficoColumnas(contenedor, etiquetas, valores, descripcion) {
+  const total = valores.reduce((a, b) => a + b, 0);
+  if (!total) { contenedor.replaceChildren(el("p", "vacio", "Sin datos todavía.")); return; }
+  const maximo = Math.max(1, ...valores);
+  const pico = valores.indexOf(maximo);
+  const grafico = el("div", "columnas");
+  grafico.setAttribute("role", "img");
+  grafico.setAttribute("aria-label", descripcion + ". Máximo: " + etiquetas[pico] + " con " + maximo + ".");
+  valores.forEach((v, i) => {
+    const col = el("div", "col" + (v ? "" : " cero"));
+    col.title = etiquetas[i] + ": " + v;
+    const barra = document.createElement("i");
+    barra.style.height = (v ? Math.max(4, Math.round(100 * v / maximo)) : 2) + "%";
+    col.append(barra, el("span", "", etiquetas[i]));
+    grafico.append(col);
+  });
+  contenedor.replaceChildren(el("p", "resumen-grafico", "Pico: " + etiquetas[pico] + " (" + num(maximo) + ")"), grafico);
+}
