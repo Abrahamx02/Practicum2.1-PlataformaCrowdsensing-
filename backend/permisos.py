@@ -1,0 +1,70 @@
+# Que puede hacer cada rol. Cada ruta del equipo pide un permiso, no un rol: asi cambiar lo que hace un rol es tocar solo esta tabla.
+#
+#   visualizador  -> analiza: tablero, mapa, calidad, participacion y exportaciones (solo lectura)
+#   operador      -> municipio: bandeja de incidencias recientes, cambia su estado, decide la calidad y quita fotos con caras o placas
+#   administrador -> plataforma: cuentas, zonas, participantes, sistema, seguridad, auditoria, datos antiguos y respaldos.
+#                    A proposito NO ve el tablero ni el mapa de datos (separacion de funciones).
+#   participante  -> la app: no tiene cuenta; se identifica con la llave secreta de su celular (ver rutas_publicas.py)
+from typing import Optional
+
+from fastapi import Depends, Header, HTTPException, Request
+
+from backend import cuentas
+from backend.base import conexion
+from backend.seguridad import ip_del_cliente, limite_fallos
+
+PERMISOS = {
+    "visualizador": {"ver_datos", "ver_fotos", "exportar"},
+    "operador": {"ver_incidencias", "gestionar_incidencias", "decidir_calidad", "ver_fotos", "moderar_fotos"},
+    "administrador": {"gestionar_usuarios", "gestionar_zonas", "gestionar_participantes", "gestionar_sistema", "ver_auditoria",
+                      "importar", "recalcular_calidad", "gestionar_retencion", "respaldo"},
+}
+METODOS_SEGUROS = ("GET", "HEAD", "OPTIONS")
+
+
+def permisos_de(rol):
+    return sorted(PERMISOS.get(rol, set()))
+
+
+def _token(request: Request, authorization: Optional[str]):
+    if authorization and authorization.lower().startswith("bearer "):
+        return authorization[7:].strip(), False
+    return request.cookies.get(cuentas.COOKIE, ""), True
+
+
+def usuario_actual(request: Request, authorization: Optional[str] = Header(default=None),
+                   x_mcs: Optional[str] = Header(default=None)):
+    """Persona del equipo con sesion valida. Rechaza sesiones vencidas, cerradas o de cuentas desactivadas."""
+    ip = ip_del_cliente(request)
+    if not limite_fallos.hay_cupo(ip):
+        raise HTTPException(status_code=429, detail="Demasiados intentos fallidos. Espera un minuto.")
+    token, por_cookie = _token(request, authorization)
+    # proteccion contra pedidos falsificados desde otro sitio (CSRF): ademas de SameSite=Strict, los cambios que llegan
+    # con la cookie deben traer la cabecera X-MCS, que un formulario de otra pagina no puede poner
+    if token and por_cookie and request.method not in METODOS_SEGUROS and x_mcs != "1":
+        raise HTTPException(status_code=403, detail="Falta la cabecera de seguridad X-MCS")
+    with conexion() as con:
+        fila = cuentas.usuario_de_token(con, token)
+    if fila is None:
+        if token:
+            limite_fallos.anotar(ip)
+        raise HTTPException(status_code=401, detail="Tu sesión no es válida o venció. Entra de nuevo.")
+    request.state.rol = fila["rol"]
+    request.state.usuario = fila["usuario"]
+    return fila
+
+
+def requiere(*necesarios):
+    """Dependencia: la persona debe tener al menos uno de los permisos indicados y haber cambiado su clave temporal."""
+    def revisar(request: Request, usuario=Depends(usuario_actual)):
+        if usuario["debe_cambiar_clave"]:
+            raise HTTPException(status_code=403, detail="Primero cambia tu contraseña temporal")
+        propios = PERMISOS.get(usuario["rol"], set())
+        if not any(p in propios for p in necesarios):
+            raise HTTPException(status_code=403, detail="Tu rol no tiene permiso para esto")
+        return usuario
+    return revisar
+
+
+def tiene(usuario, permiso):
+    return permiso in PERMISOS.get(usuario["rol"], set())
