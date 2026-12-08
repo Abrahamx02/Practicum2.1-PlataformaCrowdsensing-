@@ -1,3 +1,4 @@
+import { SERVIDOR } from "./destino.js";
 import { aviso } from "./interfaz.js";
 
 // Matematica y mosaicos del mapa (la usan el mapa del panel y el mini mapa del formulario). Sin librerias externas.
@@ -34,7 +35,7 @@ export function crearMosaico(tx, ty, z) {
   img.decoding = "async";
   img.addEventListener("load", () => { img.classList.add("listo"); fallos = 0; });
   img.addEventListener("error", mosaicoFallo);
-  img.src = "/api/v1/mapa/" + temaMapa() + "/" + z + "/" + x + "/" + ty + ".png" + (window.devicePixelRatio > 1 ? "?r=2" : "");
+  img.src = SERVIDOR + "/api/v1/mapa/" + temaMapa() + "/" + z + "/" + x + "/" + ty + ".png" + (window.devicePixelRatio > 1 ? "?r=2" : "");
   return img;
 }
 

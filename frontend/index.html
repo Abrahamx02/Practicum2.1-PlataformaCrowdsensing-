@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f3f0">
   <meta name="color-scheme" content="light dark">
   <meta name="description" content="Reporta problemas urbanos de Loja desde tu celular. Proyecto académico de investigación.">
@@ -55,20 +55,17 @@
         <textarea id="descripcion" rows="3" maxlength="280" placeholder="Ej.: bache profundo frente a la entrada"></textarea>
         <div class="contador"><span id="contador">0</span>/<span id="contador-max">280</span></div>
 
-        <span class="etiqueta">Foto <small id="foto-nota">(opcional)</small></span>
-        <button type="button" class="boton boton-secundario boton-ancho" id="boton-foto">
-          <svg class="icono"><use href="/iconos.svg#i-camara"/></svg> Añadir foto
-        </button>
-        <input type="file" id="archivo-foto" accept="image/*" hidden>
-        <div class="foto-vista" id="foto-vista" hidden>
-          <img id="foto-imagen" alt="Vista previa de la foto">
-          <span class="peso" id="foto-peso"></span>
-          <button type="button" class="quitar" id="quitar-foto" aria-label="Quitar foto"><svg class="icono"><use href="/iconos.svg#i-cerrar"/></svg></button>
+        <span class="etiqueta" id="titulo-fotos">Fotos <small id="foto-nota">(opcional, hasta 5)</small></span>
+        <div class="fotos" id="fotos" role="group" aria-labelledby="titulo-fotos">
+          <button type="button" class="foto-agregar" id="boton-foto">
+            <svg class="icono"><use href="/iconos.svg#i-foto-mas"/></svg><span>Añadir foto</span><small id="fotos-cuenta">0 de 5</small>
+          </button>
         </div>
+        <input type="file" id="archivo-foto" accept="image/*" multiple hidden>
         <p class="paso-ayuda nota">Cuida la privacidad: sin caras ni placas de carros en la foto.</p>
 
         <div class="alerta error" id="error-paso-1" role="alert" hidden><svg class="icono"><use href="/iconos.svg#i-alerta"/></svg><p></p></div>
-        <div class="acciones"><button type="button" class="boton boton-primario" id="siguiente-1">Continuar <svg class="icono"><use href="/iconos.svg#i-siguiente"/></svg></button></div>
+        <div class="acciones fija"><button type="button" class="boton boton-primario" id="siguiente-1">Continuar <svg class="icono"><use href="/iconos.svg#i-siguiente"/></svg></button></div>
       </section>
 
       <!-- PASO 2 -->
@@ -89,7 +86,7 @@
         <div class="alerta" id="mensaje-ubicacion" role="status" hidden><svg class="icono"><use href="/iconos.svg#i-info"/></svg><p></p></div>
         <button type="button" class="boton boton-secundario boton-ancho" id="boton-ubicacion"><svg class="icono"><use href="/iconos.svg#i-pin"/></svg> Ver dónde estoy</button>
 
-        <div class="acciones">
+        <div class="acciones fija">
           <button type="button" class="boton boton-secundario" id="atras-2"><svg class="icono"><use href="/iconos.svg#i-atras"/></svg> Atrás</button>
           <button type="button" class="boton boton-primario" id="siguiente-2" disabled>Continuar <svg class="icono"><use href="/iconos.svg#i-siguiente"/></svg></button>
         </div>
@@ -105,22 +102,22 @@
 
         <div class="consentimiento">
           <input type="checkbox" id="consentimiento">
-          <label for="consentimiento">Acepto que mi ubicación y este reporte se guarden sin mi nombre, solo para este estudio de la UTPL. Puedo retirarme cuando quiera y se borra todo lo mío.</label>
+          <label for="consentimiento">Acepto que mi ubicación, este reporte y sus fotos se guarden sin mi nombre para el estudio de la UTPL y para que el Municipio de Loja pueda atender el problema. Puedo retirarme cuando quiera y se borra todo lo mío.</label>
         </div>
         <details>
           <summary>Ver aviso de privacidad</summary>
           <ul>
-            <li>Se guarda: categoría, descripción, ubicación y su precisión, fecha y hora, tipo de celular (iOS o Android), velocidad, si moviste el pin, foto si la agregas y un código aleatorio.</li>
+            <li>Se guarda: categoría, descripción, ubicación y su precisión, fecha y hora, tipo de celular (iOS o Android), velocidad, si moviste el pin, hasta 5 fotos si las agregas y un código aleatorio.</li>
             <li>No se guarda tu nombre, correo, teléfono ni cédula. La ubicación se toma solo al enviar un reporte, nunca en segundo plano.</li>
             <li>Pueden participar personas de 18 años o más.</li>
-            <li>Los datos se usan únicamente con fines académicos y de investigación, y los ve solo el equipo del proyecto y sus tutoras.</li>
-            <li>Evita fotografiar rostros y placas de vehículos: esas fotos se descartan.</li>
+            <li>Quién lo ve: el equipo del proyecto y sus tutoras (para investigar) y el personal autorizado del municipio (solo para atender el problema). Cada persona entra con su propia cuenta y contraseña, y ninguna ve tu código.</li>
+            <li>Evita fotografiar rostros y placas de vehículos: esas fotos se quitan.</li>
             <li>Puedes retirarte cuando quieras desde la pestaña Ayuda y se borra todo lo tuyo.</li>
           </ul>
         </details>
 
         <div class="alerta error" id="error-paso-3" role="alert" hidden><svg class="icono"><use href="/iconos.svg#i-alerta"/></svg><p></p></div>
-        <div class="acciones">
+        <div class="acciones fija">
           <button type="button" class="boton boton-secundario" id="atras-3"><svg class="icono"><use href="/iconos.svg#i-atras"/></svg> Atrás</button>
           <button type="button" class="boton boton-primario" id="boton-enviar">Enviar reporte</button>
         </div>
