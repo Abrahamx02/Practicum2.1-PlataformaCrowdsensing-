@@ -6,7 +6,7 @@ import { crearCodigoParticipante, crearUuid, dentroDeZona, detectarPlataforma, f
          leerJson, nivelDePrecision } from "../frontend/js/utilidades.js";
 import { ErrorApi, buscarSimilares, enviarReporte, obtenerConfiguracion } from "../frontend/js/api.js";
 import { agregarPendiente, borrarCola, enviarPendientes, iniciarCola, leerPendientes } from "../frontend/js/cola.js";
-import { ErrorUbicacion, obtenerMejorUbicacion } from "../frontend/js/ubicacion.js";
+import { ErrorUbicacion, crearSeguidor, obtenerMejorUbicacion } from "../frontend/js/ubicacion.js";
 
 function almacenFalso() {
   const datos = {};
@@ -139,6 +139,32 @@ test("permiso denegado y falta de senal dan errores distintos", async () => {
     (e) => e.codigo === "sin_senal");
   await assert.rejects(() => obtenerMejorUbicacion({ objetivoM: 20, esperaMs: 40, geolocation: null }),
     (e) => e.codigo === "sin_soporte" || e.codigo === "sin_soporte");
+});
+
+test("el GPS en segundo plano entrega el primer punto al instante y sigue afinando", async () => {
+  const cambios = [];
+  const geo = geolocalizacionFalsa([punto(80, Date.now()), punto(40, Date.now()), punto(12, Date.now())]);
+  const s = crearSeguidor({ objetivoM: 20, esperaMs: 2000, geolocation: geo, alCambiar: (e) => cambios.push({ p: e.mejor && e.mejor.precision, b: e.buscando }) });
+  s.iniciar();
+  s.iniciar();                                   // llamarlo dos veces no abre dos seguimientos
+  await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(cambios.filter((c) => c.p).map((c) => c.p).slice(0, 3), [80, 40, 12]);
+  assert.equal(s.estado().buscando, false);      // llego al objetivo: el GPS se apaga solo
+  assert.equal(geo.llamadas.limpiadas, 1);
+  assert.equal(s.necesitaActualizar(), false);
+  s.olvidar();
+  assert.equal(s.estado().mejor, null);
+  assert.equal(s.necesitaActualizar(), true);
+});
+
+test("un punto de hace mas de 2 minutos se descarta al volver a buscar", async () => {
+  const viejo = Date.now() - 3 * 60 * 1000;
+  const geo = geolocalizacionFalsa([punto(30, viejo)]);
+  const s = crearSeguidor({ objetivoM: 20, esperaMs: 30, geolocation: geo });
+  s.iniciar();
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(s.estado().mejor.precision, 30);
+  assert.equal(s.necesitaActualizar(), true);
 });
 
 import { errorDeContenido } from "../frontend/js/utilidades.js";

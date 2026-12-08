@@ -54,3 +54,9 @@ export function buscarSimilares(lat, lon, categoria) {
   const parametros = new URLSearchParams({ lat: String(lat), lon: String(lon), categoria });
   return pedir("/reportes/similares?" + parametros.toString(), {}, 6000);
 }
+
+// Si el celular perdio su codigo (Safari borra el almacenamiento tras 7 dias sin abrir el sitio, o se limpiaron los datos),
+// el servidor lo devuelve desde su cookie HttpOnly. Solo funciona en la misma direccion web; en las apps no hace falta.
+export function recuperarParticipante() {
+  return pedir("/participante/recuperar", { credentials: "same-origin" }, 6000);
+}

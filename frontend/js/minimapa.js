@@ -61,7 +61,15 @@ export function crearMinimapa(contenedor, alCambiar) {
   document.addEventListener("mcs-tema", () => { limpiarMosaicos(mosaicos); dibujar(); });
 
   return {
-    mostrar(punto) { gps = { lat: punto.lat, lon: punto.lon, precision: punto.precision }; vista.lat = punto.lat; vista.lon = punto.lon; vista.z = punto.precision > 60 ? 17 : 18; contenedor.hidden = false; medir(); avisar(false); dibujar(); },
+    // primera vez: centra en el GPS. Despues, si llega un punto mejor, se mueve solo si la persona no corrigio el pin.
+    mostrar(punto) {
+      const primera = !gps || contenedor.hidden;
+      const movido = !primera && distanciaAlGps() > 5;
+      gps = { lat: punto.lat, lon: punto.lon, precision: punto.precision };
+      if (primera) { vista.z = punto.precision > 60 ? 17 : 18; contenedor.hidden = false; medir(); avisar(false); }
+      if (!movido) { vista.lat = punto.lat; vista.lon = punto.lon; }
+      dibujar();
+    },
     ocultar() { gps = null; contenedor.hidden = true; limpiarMosaicos(mosaicos); },
   };
 }

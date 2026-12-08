@@ -1,8 +1,9 @@
 // Formulario del participante: coordina los tres pasos
-import { ErrorApi, buscarSimilares, enviarReporte, obtenerConfiguracion } from "./api.js";
+import { ErrorApi, buscarSimilares, enviarReporte, obtenerConfiguracion, recuperarParticipante } from "./api.js";
 import { agregarPendiente, borrarCola, enviarPendientes, iniciarCola, leerPendientes } from "./cola.js";
 import { reducirFoto } from "./foto.js";
-import { ErrorUbicacion, obtenerMejorUbicacion } from "./ubicacion.js";
+import { ErrorUbicacion, crearSeguidor } from "./ubicacion.js";
+import { precargarMosaicos } from "./geomapa.js";
 import { crearMinimapa } from "./minimapa.js";
 import { botonTema, el, icono } from "./interfaz.js";
 import { iniciarTeclado } from "./teclado.js";
@@ -35,6 +36,23 @@ async function cargarConfiguracion() {
     guardarJson("mcs.config", estado.config);
   } catch (e) {
     // sin internet: se usa la copia guardada o la de por defecto
+  }
+}
+
+// Identidad del participante: un codigo al azar y una llave secreta, guardados en este celular. Al abrir la app, si no
+// estan (almacenamiento borrado), se piden al servidor, que los recuerda en una cookie propia. Recien si tampoco alli
+// existen se crea una identidad nueva. Ademas se pide al navegador que no borre el almacenamiento por falta de espacio.
+async function restaurarIdentidad() {
+  try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) { /* no es esencial */ }
+  if (leerJson("mcs.participante", null) && leerJson("mcs.token", null)) return;
+  try {
+    const r = await recuperarParticipante();
+    if (r && r.participante_id && r.token_participante) {
+      guardarJson("mcs.participante", r.participante_id);
+      guardarJson("mcs.token", r.token_participante);
+    }
+  } catch (e) {
+    // sin internet o sin cookie: se seguira con un codigo nuevo cuando haga falta
   }
 }
 
@@ -104,6 +122,7 @@ function dibujarCategorias() {
     entrada.type = "radio";
     entrada.name = "categoria";
     entrada.value = categoria.id;
+    entrada.checked = estado.categoria === categoria.id;
     const contenido = document.createElement("span");
     contenido.className = "contenido";
     const icono = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -121,6 +140,7 @@ function dibujarCategorias() {
       mostrarAlerta("error-paso-1", "");
       if (navigator.vibrate) navigator.vibrate(8);
       actualizarNotasDeContenido();
+      ubicacionEnSegundoPlano();   // el GPS empieza a afinar mientras la persona escribe o saca fotos
     });
     etiqueta.append(entrada, contenido);
     contenedor.append(etiqueta);
@@ -202,7 +222,7 @@ function continuarPaso1() {
     return;
   }
   mostrarPaso(2);
-  if (!estado.ubicacion) buscarUbicacion();
+  entrarAlPaso2();
 }
 
 // ---------- paso 2: ubicacion ----------
@@ -254,44 +274,88 @@ function explicarErrorUbicacion(error) {
   return "No se pudo obtener una ubicación a tiempo. Sal a un lugar abierto, activa el GPS e inténtalo de nuevo.";
 }
 
-async function buscarUbicacion() {
-  if (estado.buscando) return;
-  estado.buscando = true;
-  estado.ubicacion = null;
-  minimapa.ocultar();
-  $("siguiente-2").disabled = true;
-  const boton = $("boton-ubicacion");
-  boton.disabled = true;
-  boton.classList.add("cargando");
-  mostrarAlerta("mensaje-ubicacion", "");
-  dibujarMedidor(null, true);
-  dibujarEtiquetasUbicacion();
-  try {
-    const punto = await obtenerMejorUbicacion({
+// El seguimiento del GPS empieza al elegir el tipo de problema (paso 1) y sigue mientras se completa ese paso. En el paso 2 se
+// muestra lo que ya hay y se puede continuar apenas la precision es aceptable, sin esperar al objetivo.
+let seguidor = null;
+function obtenerSeguidor() {
+  if (!seguidor) {
+    seguidor = crearSeguidor({
       objetivoM: estado.config.captura.precision_objetivo_m,
       esperaMs: estado.config.captura.espera_gps_s * 1000,
-      alProgreso: (mejor) => dibujarMedidor(mejor, true),
+      alCambiar: alCambiarUbicacion,
     });
-    estado.ubicacion = { ...punto, gps: { lat: punto.lat, lon: punto.lon }, ajustada: false };
-    minimapa.mostrar(estado.ubicacion);
-    dibujarMedidor(punto, false);
+  }
+  return seguidor;
+}
+
+function ubicacionEnSegundoPlano() {
+  const s = obtenerSeguidor(), e = s.estado();
+  if (!e.buscando && (!e.mejor || e.mejor.precision > estado.config.captura.precision_objetivo_m || s.necesitaActualizar())) s.iniciar();
+}
+
+function entrarAlPaso2() {
+  const s = obtenerSeguidor(), e = s.estado();
+  if (!estado.ubicacion || !estado.ubicacion.ajustada) {
+    if (!e.buscando && (!e.mejor || s.necesitaActualizar())) s.iniciar();
+  }
+  pintarUbicacion(s.estado());
+}
+
+function alCambiarUbicacion(e) {
+  if (e.mejor) precargarMosaicos(e.mejor.lat, e.mejor.lon, e.mejor.precision > 60 ? 17 : 18);
+  // mientras la persona no haya movido el pin a mano, el punto sigue al mejor GPS
+  if (e.mejor && !(estado.ubicacion && estado.ubicacion.ajustada)) {
+    estado.ubicacion = { ...e.mejor, gps: { lat: e.mejor.lat, lon: e.mejor.lon }, ajustada: false };
+  }
+  if (estado.pasoActual === 2 && !$("paso-2").hidden) pintarUbicacion(e);
+}
+
+function pintarUbicacion(e) {
+  const boton = $("boton-ubicacion");
+  const aceptable = estado.config.captura.precision_aceptable_m;
+  const punto = estado.ubicacion;
+  boton.classList.toggle("cargando", e.buscando && !punto);
+  boton.disabled = e.buscando;
+  if (!punto) {
+    minimapa.ocultar();
+    dibujarMedidor(null, e.buscando);
     dibujarEtiquetasUbicacion();
-    $("siguiente-2").disabled = false;
+    $("siguiente-2").disabled = true;
+    if (e.error) {
+      $("mensaje-ubicacion").className = "alerta error";
+      mostrarAlerta("mensaje-ubicacion", explicarErrorUbicacion(e.error));
+      boton.lastChild.textContent = " Intentar de nuevo";
+    } else {
+      mostrarAlerta("mensaje-ubicacion", "");
+      boton.lastChild.textContent = e.buscando ? " Buscando tu ubicación…" : " Ver dónde estoy";
+    }
+    return;
+  }
+  dibujarMedidor(e.mejor || punto, e.buscando);
+  minimapa.mostrar({ lat: punto.gps.lat, lon: punto.gps.lon, precision: punto.precision });
+  dibujarEtiquetasUbicacion();
+  // se puede seguir apenas la precision es aceptable, o cuando el GPS ya no puede dar mas
+  $("siguiente-2").disabled = e.buscando && punto.precision > aceptable;
+  if (e.buscando) {
+    mostrarAlerta("mensaje-ubicacion", punto.precision <= aceptable ? "" : "Afinando la ubicación… unos segundos.");
+    $("mensaje-ubicacion").className = "alerta info";
+    boton.lastChild.textContent = " Afinando…";
+  } else {
     if (nivelDePrecision(punto.precision, estado.config.captura).nivel === "baja") {
       $("mensaje-ubicacion").className = "alerta aviso";
       mostrarAlerta("mensaje-ubicacion", "La precisión es baja. Puedes mejorarla saliendo a un lugar abierto y tocando “Mejorar precisión”, o continuar así.");
+    } else {
+      mostrarAlerta("mensaje-ubicacion", "");
     }
     boton.lastChild.textContent = " Mejorar precisión";
-  } catch (error) {
-    dibujarMedidor(null, false);
-    $("mensaje-ubicacion").className = "alerta error";
-    mostrarAlerta("mensaje-ubicacion", explicarErrorUbicacion(error));
-    boton.lastChild.textContent = " Intentar de nuevo";
-  } finally {
-    estado.buscando = false;
-    boton.disabled = false;
-    boton.classList.remove("cargando");
   }
+}
+
+function buscarUbicacion() {
+  // "Mejorar precision" / "Intentar de nuevo": vuelve a encender el GPS y descarta el ajuste a mano
+  if (estado.ubicacion) estado.ubicacion.ajustada = false;
+  obtenerSeguidor().iniciar();
+  pintarUbicacion(obtenerSeguidor().estado());
 }
 
 // ---------- paso 3: revisar y enviar ----------
@@ -309,6 +373,8 @@ function fila(titulo, valor) {
 }
 
 async function continuarPaso2() {
+  if (!estado.ubicacion) return;
+  obtenerSeguidor().detener();   // se usa el mejor punto hasta ahora y se apaga el GPS
   const descripcion = $("descripcion").value.trim();
   const resumen = $("resumen");
   resumen.replaceChildren();
@@ -327,8 +393,9 @@ async function continuarPaso2() {
     try {
       const r = await buscarSimilares(estado.ubicacion.lat, estado.ubicacion.lon, estado.categoria);
       if (r.similares > 0) {
-        mostrarAlerta("aviso-similar", "Hace pocos minutos alguien reportó algo parecido a unos " + r.mas_cercano_m +
-                      " m de aquí. Si es el mismo problema, no hace falta enviarlo otra vez.");
+        const ya = r.confirmaciones > 0 ? " (" + (r.confirmaciones + 1) + " personas)" : "";
+        mostrarAlerta("aviso-similar", "Este problema ya está reportado a unos " + r.mas_cercano_m + " m de aquí" + ya +
+                      " y aún no se resuelve. Si es el mismo, envíalo igual: tu reporte lo confirma y ayuda a que se atienda antes.");
       }
     } catch (e) {
       // el aviso es opcional: si falla, se ignora
@@ -345,7 +412,7 @@ function armarReporte() {
     lat: estado.ubicacion.lat,
     lon: estado.ubicacion.lon,
     precision_m: estado.ubicacion.precision,
-    fecha_dispositivo: new Date(estado.ubicacion.marca_de_tiempo || Date.now()).toISOString(),
+    fecha_dispositivo: new Date().toISOString(),   // momento del reporte (el GPS pudo afinarse un rato antes)
     plataforma: detectarPlataforma(navigator.userAgent),
     navegador: navigator.userAgent.slice(0, 150),
     consentimiento: true,
@@ -386,6 +453,7 @@ async function enviar() {
   const boton = $("boton-enviar");
   boton.disabled = true;
   boton.classList.add("cargando");
+  await identidadLista;            // nunca se crea un codigo nuevo si el servidor todavia puede devolver el de antes
   const datos = armarReporte();
   try {
     if (!navigator.onLine) throw new ErrorApi("Sin conexión", 0, "sin_conexion");
@@ -422,6 +490,7 @@ function reiniciarFormulario() {
   $("contador").textContent = "0";
   actualizarNotasDeContenido();
   $("consentimiento").checked = false;
+  if (seguidor) seguidor.olvidar();
   minimapa.ocultar();
   dibujarMedidor(null, false);
   dibujarEtiquetasUbicacion();
@@ -431,17 +500,19 @@ function reiniciarFormulario() {
 }
 
 // ---------- envio de pendientes ----------
+let vaciando = false;
 async function vaciarPendientes() {
+  if (vaciando) return;                        // nunca dos envios de la cola a la vez
   if (!navigator.onLine || leerPendientes().length === 0) { actualizarRed(); return; }
-  await enviarPendientes(enviarAhora);
-  actualizarRed();
+  vaciando = true;
+  try { await identidadLista; await enviarPendientes(enviarAhora); } finally { vaciando = false; actualizarRed(); }
 }
 
 // ---------- arranque ----------
 const minimapa = crearMinimapa($("minimapa"), (c) => {
   if (!estado.ubicacion) return;
   Object.assign(estado.ubicacion, { lat: c.lat, lon: c.lon, ajustada: c.ajustada });
-  $("coordenadas").textContent = c.lat.toFixed(5) + ", " + c.lon.toFixed(5) + (c.ajustada ? " · corregida" : "");
+  if (c.ajustada && seguidor) seguidor.detener();   // la persona eligio el punto: el GPS ya no lo mueve
   dibujarEtiquetasUbicacion();
   if (c.ajustada) $("coordenadas").textContent += " · corregida";
 });
@@ -452,13 +523,15 @@ function irA(vista) {
   for (const nombre of ["reportar", "mis", "ayuda"]) $("vista-" + nombre).hidden = nombre !== vista;
   document.querySelectorAll(".pestanas button").forEach((b) => b.toggleAttribute("aria-current", b.dataset.vista === vista));
   document.querySelectorAll(".pestanas button").forEach((b) => { if (b.dataset.vista === vista) b.setAttribute("aria-current", "page"); });
-  if (vista === "mis") participante.cargarMisReportes();
-  if (vista === "ayuda") participante.pintarAyuda();
+  if (vista === "mis") identidadLista.then(() => participante.cargarMisReportes());
+  if (vista === "ayuda") identidadLista.then(() => participante.pintarAyuda());
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
+let identidadLista = Promise.resolve();
+
 async function iniciar() {
-  const codigo = codigoDeParticipante();
+  identidadLista = restaurarIdentidad();   // en paralelo: la pantalla no espera a la red
   $("boton-tema").replaceWith(botonTema());
   participante = iniciarParticipante({
     config: () => estado.config, codigo: codigoDeParticipante, token: tokenDeParticipante, pendientes: () => leerPendientes().length, irA,
@@ -489,7 +562,16 @@ async function iniciar() {
   $("otro-reporte").addEventListener("click", () => mostrarPaso(1));
   $("estado-red").addEventListener("click", vaciarPendientes);
   window.addEventListener("online", vaciarPendientes);
+  // si el servidor estaba dormido o fallo un envio, se reintenta solo cada minuto y al volver a la app
+  setInterval(() => { if (!document.hidden && leerPendientes().length) vaciarPendientes(); }, 60000);
   window.addEventListener("offline", actualizarRed);
+  // si la app pasa a segundo plano se apaga el GPS (bateria); al volver al paso 2 se retoma
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && leerPendientes().length) vaciarPendientes();
+    if (!seguidor) return;
+    if (document.hidden) seguidor.detener();
+    else if (estado.pasoActual === 2 && !$("paso-2").hidden && !(estado.ubicacion && estado.ubicacion.ajustada)) entrarAlPaso2();
+  });
 
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("sw.js").catch(() => { /* la app funciona igual sin service worker */ });
@@ -498,6 +580,7 @@ async function iniciar() {
   await cargarConfiguracion();
   dibujarCategorias();
   dibujarFotos();
+  await identidadLista;
   await vaciarPendientes();
 }
 

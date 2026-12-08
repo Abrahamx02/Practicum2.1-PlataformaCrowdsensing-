@@ -61,3 +61,20 @@ export function limpiarMosaicos(mosaicos) {
   mosaicos.forEach((m) => m.remove());
   mosaicos.clear();
 }
+
+// Pide de antemano los mosaicos alrededor de un punto (3 x 3 a ese zoom) para que el mini mapa aparezca ya dibujado.
+// Quedan en la cache del navegador; si el punto casi no cambio, no se vuelven a pedir.
+let ultimaPrecarga = "";
+export function precargarMosaicos(lat, lon, z) {
+  const [x, y] = aMundo(lon, lat, z), tx = Math.floor(x / TILE), ty = Math.floor(y / TILE), clave = z + "/" + tx + "/" + ty;
+  if (clave === ultimaPrecarga || typeof Image === "undefined") return;
+  ultimaPrecarga = clave;
+  const n = 2 ** z, sufijo = (typeof window !== "undefined" && window.devicePixelRatio > 1) ? "?r=2" : "";
+  for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+    const fy = ty + dy;
+    if (fy < 0 || fy >= n) continue;
+    const img = new Image();
+    img.decoding = "async";
+    img.src = SERVIDOR + "/api/v1/mapa/" + temaMapa() + "/" + z + "/" + (((tx + dx) % n) + n) % n + "/" + fy + ".png" + sufijo;
+  }
+}

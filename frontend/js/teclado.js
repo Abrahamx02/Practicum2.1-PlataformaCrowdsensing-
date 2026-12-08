@@ -21,7 +21,8 @@ export function iniciarTeclado() {
 
   document.addEventListener("focusin", (e) => {
     if (!e.target.matches || !e.target.matches(CAMPOS)) return;
-    escribiendo = true;
+    // solo en pantallas tactiles: con mouse y teclado fisico no hay teclado en pantalla que tape nada
+    escribiendo = !window.matchMedia || window.matchMedia("(pointer: coarse)").matches;
     medir();
     // espera a que el teclado termine de abrir y centra el campo
     setTimeout(() => { if (document.activeElement === e.target) e.target.scrollIntoView({ block: "center", behavior: "smooth" }); }, 320);
