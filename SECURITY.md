@@ -16,8 +16,8 @@ fotos de participantes ni listas con nombres. El `.gitignore` bloquea los más c
 
 ## Si una clave se expuso
 
-Cámbiala de inmediato (en el `.env` local, en Render y en Neon) y reinicia el servicio. Borrar el archivo del repositorio no basta: queda en el historial.
+Cámbiala de inmediato (en el `.env` local, en Render y en la base de datos de Azure) y reinicia el servicio. Si fue la contraseña de una persona del equipo, el administrador le genera una clave temporal nueva. Borrar el archivo del repositorio no basta: queda en el historial.
 
 ## Qué medidas tiene el sistema
 
-Están descritas en [`docs/SEGURIDAD.md`](docs/SEGURIDAD.md) y se revisan en vivo desde el panel (Sistema → Seguridad).
+Están descritas en [`docs/SEGURIDAD.md`](docs/SEGURIDAD.md), probadas en [`docs/INFORME_SEGURIDAD_V5.md`](docs/INFORME_SEGURIDAD_V5.md) y se revisan en vivo desde el panel (administrador → Sistema → Seguridad). Cada Pull Request corre `pip-audit`, `bandit` y `gitleaks`.
