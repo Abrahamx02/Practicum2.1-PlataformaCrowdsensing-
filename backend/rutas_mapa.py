@@ -22,4 +22,6 @@ def mosaico(request: Request, estilo: Literal["claro", "oscuro"], z: int = Path(
     except mapa.MosaicoNoDisponible:
         raise HTTPException(status_code=503, detail="El mapa de fondo no está disponible ahora")
     # el navegador los guarda un dia: menos pedidos al servidor y menos gasto del cupo de CARTO
-    return Response(content=datos, media_type="image/png", headers={"Cache-Control": "public, max-age=86400", "X-Mapa-Fuente": fuente})
+    return Response(content=datos, media_type="image/png", headers={"Cache-Control": "public, max-age=86400", "X-Mapa-Fuente": fuente,
+                                                                   # la app instalada (otro origen) tambien puede mostrarlos
+                                                                   "Cross-Origin-Resource-Policy": "cross-origin"})

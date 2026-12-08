@@ -1,25 +1,173 @@
-# Todas las consultas SQL del proyecto, en un solo lugar
+# Todas las consultas SQL del proyecto, en un solo lugar. Ningun valor del usuario se pega al SQL: todo va como parametro.
 import hashlib
 import hmac
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Optional
 
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from backend import calidad
+from backend import almacen, calidad
+from backend.seguridad import seudonimo
 
-COLUMNAS = ["id", "recibido_en", "participante_id", "categoria", "descripcion", "lat", "lon",
-            "precision_m", "fecha_dispositivo", "plataforma", "navegador", "consentimiento",
-            "consentimiento_version", "foto_id", "puntaje_calidad", "estado_calidad", "motivo_calidad", "revisado",
-            "ubicacion_ajustada", "velocidad_ms"]
-# lo que devuelve la API (suma el detalle por dimension; en el CSV se separa en columnas p_*)
-COLUMNAS_API = COLUMNAS + ["dimensiones_calidad"]
-
+ZONA_HORARIA = "America/Guayaquil"
 PUNTO = "ST_SetSRID(ST_MakePoint(%s, %s), 4326)::geography"
 
+# columnas que ve el equipo (el codigo real del participante NUNCA sale: se reemplaza por su seudonimo)
+COLUMNAS_EQUIPO = ["id", "recibido_en", "fecha_dispositivo", "categoria", "descripcion", "lat", "lon", "precision_m", "plataforma",
+                   "consentimiento_version", "num_fotos", "puntaje_calidad", "estado_calidad", "motivo_calidad", "revisado",
+                   "dimensiones_calidad", "ubicacion_ajustada", "velocidad_ms", "zona_id", "estado_atencion", "prioridad",
+                   "atencion_actualizada_en"]
+# columnas de las exportaciones (CSV); "participante" es el seudonimo
+COLUMNAS_EXPORTAR = ["id", "participante", "recibido_en", "fecha_dispositivo", "categoria", "descripcion", "lat", "lon", "precision_m",
+                     "plataforma", "consentimiento", "consentimiento_version", "num_fotos", "zona", "puntaje_calidad", "estado_calidad",
+                     "motivo_calidad", "revisado", "ubicacion_ajustada", "velocidad_ms", "estado_atencion", "prioridad",
+                     "atencion_actualizada_en"]
+SELECT_EQUIPO = ("SELECT " + ", ".join("r." + c for c in COLUMNAS_EQUIPO) +
+                 ", r.participante_id, z.nombre AS zona FROM reportes r LEFT JOIN zonas z ON z.id = r.zona_id")
 
-def guardar_reporte(con, datos, foto_bytes, recibido_en=None, evaluar=True):
+
+# ---------- filtros (zona, tiempo, hora del dia, categoria, estados, area del mapa, texto) ----------
+@dataclass
+class Filtros:
+    categorias: list = field(default_factory=list)
+    estado: Optional[str] = None                 # calidad: aceptar, revisar, descartar, sin_calcular
+    atencion: list = field(default_factory=list)  # nuevo, en_atencion, resuelto, no_procede
+    prioridad: Optional[str] = None
+    zona_id: Optional[int] = None                # 0 = reportes fuera de toda zona
+    desde: Optional[datetime] = None
+    hasta: Optional[datetime] = None
+    hora_desde: Optional[int] = None             # hora local del dia (0 a 23) en que se capturo
+    hora_hasta: Optional[int] = None
+    plataforma: Optional[str] = None
+    con_fotos: Optional[bool] = None
+    texto: Optional[str] = None
+    bbox: Optional[tuple] = None                 # (oeste, sur, este, norte)
+
+
+def _where(f: Filtros):
+    partes, valores = [], []
+    if f.categorias:
+        partes.append("r.categoria = ANY(%s)")
+        valores.append(list(f.categorias))
+    if f.estado == "sin_calcular":
+        partes.append("r.estado_calidad IS NULL")
+    elif f.estado:
+        partes.append("r.estado_calidad = %s")
+        valores.append(f.estado)
+    if f.atencion:
+        partes.append("r.estado_atencion = ANY(%s)")
+        valores.append(list(f.atencion))
+    if f.prioridad:
+        partes.append("r.prioridad = %s")
+        valores.append(f.prioridad)
+    if f.zona_id == 0:
+        partes.append("r.zona_id IS NULL")
+    elif f.zona_id:
+        partes.append("r.zona_id = %s")
+        valores.append(f.zona_id)
+    if f.desde:
+        partes.append("r.recibido_en >= %s")
+        valores.append(f.desde)
+    if f.hasta:
+        partes.append("r.recibido_en < %s")
+        valores.append(f.hasta)
+    if f.hora_desde is not None or f.hora_hasta is not None:
+        hora = "extract(hour FROM r.fecha_dispositivo AT TIME ZONE '" + ZONA_HORARIA + "')"
+        a = 0 if f.hora_desde is None else f.hora_desde
+        b = 23 if f.hora_hasta is None else f.hora_hasta
+        # 20 a 5 = de noche (cruza la medianoche)
+        partes.append("(" + hora + " BETWEEN %s AND %s)" if a <= b else "(" + hora + " >= %s OR " + hora + " <= %s)")
+        valores += [a, b]
+    if f.plataforma:
+        partes.append("r.plataforma = %s")
+        valores.append(f.plataforma)
+    if f.con_fotos is True:
+        partes.append("r.num_fotos > 0")
+    elif f.con_fotos is False:
+        partes.append("r.num_fotos = 0")
+    if f.texto:
+        t = f.texto.strip().lstrip("#")
+        if t.isdigit() and len(t) < 10:
+            partes.append("r.id = %s")
+            valores.append(int(t))
+        else:
+            # los comodines del usuario se escapan: buscar "%" encuentra un % de verdad
+            partes.append("r.descripcion ILIKE %s")
+            valores.append("%" + t.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%")
+    if f.bbox:
+        partes.append("r.ubicacion && ST_MakeEnvelope(%s, %s, %s, %s, 4326)::geography")
+        valores += list(f.bbox)
+    return (" WHERE " + " AND ".join(partes)) if partes else "", valores
+
+
+def _para_equipo(fila):
+    fila = dict(fila)
+    fila["participante"] = seudonimo(fila.pop("participante_id"))
+    return fila
+
+
+# ---------- participantes ----------
+def asegurar_participante(con, participante_id):
+    con.execute("INSERT INTO participantes (id) VALUES (%s) ON CONFLICT (id) DO NOTHING", (participante_id,))
+
+
+def _huella_token(token):
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def comprobar_token(con, participante_id, token, registrar=False):
+    """True si la llave secreta corresponde a ese codigo. Con registrar=True (al enviar un reporte o la encuesta), un codigo
+    nuevo o sin llave queda atado a la primera llave que llega; despues solo vale esa."""
+    if not token:
+        return False
+    if registrar:
+        con.execute("""INSERT INTO participantes (id, token_hash) VALUES (%s, %s)
+                       ON CONFLICT (id) DO UPDATE SET token_hash = COALESCE(participantes.token_hash, EXCLUDED.token_hash)""",
+                    (participante_id, _huella_token(token)))
+    fila = con.execute("SELECT token_hash FROM participantes WHERE id = %s", (participante_id,)).fetchone()
+    return bool(fila and fila[0]) and hmac.compare_digest(fila[0], _huella_token(token))
+
+
+def retirar_participante(con, participante_id):
+    """Borra el participante: en cascada se van sus reportes, fotos, historial y encuesta. Devuelve (reportes, claves_s3)."""
+    claves = [f[0] for f in con.execute("SELECT f.clave_objeto FROM fotos f JOIN reportes r ON r.id = f.reporte_id "
+                                        "WHERE r.participante_id = %s AND f.clave_objeto IS NOT NULL", (participante_id,)).fetchall()]
+    n = con.execute("SELECT count(*) FROM reportes WHERE participante_id = %s", (participante_id,)).fetchone()[0]
+    con.execute("DELETE FROM participantes WHERE id = %s", (participante_id,))
+    return n, claves
+
+
+def listar_participantes(con, limite=2000):
+    # solo para el administrador (atender pedidos de retiro): codigo real y cuantos reportes tiene, sin el contenido
+    return con.cursor(row_factory=dict_row).execute("""
+        SELECT p.id AS codigo, p.creado_en, (p.token_hash IS NOT NULL) AS protegido,
+               count(r.id) AS reportes, min(r.recibido_en) AS primer_reporte, max(r.recibido_en) AS ultimo_reporte,
+               EXISTS (SELECT 1 FROM encuestas e WHERE e.participante_id = p.id) AS respondio_encuesta
+        FROM participantes p LEFT JOIN reportes r ON r.participante_id = p.id
+        GROUP BY p.id ORDER BY max(r.recibido_en) DESC NULLS LAST LIMIT %s""", (limite,)).fetchall()
+
+
+def participacion(con, f: Filtros):
+    # para el visualizador: aporte de cada participante (con seudonimo), sin codigos reales
+    where, valores = _where(f)
+    filas = con.cursor(row_factory=dict_row).execute("""
+        SELECT r.participante_id, count(*) AS reportes,
+               count(*) FILTER (WHERE r.estado_calidad = 'aceptar') AS aceptados,
+               count(*) FILTER (WHERE r.estado_calidad = 'revisar') AS por_revisar,
+               count(*) FILTER (WHERE r.estado_calidad = 'descartar') AS descartados,
+               count(*) FILTER (WHERE r.num_fotos > 0) AS con_foto, avg(r.puntaje_calidad)::float AS puntaje_medio,
+               min(r.recibido_en) AS primer_reporte, max(r.recibido_en) AS ultimo_reporte
+        FROM reportes r""" + where + " GROUP BY r.participante_id ORDER BY count(*) DESC LIMIT 2000", valores).fetchall()
+    return [_para_equipo(x) for x in filas]
+
+
+# ---------- reportes ----------
+def guardar_reporte(con, datos, fotos_bytes, recibido_en=None, evaluar=True):
     # Devuelve (id, creado). Si el celular reenvia el mismo reporte (mismo id_cliente), no lo duplica.
     # recibido_en solo lo usa la importacion de CSV (para conservar la fecha original); normalmente es "ahora".
+    asegurar_participante(con, datos.participante_id)
     sql = """
         INSERT INTO reportes (id_cliente, participante_id, categoria, descripcion, lat, lon, precision_m,
                               ubicacion, fecha_dispositivo, plataforma, navegador,
@@ -37,66 +185,48 @@ def guardar_reporte(con, datos, foto_bytes, recibido_en=None, evaluar=True):
         existente = con.execute("SELECT id FROM reportes WHERE id_cliente = %s", (datos.id_cliente,)).fetchone()
         return existente[0], False
     nuevo_id = fila[0]
-    if foto_bytes:
-        foto = con.execute("INSERT INTO fotos (datos) VALUES (%s) RETURNING id", (foto_bytes,)).fetchone()
-        con.execute("UPDATE reportes SET foto_id = %s WHERE id = %s", (foto[0], nuevo_id))
+    for orden, foto in enumerate(fotos_bytes or [], start=1):
+        almacen.guardar(con, nuevo_id, orden, foto)
     if evaluar:
         evaluar_reporte(con, nuevo_id)
     return nuevo_id, True
 
 
-def listar_reportes(con, categoria=None, estado=None, plataforma=None, desde=None, hasta=None,
-                    despues_de_id=0, limite=1000):
-    sql = "SELECT " + ", ".join(COLUMNAS_API) + " FROM reportes WHERE id > %s"
-    valores = [despues_de_id]
-    if categoria:
-        sql += " AND categoria = %s"
-        valores.append(categoria)
-    if estado == "sin_calcular":
-        sql += " AND estado_calidad IS NULL"
-    elif estado:
-        sql += " AND estado_calidad = %s"
-        valores.append(estado)
-    if plataforma:
-        sql += " AND plataforma = %s"
-        valores.append(plataforma)
-    if desde:
-        sql += " AND recibido_en >= %s"
-        valores.append(desde)
-    if hasta:
-        sql += " AND recibido_en < %s"
-        valores.append(hasta)
-    sql += " ORDER BY id LIMIT %s"
-    valores.append(limite + 1)       # uno de mas para saber si hay otra pagina
-    filas = con.cursor(row_factory=dict_row).execute(sql, valores).fetchall()
+def contar_reportes(con, f: Filtros):
+    where, valores = _where(f)
+    return con.execute("SELECT count(*) FROM reportes r" + where, valores).fetchone()[0]
+
+
+def listar_reportes(con, f: Filtros, antes_de_id=None, limite=50):
+    """Mas nuevos primero, por paginas (antes_de_id = el ultimo id de la pagina anterior)."""
+    where, valores = _where(f)
+    if antes_de_id:
+        where += (" AND " if where else " WHERE ") + "r.id < %s"
+        valores.append(antes_de_id)
+    filas = con.cursor(row_factory=dict_row).execute(SELECT_EQUIPO + where + " ORDER BY r.id DESC LIMIT %s",
+                                                     valores + [limite + 1]).fetchall()
     siguiente = None
     if len(filas) > limite:
         filas = filas[:limite]
         siguiente = filas[-1]["id"]
-    return filas, siguiente
-
-
-def todos_los_reportes(con):
-    todos = []
-    ultimo = 0
-    while True:
-        filas, siguiente = listar_reportes(con, despues_de_id=ultimo, limite=5000)
-        todos.extend(filas)
-        if siguiente is None:
-            return todos
-        ultimo = siguiente
+    return [_para_equipo(x) for x in filas], siguiente
 
 
 def obtener_reporte(con, reporte_id):
-    sql = "SELECT " + ", ".join(COLUMNAS_API) + " FROM reportes WHERE id = %s"
-    return con.cursor(row_factory=dict_row).execute(sql, (reporte_id,)).fetchone()
+    fila = con.cursor(row_factory=dict_row).execute(SELECT_EQUIPO + " WHERE r.id = %s", (reporte_id,)).fetchone()
+    if fila is None:
+        return None
+    fila = _para_equipo(fila)
+    fila["fotos"] = con.cursor(row_factory=dict_row).execute(
+        "SELECT id, orden, bytes FROM fotos WHERE reporte_id = %s ORDER BY orden", (reporte_id,)).fetchall()
+    return fila
 
 
 def buscar_cercanos(con, lat, lon, radio_m, categoria=None, minutos=None):
     # PostGIS: ST_DWithin busca por distancia en metros usando el indice espacial
     sql = """
         WITH p AS (SELECT """ + PUNTO + """ AS g)
-        SELECT r.id, r.categoria, r.lat, r.lon, r.recibido_en, ST_Distance(r.ubicacion, p.g) AS distancia_m
+        SELECT r.id, r.categoria, r.lat, r.lon, r.recibido_en, r.estado_atencion, ST_Distance(r.ubicacion, p.g) AS distancia_m
         FROM reportes r, p
         WHERE ST_DWithin(r.ubicacion, p.g, %s)
     """
@@ -111,46 +241,88 @@ def buscar_cercanos(con, lat, lon, radio_m, categoria=None, minutos=None):
     return con.cursor(row_factory=dict_row).execute(sql, valores).fetchall()
 
 
-def estadisticas(con):
+def iterar_para_exportar(con, f: Filtros):
+    """Recorre los reportes de a 2000 con un cursor del servidor (no carga todo en memoria). Codigos como seudonimos."""
+    where, valores = _where(f)
+    with con.cursor(name="exportar", row_factory=dict_row) as cur:
+        cur.itersize = 2000
+        cur.execute("SELECT r.*, z.nombre AS zona FROM reportes r LEFT JOIN zonas z ON z.id = r.zona_id" + where + " ORDER BY r.id", valores)
+        for fila in cur:
+            fila = dict(fila)
+            fila["participante"] = seudonimo(fila.pop("participante_id"))
+            for quitar in ("ubicacion", "id_cliente"):
+                fila.pop(quitar, None)
+            yield fila
+
+
+# ---------- mapa: puntos o grupos segun cuantos haya en pantalla ----------
+def mapa(con, f: Filtros, zoom, maximo_puntos=2500):
+    total = contar_reportes(con, f)
+    where, valores = _where(f)
+    if total <= maximo_puntos:
+        filas = con.cursor(row_factory=dict_row).execute(
+            "SELECT r.id, r.lat, r.lon, r.categoria, r.estado_calidad, r.estado_atencion, r.prioridad, r.puntaje_calidad "
+            "FROM reportes r" + where + " ORDER BY r.id DESC LIMIT %s", valores + [maximo_puntos]).fetchall()
+        return {"tipo": "puntos", "total": total, "puntos": filas}
+    # demasiados: se agrupan en celdas de unos 60 pixeles de pantalla (como hacen los mapas grandes)
+    celda = 360 / (2 ** max(1, min(20, int(zoom)))) / 4
+    filas = con.cursor(row_factory=dict_row).execute(
+        "SELECT avg(r.lat)::float AS lat, avg(r.lon)::float AS lon, count(*) AS n, "
+        "count(*) FILTER (WHERE r.estado_calidad = 'aceptar') AS aceptar, count(*) FILTER (WHERE r.estado_calidad = 'revisar') AS revisar, "
+        "count(*) FILTER (WHERE r.estado_calidad = 'descartar') AS descartar "
+        "FROM reportes r" + where + " GROUP BY floor(r.lon / %s), floor(r.lat / %s) LIMIT 5000", valores + [celda, celda]).fetchall()
+    return {"tipo": "grupos", "total": total, "grupos": filas}
+
+
+# ---------- estadisticas (tablero del visualizador) ----------
+def estadisticas(con, f: Filtros):
+    where, valores = _where(f)
     cur = con.cursor(row_factory=dict_row)
-    general = cur.execute("""SELECT count(*) AS reportes, count(DISTINCT participante_id) AS participantes,
-                                    min(recibido_en) AS primer_reporte, max(recibido_en) AS ultimo_reporte,
-                                    avg(precision_m) AS precision_media_m,
-                                    avg(puntaje_calidad) AS puntaje_medio,
-                                    count(foto_id) AS con_foto
-                             FROM reportes""").fetchone()
+    base = "FROM reportes r" + where
+    general = cur.execute("SELECT count(*) AS reportes, count(DISTINCT r.participante_id) AS participantes, "
+                          "min(r.recibido_en) AS primer_reporte, max(r.recibido_en) AS ultimo_reporte, "
+                          "avg(r.precision_m)::float AS precision_media_m, avg(r.puntaje_calidad)::float AS puntaje_medio, "
+                          "count(*) FILTER (WHERE r.num_fotos > 0) AS con_foto, coalesce(sum(r.num_fotos), 0) AS fotos, "
+                          "count(*) FILTER (WHERE r.revisado) AS revisados_a_mano " + base, valores).fetchone()
 
-    def agrupar(columna):
-        filas = cur.execute("SELECT coalesce(" + columna + "::text, 'sin_calcular') AS clave, count(*) AS total "
-                            "FROM reportes GROUP BY 1 ORDER BY 2 DESC").fetchall()
-        return {fila["clave"]: fila["total"] for fila in filas}
+    def agrupar(expresion):
+        filas = cur.execute("SELECT coalesce((" + expresion + ")::text, 'sin_dato') AS clave, count(*) AS total " + base +
+                            " GROUP BY 1 ORDER BY 2 DESC", valores).fetchall()
+        return {x["clave"]: x["total"] for x in filas}
 
-    por_dia = cur.execute("""SELECT to_char(recibido_en AT TIME ZONE 'America/Guayaquil', 'YYYY-MM-DD') AS dia, count(*) AS total
-                             FROM reportes GROUP BY 1 ORDER BY 1""").fetchall()
-    general["por_categoria"] = agrupar("categoria")
-    general["por_plataforma"] = agrupar("plataforma")
-    general["por_estado"] = agrupar("estado_calidad")
-    general["por_dia"] = {fila["dia"]: fila["total"] for fila in por_dia}
-    medias = ", ".join("avg((dimensiones_calidad->>'" + d + "')::float) AS " + d for d in calidad.DIMENSIONES)
-    fila = cur.execute("SELECT " + medias + " FROM reportes WHERE dimensiones_calidad IS NOT NULL").fetchone()
+    local = "r.fecha_dispositivo AT TIME ZONE '" + ZONA_HORARIA + "'"
+    general["por_categoria"] = agrupar("r.categoria")
+    general["por_plataforma"] = agrupar("r.plataforma")
+    general["por_estado"] = agrupar("coalesce(r.estado_calidad, 'sin_calcular')")
+    general["por_atencion"] = agrupar("r.estado_atencion")
+    general["por_zona"] = agrupar("r.zona_id")
+    general["por_hora"] = agrupar("extract(hour FROM " + local + ")::int")
+    general["por_dia_semana"] = agrupar("extract(isodow FROM " + local + ")::int")
+    filas = cur.execute("SELECT to_char(r.recibido_en AT TIME ZONE '" + ZONA_HORARIA + "', 'YYYY-MM-DD') AS dia, count(*) AS total " +
+                        base + " GROUP BY 1 ORDER BY 1", valores).fetchall()
+    general["por_dia"] = {x["dia"]: x["total"] for x in filas}
+    medias = ", ".join("avg((r.dimensiones_calidad->>'" + d + "')::float) AS " + d for d in calidad.DIMENSIONES)
+    fila = cur.execute("SELECT " + medias + " " + base + (" AND " if where else " WHERE ") + "r.dimensiones_calidad IS NOT NULL",
+                       valores).fetchone()
     general["dimensiones"] = {d: (round(fila[d], 3) if fila[d] is not None else None) for d in calidad.DIMENSIONES}
-    motivos = cur.execute("""SELECT m AS motivo, count(*) AS total
-                             FROM reportes, unnest(string_to_array(motivo_calidad, ', ')) AS m
-                             WHERE motivo_calidad <> '' GROUP BY m ORDER BY total DESC""").fetchall()
-    general["motivos"] = {fila["motivo"]: fila["total"] for fila in motivos}
-    general["revisados_a_mano"] = cur.execute("SELECT count(*) AS n FROM reportes WHERE revisado").fetchone()["n"]
+    motivos = cur.execute("SELECT m AS motivo, count(*) AS total FROM reportes r CROSS JOIN LATERAL "
+                          "unnest(string_to_array(r.motivo_calidad, ', ')) AS m" + where + (" AND " if where else " WHERE ") +
+                          "r.motivo_calidad <> '' GROUP BY m ORDER BY total DESC", valores).fetchall()
+    general["motivos"] = {x["motivo"]: x["total"] for x in motivos}
+    general["horas_hasta_resolver"] = cur.execute(
+        "SELECT avg(extract(epoch FROM r.atencion_actualizada_en - r.recibido_en) / 3600)::float AS h " + base +
+        (" AND " if where else " WHERE ") + "r.estado_atencion = 'resuelto' AND r.atencion_actualizada_en IS NOT NULL", valores).fetchone()["h"]
     return general
 
 
 # ---------- calidad (se calcula en el servidor) ----------
-
-CAMPOS_EVALUAR = ("id, participante_id, categoria, lat, lon, precision_m, fecha_dispositivo, recibido_en, descripcion, foto_id, "
+CAMPOS_EVALUAR = ("id, participante_id, categoria, lat, lon, precision_m, fecha_dispositivo, recibido_en, descripcion, num_fotos, "
                   "ubicacion_ajustada, velocidad_ms, revisado, estado_calidad")
 
 
 def _fila_para_evaluar(fila):
     datos = dict(fila)
-    datos["tiene_foto"] = fila["foto_id"] is not None
+    datos["tiene_foto"] = (fila["num_fotos"] or 0) > 0
     return datos
 
 
@@ -167,7 +339,6 @@ def _evaluar_uno(cur, reporte_id):
     # Mismo tipo de reporte = mismo candado. Si el celular reconecta y manda varios a la vez, se evaluan uno tras otro
     # y asi se ven entre si (sin esto, dos repetidos que llegan juntos podian quedar los dos como "nuevos").
     cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("mcs-unicidad-" + fila["categoria"],))
-    # "anterior" = el que quedo antes en el orden (fecha del celular y, si empatan, el id): igual que al recalcular todo
     antes = "(fecha_dispositivo < %s OR (fecha_dispositivo = %s AND id < %s))"
     f = fila["fecha_dispositivo"]
     anterior = cur.execute("""SELECT lat, lon, fecha_dispositivo FROM reportes
@@ -192,8 +363,7 @@ def _evaluar_uno(cur, reporte_id):
 
 def evaluar_reporte(con, reporte_id):
     # al llegar un reporte: busca si ya hay uno igual (misma categoria, cerca y a pocos minutos) y calcula su calidad.
-    # Si un reporte mas NUEVO llego antes (celular sin internet que reconecta), tambien se vuelve a revisar ese: ahora
-    # ya se sabe que el recien llegado es el original y el otro el repetido. "Recalcular" en el panel deja todo en orden.
+    # Si un reporte mas NUEVO llego antes (celular sin internet que reconecta), tambien se vuelve a revisar ese.
     cur = con.cursor(row_factory=dict_row)
     evaluacion = _evaluar_uno(cur, reporte_id)
     if evaluacion is None:
@@ -210,23 +380,39 @@ def evaluar_reporte(con, reporte_id):
 
 
 def recalcular_calidad(con, solo_pendientes=False):
-    # vuelve a calcular todo en orden de captura; no toca los reportes que el equipo decidio a mano
+    # vuelve a calcular todo en orden de captura; no toca los reportes que el equipo decidio a mano.
+    # Se recorre con un cursor del servidor: no carga toda la tabla en memoria.
     cur = con.cursor(row_factory=dict_row)
-    filas = cur.execute("SELECT " + CAMPOS_EVALUAR + " FROM reportes ORDER BY fecha_dispositivo, id").fetchall()
-    duplicados = calidad.marcar_duplicados(filas)
-    por_participante = {}            # participante -> sus reportes anteriores, en orden
-    cambiados = 0
+    escritor = con.cursor()
+    por_participante = {}            # participante -> sus ultimos reportes (solo los necesarios para rafagas y saltos)
     ventana = calidad.CAL["rafaga_minutos"] * 60
-    for fila in filas:
-        previos = por_participante.setdefault(fila["participante_id"], [])
-        anterior = previos[-1] if previos else None
-        recientes = sum(1 for p in previos if (fila["fecha_dispositivo"] - p["fecha_dispositivo"]).total_seconds() <= ventana)
-        previos.append(fila)
-        if fila["revisado"] or (solo_pendientes and fila["estado_calidad"] is not None):
-            continue
-        _guardar_evaluacion(cur, fila["id"], calidad.evaluar(_fila_para_evaluar(fila), fila["id"] in duplicados, anterior, recientes))
-        cambiados += 1
-    return {"total": len(filas), "calculados": cambiados}
+    ventana_dup = calidad.CAL["minutos_duplicado"] * 60
+    recientes_cat = []               # reportes de los ultimos minutos (para detectar duplicados)
+    cambiados = total = 0
+    with con.cursor(name="recalcular", row_factory=dict_row) as lector:
+        lector.itersize = 5000
+        lector.execute("SELECT " + CAMPOS_EVALUAR + " FROM reportes ORDER BY fecha_dispositivo, id")
+        for fila in lector:
+            total += 1
+            fd = fila["fecha_dispositivo"]
+            recientes_cat = [o for o in recientes_cat if (fd - o["fecha_dispositivo"]).total_seconds() <= ventana_dup]
+            duplicado = any(o["categoria"] == fila["categoria"] and
+                            calidad.distancia_m(o["lat"], o["lon"], fila["lat"], fila["lon"]) < calidad.CAL["distancia_duplicado_m"]
+                            for o in recientes_cat)
+            if not duplicado:
+                recientes_cat.append(fila)
+            previos = por_participante.setdefault(fila["participante_id"], [])
+            anterior = previos[-1] if previos else None
+            recientes = sum(1 for p in previos if (fd - p["fecha_dispositivo"]).total_seconds() <= ventana)
+            previos.append(fila)
+            if len(previos) > 50:
+                del previos[:-50]
+            if fila["revisado"] or (solo_pendientes and fila["estado_calidad"] is not None):
+                continue
+            _guardar_evaluacion(escritor, fila["id"], calidad.evaluar(_fila_para_evaluar(fila), duplicado, anterior, recientes))
+            cambiados += 1
+    del cur
+    return {"total": total, "calculados": cambiados}
 
 
 def decidir_reporte(con, reporte_id, decision):
@@ -235,29 +421,60 @@ def decidir_reporte(con, reporte_id, decision):
         return None
     if decision == "auto":
         con.execute("UPDATE reportes SET revisado = false WHERE id = %s", (reporte_id,))
-        evaluar_reporte(con, reporte_id)          # solo este reporte (antes se recalculaba toda la tabla)
+        evaluar_reporte(con, reporte_id)
     else:
         con.execute("UPDATE reportes SET estado_calidad = %s, revisado = true WHERE id = %s", (decision, reporte_id))
     return obtener_reporte(con, reporte_id)
 
 
-def participantes(con):
-    return con.cursor(row_factory=dict_row).execute("""
-        SELECT participante_id, count(*) AS reportes,
-               count(*) FILTER (WHERE estado_calidad = 'aceptar') AS aceptados,
-               count(*) FILTER (WHERE estado_calidad = 'revisar') AS por_revisar,
-               count(*) FILTER (WHERE estado_calidad = 'descartar') AS descartados,
-               count(foto_id) AS con_foto,
-               avg(puntaje_calidad)::float AS puntaje_medio,
-               min(recibido_en) AS primer_reporte, max(recibido_en) AS ultimo_reporte
-        FROM reportes GROUP BY participante_id ORDER BY count(*) DESC, max(recibido_en) DESC""").fetchall()
+# ---------- incidencias (operador municipal) ----------
+def cambiar_atencion(con, reporte_id, usuario_id, estado=None, prioridad=None, nota=""):
+    fila = con.execute("SELECT estado_atencion, prioridad FROM reportes WHERE id = %s FOR UPDATE", (reporte_id,)).fetchone()
+    if fila is None:
+        return None
+    anterior, prioridad_actual = fila
+    nuevo = estado or anterior
+    prioridad = prioridad or prioridad_actual
+    con.execute("UPDATE reportes SET estado_atencion = %s, prioridad = %s, atencion_actualizada_en = now() WHERE id = %s",
+                (nuevo, prioridad, reporte_id))
+    con.execute("INSERT INTO historial_atencion (reporte_id, usuario_id, estado_anterior, estado_nuevo, prioridad, nota) "
+                "VALUES (%s, %s, %s, %s, %s, %s)", (reporte_id, usuario_id, anterior, nuevo, prioridad, nota))
+    return obtener_reporte(con, reporte_id)
 
 
-# ---------- participante: sus reportes y la encuesta ----------
+def historial(con, reporte_id):
+    return con.cursor(row_factory=dict_row).execute(
+        "SELECT h.cuando, h.estado_anterior, h.estado_nuevo, h.prioridad, h.nota, coalesce(u.nombre, u.usuario, 'cuenta borrada') AS quien "
+        "FROM historial_atencion h LEFT JOIN usuarios u ON u.id = h.usuario_id WHERE h.reporte_id = %s ORDER BY h.cuando", (reporte_id,)).fetchall()
 
+
+def resumen_incidencias(con, f: Filtros):
+    where, valores = _where(f)
+    cur = con.cursor(row_factory=dict_row)
+    base = "FROM reportes r" + where
+    general = cur.execute(
+        "SELECT count(*) AS total, count(*) FILTER (WHERE r.estado_atencion = 'nuevo') AS nuevos, "
+        "count(*) FILTER (WHERE r.estado_atencion = 'en_atencion') AS en_atencion, "
+        "count(*) FILTER (WHERE r.estado_atencion = 'resuelto') AS resueltos, "
+        "count(*) FILTER (WHERE r.estado_atencion = 'no_procede') AS no_procede, "
+        "count(*) FILTER (WHERE r.prioridad = 'alta' AND r.estado_atencion IN ('nuevo', 'en_atencion')) AS alta_abiertos, "
+        "count(*) FILTER (WHERE r.recibido_en >= now() - interval '24 hours') AS ultimas_24h, "
+        "avg(extract(epoch FROM r.atencion_actualizada_en - r.recibido_en) / 3600) FILTER (WHERE r.estado_atencion = 'resuelto')::float "
+        "AS horas_hasta_resolver " + base, valores).fetchone()
+    general["por_zona"] = cur.execute(
+        "SELECT coalesce(z.nombre, 'Fuera de las zonas') AS zona, count(*) AS total, "
+        "count(*) FILTER (WHERE r.estado_atencion IN ('nuevo', 'en_atencion')) AS abiertos "
+        "FROM reportes r LEFT JOIN zonas z ON z.id = r.zona_id" + where + " GROUP BY 1 ORDER BY 3 DESC, 2 DESC", valores).fetchall()
+    general["por_categoria"] = cur.execute(
+        "SELECT r.categoria, count(*) AS total, count(*) FILTER (WHERE r.estado_atencion IN ('nuevo', 'en_atencion')) AS abiertos "
+        + base + " GROUP BY 1 ORDER BY 2 DESC", valores).fetchall()
+    return general
+
+
+# ---------- encuesta de experiencia ----------
 def mis_reportes(con, participante_id, limite=50):
     return con.cursor(row_factory=dict_row).execute(
-        "SELECT id, categoria, recibido_en, estado_calidad, motivo_calidad FROM reportes "
+        "SELECT id, categoria, recibido_en, estado_calidad, motivo_calidad, estado_atencion, num_fotos FROM reportes "
         "WHERE participante_id = %s ORDER BY id DESC LIMIT %s", (participante_id, limite)).fetchall()
 
 
@@ -266,120 +483,114 @@ def guardar_encuesta(con, datos):
     r = datos.respuestas
     indice = 5 * ((r[0] - 1) + (5 - r[1]) + (r[2] - 1) + (r[3] - 1) + (5 - r[4]))
     # una encuesta por participante: si manda otra, reemplaza la anterior (asi nadie pesa dos veces en el promedio)
-    con.execute("DELETE FROM encuestas WHERE participante_id = %s", (datos.participante_id,))
-    return con.execute("INSERT INTO encuestas (participante_id, respuestas, indice, comentario) VALUES (%s, %s, %s, %s) RETURNING id",
-                       (datos.participante_id, r, indice, datos.comentario)).fetchone()[0]
+    return con.execute("""INSERT INTO encuestas (participante_id, respuestas, indice, comentario) VALUES (%s, %s, %s, %s)
+                          ON CONFLICT (participante_id) DO UPDATE SET respuestas = EXCLUDED.respuestas, indice = EXCLUDED.indice,
+                              comentario = EXCLUDED.comentario, creada_en = now()
+                          RETURNING id""", (datos.participante_id, r, indice, datos.comentario)).fetchone()[0]
 
 
 def resumen_encuestas(con):
     cur = con.cursor(row_factory=dict_row)
-    general = cur.execute("SELECT count(*) AS respuestas, avg(indice)::float AS indice_medio FROM encuestas").fetchone()
-    medias = []
-    for i in range(1, 6):
-        medias.append(cur.execute("SELECT avg(respuestas[" + str(i) + "])::float AS m FROM encuestas").fetchone()["m"])
-    comentarios = cur.execute("SELECT creada_en, comentario, indice FROM encuestas WHERE comentario <> '' ORDER BY id DESC LIMIT 20").fetchall()
-    general.update({"medias": medias, "comentarios": comentarios})
+    general = cur.execute("SELECT count(*) AS respuestas, avg(indice)::float AS indice_medio, "
+                          + ", ".join("avg(respuestas[" + str(i) + "])::float AS p" + str(i) for i in range(1, 6)) + " FROM encuestas").fetchone()
+    general["medias"] = [general.pop("p" + str(i)) for i in range(1, 6)]
+    general["comentarios"] = cur.execute("SELECT creada_en, comentario, indice FROM encuestas WHERE comentario <> '' ORDER BY id DESC LIMIT 20").fetchall()
     return general
 
 
 def todas_las_encuestas(con):
-    return con.cursor(row_factory=dict_row).execute("SELECT participante_id, respuestas, indice, comentario, creada_en FROM encuestas ORDER BY id").fetchall()
+    filas = con.cursor(row_factory=dict_row).execute("SELECT participante_id, respuestas, indice, comentario, creada_en FROM encuestas ORDER BY id").fetchall()
+    return [_para_equipo(x) for x in filas]
 
 
-def iterar_fotos(con):
-    # las fotos se leen de a una (cursor del servidor) para no cargar todas juntas en memoria al armar el paquete
-    with con.cursor(name="fotos_paquete") as cur:
+# ---------- fotos ----------
+def obtener_foto(con, foto_id):
+    return con.execute("SELECT datos, clave_objeto, reporte_id FROM fotos WHERE id = %s", (foto_id,)).fetchone()
+
+
+def borrar_foto(con, foto_id):
+    fila = con.execute("DELETE FROM fotos WHERE id = %s RETURNING reporte_id, clave_objeto", (foto_id,)).fetchone()
+    if fila is None:
+        return None, None
+    # el resto de fotos se reordena (1, 2, 3...) para que no queden huecos
+    con.execute("""UPDATE fotos f SET orden = n.nuevo FROM (
+                       SELECT id, row_number() OVER (ORDER BY orden) AS nuevo FROM fotos WHERE reporte_id = %s) n
+                   WHERE f.id = n.id AND f.orden <> n.nuevo""", (fila[0],))
+    return fila[0], fila[1]
+
+
+def iterar_fotos(con, antes_de=None):
+    # las fotos se leen de a una (cursor del servidor) para no cargar todas juntas en memoria al armar un archivo
+    sql = "SELECT f.id, f.reporte_id, f.orden, f.datos, f.clave_objeto FROM fotos f JOIN reportes r ON r.id = f.reporte_id"
+    valores = []
+    if antes_de:
+        sql += " WHERE r.recibido_en < %s"
+        valores.append(antes_de)
+    with con.cursor(name="fotos_archivo") as cur:
         cur.itersize = 20
-        cur.execute("SELECT id, datos FROM fotos ORDER BY id")
+        cur.execute(sql + " ORDER BY f.id", valores)
         for fila in cur:
             yield fila
 
 
-# ---------- administracion ----------
-
-def guardar_calidad(con, resultados):
-    # se cuenta fila por fila: con executemany el contador solo recordaba el ultimo UPDATE (siempre decia 1)
-    cur = con.cursor()
-    total = 0
-    for r in resultados:
-        cur.execute("UPDATE reportes SET puntaje_calidad = %s, estado_calidad = %s WHERE id = %s",
-                    (r.puntaje_calidad, r.estado_calidad, r.id))
-        total += cur.rowcount
-    return total
-
-
-def listar_fotos(con):
+# ---------- zonas ----------
+def listar_zonas(con, con_geometria=True):
+    geometria = ", ST_AsGeoJSON(geom, 6)::json AS geometria" if con_geometria else ""
     return con.cursor(row_factory=dict_row).execute(
-        "SELECT f.id, f.tipo, length(f.datos) AS bytes, r.id AS reporte_id FROM fotos f "
-        "LEFT JOIN reportes r ON r.foto_id = f.id ORDER BY f.id").fetchall()
+        "SELECT z.id, z.nombre, round((ST_Area(z.geom::geography) / 1e6)::numeric, 3)::float AS km2, "
+        "(SELECT count(*) FROM reportes r WHERE r.zona_id = z.id) AS reportes" + geometria + " FROM zonas z ORDER BY z.nombre").fetchall()
 
 
-def obtener_foto(con, foto_id):
-    return con.execute("SELECT tipo, datos FROM fotos WHERE id = %s", (foto_id,)).fetchone()
+def guardar_zona(con, nombre, geometria, zona_id=None):
+    # la geometria se valida en PostGIS: si se cruza consigo misma se repara (ST_MakeValid) y debe quedar como poligono
+    import json
+    texto = json.dumps(geometria)
+    sql_geom = "ST_Multi(ST_CollectionExtract(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON(%s), 4326)), 3))"
+    valida = con.execute("SELECT NOT ST_IsEmpty(" + sql_geom + ") AND ST_Area(" + sql_geom + "::geography) BETWEEN 100 AND 2e9",
+                         (texto, texto)).fetchone()[0]
+    if not valida:
+        raise ValueError("La zona debe ser un polígono válido de entre 100 m² y 2000 km²")
+    if zona_id:
+        fila = con.execute("UPDATE zonas SET nombre = %s, geom = " + sql_geom + " WHERE id = %s RETURNING id", (nombre, texto, zona_id)).fetchone()
+    else:
+        fila = con.execute("INSERT INTO zonas (nombre, geom) VALUES (%s, " + sql_geom + ") RETURNING id", (nombre, texto)).fetchone()
+    return fila[0] if fila else None
 
 
-def borrar_foto(con, foto_id):
-    con.execute("UPDATE reportes SET foto_id = NULL WHERE foto_id = %s", (foto_id,))
-    return con.execute("DELETE FROM fotos WHERE id = %s RETURNING id", (foto_id,)).fetchone() is not None
+def borrar_zona(con, zona_id):
+    return con.execute("DELETE FROM zonas WHERE id = %s RETURNING id", (zona_id,)).fetchone() is not None
 
 
-# ---------- llave secreta de cada celular ----------
-# El codigo del participante (p-xxxxxxxxxx) aparece en las exportaciones y en el panel, asi que NO sirve como contrasena.
-# Cada celular guarda ademas una llave secreta al azar; el servidor solo conserva su huella (SHA-256).
-
-def _huella_token(token):
-    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+def reasignar_zonas(con):
+    # despues de crear, cambiar o borrar zonas: cada reporte vuelve a quedar en la zona que le toca
+    return con.execute("""UPDATE reportes r SET zona_id = (SELECT z.id FROM zonas z WHERE ST_Covers(z.geom, r.ubicacion::geometry)
+                                                           ORDER BY ST_Area(z.geom), z.id LIMIT 1)""").rowcount
 
 
-def hay_token(con, participante_id):
-    return con.execute("SELECT 1 FROM participantes_tokens WHERE participante_id = %s", (participante_id,)).fetchone() is not None
+# ---------- auditoria y capacidad ----------
+def registrar_evento(con, quien, accion, detalle="", ip="", usuario_id=None):
+    # quien: el rol o "participante". La IP del equipo se guarda como huella (se puede comparar, no leer).
+    con.execute("INSERT INTO eventos (rol, accion, detalle, ip, usuario_id) VALUES (%s, %s, %s, %s, %s)",
+                (quien, accion, detalle[:300], ip, usuario_id))
 
 
-def comprobar_token(con, participante_id, token, registrar=False):
-    """True si la llave corresponde a ese codigo. Con registrar=True (solo al crear un reporte), la primera llave que llega
-    para un codigo sin llave queda guardada; despues solo vale esa."""
-    if not token:
-        return False
-    fila = con.execute("SELECT token_hash FROM participantes_tokens WHERE participante_id = %s", (participante_id,)).fetchone()
-    if fila is None:
-        if not registrar:
-            return False
-        con.execute("INSERT INTO participantes_tokens (participante_id, token_hash) VALUES (%s, %s) ON CONFLICT DO NOTHING",
-                    (participante_id, _huella_token(token)))
-        fila = con.execute("SELECT token_hash FROM participantes_tokens WHERE participante_id = %s", (participante_id,)).fetchone()
-    return hmac.compare_digest(fila[0], _huella_token(token))
-
-
-def retirar_participante(con, participante_id):
-    con.execute("DELETE FROM participantes_tokens WHERE participante_id = %s", (participante_id,))
-    con.execute("DELETE FROM encuestas WHERE participante_id = %s", (participante_id,))
-    filas = con.execute("DELETE FROM reportes WHERE participante_id = %s RETURNING foto_id", (participante_id,)).fetchall()
-    for fila in filas:
-        if fila[0] is not None:
-            con.execute("DELETE FROM fotos WHERE id = %s", (fila[0],))
-    return len(filas)
-
-
-def huella(texto):
-    # para guardar en la auditoria sin dejar el codigo del participante a la vista
-    return hashlib.sha256(texto.encode("utf-8")).hexdigest()[:10]
-
-
-def registrar_evento(con, rol, accion, detalle="", ip=""):
-    con.execute("INSERT INTO eventos (rol, accion, detalle, ip) VALUES (%s, %s, %s, %s)", (rol, accion, detalle, ip))
-
-
-def listar_eventos(con, limite=200):
+def listar_eventos(con, limite=300):
     return con.cursor(row_factory=dict_row).execute(
-        "SELECT id, cuando, rol, accion, detalle, ip FROM eventos ORDER BY id DESC LIMIT %s", (limite,)).fetchall()
+        "SELECT e.id, e.cuando, e.rol, coalesce(u.usuario, '') AS usuario, e.accion, e.detalle, e.ip FROM eventos e "
+        "LEFT JOIN usuarios u ON u.id = e.usuario_id ORDER BY e.id DESC LIMIT %s", (limite,)).fetchall()
+
+
+def limpiar_auditoria(con, meses):
+    return con.execute("DELETE FROM eventos WHERE cuando < now() - make_interval(months => %s)", (meses,)).rowcount
 
 
 def capacidad(con):
     cur = con.cursor(row_factory=dict_row)
-    fila = cur.execute("""SELECT pg_database_size(current_database()) AS usado_bytes,
+    return cur.execute("""SELECT pg_database_size(current_database()) AS usado_bytes,
                                  pg_total_relation_size('reportes') AS bytes_reportes,
-                                 pg_total_relation_size('fotos') AS bytes_fotos,
+                                 pg_total_relation_size('fotos') AS bytes_fotos_en_base,
                                  (SELECT count(*) FROM reportes) AS reportes,
                                  (SELECT count(*) FROM fotos) AS fotos,
-                                 (SELECT coalesce(avg(length(datos)), 0) FROM fotos) AS foto_promedio_bytes""").fetchone()
-    return fila
+                                 (SELECT coalesce(sum(bytes), 0) FROM fotos WHERE clave_objeto IS NOT NULL) AS bytes_fotos_externas,
+                                 (SELECT coalesce(avg(bytes), 0) FROM fotos) AS foto_promedio_bytes,
+                                 (SELECT min(recibido_en) FROM reportes) AS reporte_mas_antiguo""").fetchone()

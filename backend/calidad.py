@@ -1,8 +1,6 @@
 # Evaluacion de calidad de cada reporte: seis dimensiones, puntaje de 0 a 100 y estado (aceptar, revisar, descartar).
-# Usa las mismas dimensiones, pesos y umbrales que analisis/calidad.py (pandas, version 1 de los scripts de validacion);
-# difiere en que aqui una descripcion vacia pesa 0,5 (no es dato faltante) y se calculan las senales de confianza.
-# Corre dentro del servidor para que el panel
-# muestre el puntaje apenas llega cada reporte. Los umbrales y pesos se leen de configuracion.json.
+# Corre dentro del servidor al llegar cada reporte, asi el panel muestra el puntaje enseguida.
+# Base: Wang y Strong (1996), Batini et al. (2009) e ISO 19157-1. Los umbrales y pesos se leen de configuracion.json.
 import math
 from datetime import timedelta
 
