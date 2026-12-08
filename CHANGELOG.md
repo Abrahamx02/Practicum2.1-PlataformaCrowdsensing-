@@ -2,6 +2,38 @@
 
 Formato: `MAYOR.MENOR.PARCHE`. Cada versión dice **qué cambia**, **qué debe hacer el equipo** y **qué se rompe**.
 
+## 5.1.0 · 2026-12-08
+
+Segunda ronda de ajustes antes del piloto, pensando en que el sistema pase después al Municipio.
+
+### Qué cambia
+- **Reportes del mismo problema.** Si otra persona reporta el mismo tipo de problema a menos de 25 m de uno que sigue abierto
+  (últimos 30 días), ya no se descarta: se suma como confirmación (`principal_id`). La bandeja y el informe del operador muestran un
+  renglón por problema con sus confirmaciones, el seguimiento se aplica a todo el grupo y con 3 confirmaciones la prioridad sube sola
+  a alta. El dataset depurado trae un reporte por problema y una columna `confirmaciones`. Solo el doble envío de la misma persona en
+  pocos minutos se sigue descartando. Si se descarta el reporte principal, la confirmación más antigua toma su lugar. Migración 010.
+- **Ubicación más rápida.** El GPS empieza a afinar en cuanto se elige el tipo de problema, así que al llegar al paso «Dónde» casi
+  siempre ya hay un punto. Se puede continuar apenas la precisión es aceptable (±50 m) mientras sigue afinando, y los mosaicos del
+  mini mapa se piden de antemano y quedan guardados en el celular.
+- **La identidad del participante no se pierde.** Además del almacenamiento del celular, el servidor deja una cookie técnica HttpOnly
+  (solo para `/api/v1/participante`, 400 días). Si Safari o la persona borran los datos del sitio, la app recupera sola el código y
+  sus reportes. Al retirarse, la cookie se borra.
+- **Límites pensados para una ciudad.** Muchas personas pueden compartir una IP (Wi-Fi, datos móviles), así que el límite por IP es
+  más amplio y cada código de participante tiene además su propio límite.
+- **Instalación propia para el Municipio** en `despliegue/servidor-propio/` (HTTPS con Caddy, Redis, varios procesos y respaldo diario)
+  y guía de traspaso en `docs/DESPLIEGUE_MUNICIPIO.md`.
+- Correcciones: en computadores, el panel se desarmaba al escribir en un filtro; la fecha del reporte ahora es la del envío y no la
+  de la lectura del GPS; los reportes guardados sin internet se reintentan cada minuto; el paquete ZIP se arma en disco (no en memoria);
+  el texto «corregida» ya no aparece dos veces; el tipo de problema elegido no se pierde si la configuración llega tarde.
+- Prueba de volumen con 100.000 reportes (resultados en `docs/BASE_DE_DATOS.md`).
+- 124 pruebas de Python y 20 de JavaScript.
+
+### Qué debe hacer el equipo
+- Nada obligatorio: la migración 010 se aplica sola. Si ya había datos, usar Datos → Recalcular la calidad para agrupar lo anterior.
+
+### Qué se rompe
+- `GET /reportes/similares` ahora exige `categoria` y busca problemas abiertos (25 m, 30 días) en lugar de reportes de los últimos 10 minutos.
+
 ## 5.0.0 · 2026-12-08
 
 Responde a las observaciones de las tutoras al primer avance.
