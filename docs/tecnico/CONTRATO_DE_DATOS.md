@@ -5,7 +5,7 @@ Todo cambio lo aprueba el equipo completo y se registra con versión en el `CHAN
 
 **Campos que envía la app (JSON):** `id_cliente`, `participante_id`, `token_participante`, `categoria`, `descripcion`, `lat`, `lon`,
 `precision_m`, `fecha_dispositivo`, `plataforma`, `navegador`, `consentimiento`, `consentimiento_version` (`v4`), `ubicacion_ajustada`,
-`velocidad_ms`, `gravedad` (1 molesta, 2 dificulta el paso, 3 es un peligro), `duracion_s`, `ajuste_m`, `canal` (web, pwa, app),
+`velocidad_ms`, `gravedad` (1 leve a 3 peligro; los textos cambian según el tipo de problema; no decide la prioridad), `duracion_s`, `ajuste_m`, `canal` (web, pwa, app),
 `version_app` y `fotos_base64` (lista de 0 a 5 JPEG; `foto_base64` suelto se acepta por compatibilidad). `fecha_dispositivo` es el
 momento en que la persona envía el reporte, con la hora de su celular. Los cinco campos de la versión 5.2 son opcionales para la
 API (reportes viejos y CSV); la app siempre los envía y la gravedad es obligatoria en ella.

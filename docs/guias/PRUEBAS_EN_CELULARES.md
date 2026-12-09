@@ -28,6 +28,9 @@ Dirección probada: https://____________  ·  Versión: ____  ·  Fecha: ____  �
 | 21 | Enviar un reporte, borrar los datos del sitio en el navegador y volver a abrir la app | «Mis reportes» muestra el mismo código y el reporte enviado | | | |
 | 22 | Dos personas reportan el mismo problema en el mismo lugar | El panel muestra un solo problema «Confirmado por 1 persona más»; la segunda persona ve que su reporte lo confirma | | | |
 | 23 | Elegir un tipo de problema y tocar «Continuar» sin indicar la gravedad | Aviso «Indica qué tan grave es» y se marca la sección | | | |
-| 24 | Reportar con gravedad «Es un peligro» | En la bandeja del operador aparece con la etiqueta «Peligro» y prioridad alta | | | |
+| 24 | Elegir «Bache» y luego «Alumbrado público» | Los tres niveles de gravedad cambian de texto según el tipo | | | |
 | 25 | Celular de gama baja (2 GB de RAM o menos) | Las pantallas cambian sin trabas; no hay animaciones | | | |
 | 26 | Abrir el enlace del QR del panel (instalación local con túnel) | Carga con HTTPS y la ubicación funciona | | | |
+| 27 | Tocar «Tomar foto» | Se abre la cámara directamente; la foto aparece en la lista | | | |
+| 28 | Seis reportes de tipos distintos a menos de 150 m (personas distintas) | En la bandeja, los problemas de esa zona suben a prioridad media (desde 3) y alta (desde 6) | | | |
+| 29 | Ubicación bajo techo (más de ±50 m) | Aviso arriba del mapa y botón «Buscar de nuevo»; con buena precisión el botón no aparece | | | |

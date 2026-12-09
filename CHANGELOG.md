@@ -2,6 +2,28 @@
 
 Formato: `MAYOR.MENOR.PARCHE`. Cada versión dice **qué cambia**, **qué debe hacer el equipo** y **qué se rompe**.
 
+## 5.3.0 · 2026-12-09
+
+Ajustes después de probar la 5.2 con el equipo.
+
+### Qué cambia
+- **Prioridad por concentración.** La prioridad ya no sale de la gravedad que marca la persona. Un problema abierto sube
+  solo cuando a su alrededor se juntan reportes abiertos de cualquier tipo: desde 3 a menos de 150 m en 14 días, media;
+  desde 6, alta (`prioridad` en `configuracion.json`). Sigue valiendo que 3 confirmaciones del mismo problema lo suben a alta.
+  Solo sube, nunca baja sola, y no toca un problema cuya prioridad o estado ya cambió el operador. El detalle del reporte
+  muestra cuántos reportes abiertos hay en la zona.
+- **Gravedad según el tipo de problema.** Cada tipo tiene sus propios tres niveles (por ejemplo, para un bache «Pequeño,
+  Grande, Peligroso»; para alumbrado «Un foco, Un tramo oscuro, Zona a oscuras»). El valor guardado sigue siendo 1, 2 o 3.
+  Es un dato para investigar y se puede volver opcional con `captura.gravedad_obligatoria`.
+- **Tomar foto desde la app.** Botón «Tomar foto» que abre la cámara directamente (en Android 14 el selector de fotos ya
+  no ofrecía la cámara) y botón «Galería» para elegir varias.
+- **Botón de ubicación revisado.** Antes, «Mejorar precisión» aparecía siempre, conservaba un punto viejo aunque la persona
+  se hubiera movido y, si había corregido el pin, el mapa mostraba un punto y se enviaba otro. Ahora el GPS vuelve a
+  intentar solo al llegar al paso «Dónde» si la precisión era mala; el botón «Buscar de nuevo» aparece solo cuando sirve
+  (precisión peor que ±20 m o error), empieza de cero y va arriba del mapa junto con el aviso. El botón ⌖ del mapa
+  ahora sí devuelve el punto al GPS en el reporte.
+- 134 pruebas de Python y 23 de JavaScript.
+
 ## 5.2.0 · 2026-12-09
 
 Revisión de cada pantalla pensando en que cualquier persona la entienda al primer intento, en celulares sencillos y en que
@@ -12,8 +34,8 @@ el sistema se pueda entregar a alguien que lo mantenga.
   con un botón «Acepto y empiezo». Ya no hay casilla en cada reporte. Si el aviso cambia, se vuelve a pedir. Aviso v4.
 - **Siete tipos de problema** en lugar de cuatro: se suman agua y alcantarillado, veredas y accesibilidad, y señales y
   semáforos, que antes terminaban en «Otro». Tarjetas más compactas que caben en un celular de 360 px.
-- **Gravedad con un toque** (molesta, dificulta el paso, es un peligro). Define la prioridad inicial del problema; si alguien
-  confirma un problema y dice que es un peligro, sube a prioridad alta. El panel la muestra y la cuenta.
+- **Gravedad con un toque** (molesta, dificulta el paso, es un peligro). En esta versión definía la prioridad inicial; desde
+  la 5.3 ya no (ver arriba). El panel la muestra y la cuenta.
 - **Datos automáticos para investigar**: segundos que tomó reportar, metros que se movió el pin respecto del GPS, desde dónde
   llegó (navegador, app instalada o app de Android/iOS) y versión de la app. Migración 011. El resumen del panel muestra la
   mediana del tiempo para reportar y la distribución por gravedad y canal.

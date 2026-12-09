@@ -32,8 +32,8 @@ REST, por qué sin colas, cómo escala) está en [ARQUITECTURA.md](ARQUITECTURA.
 | 4. Revisar | `main.js` (`continuarPaso2`) → `GET /api/v1/reportes/similares` | Avisa si el problema ya está reportado cerca |
 | 5. Enviar | `main.js` (`armarReporte`, `enviar`) → `frontend/js/api.js` | Sin internet va a la cola (`frontend/js/cola.js`, IndexedDB) y se reintenta solo |
 | 6. Validar | `backend/rutas_publicas.py` (`crear_reporte`), `backend/esquemas.py` (`ReporteNuevo`) | Límites por IP y por participante, modelo estricto, llave del celular, revisión de cada foto (`backend/fotos.py`) |
-| 7. Guardar | `backend/repositorio.py` (`guardar_reporte`) | Inserta con la prioridad inicial según la gravedad; las fotos van a `backend/almacen.py` |
-| 8. Agrupar y calificar | `repositorio.py` (`evaluar_reporte`, `_evaluar_uno`, `buscar_principal`), `backend/calidad.py` | ¿Es del mismo problema que otro abierto? ¿Doble envío? Seis dimensiones, puntaje y estado |
+| 7. Guardar | `backend/repositorio.py` (`guardar_reporte`) | Inserta el reporte con prioridad baja; las fotos van a `backend/almacen.py` |
+| 8. Agrupar, calificar y priorizar | `repositorio.py` (`evaluar_reporte`, `_evaluar_uno`, `buscar_principal`, `_priorizar_por_zona`), `backend/calidad.py` | ¿Es del mismo problema que otro abierto? ¿Doble envío? Seis dimensiones, puntaje y estado. Después sube la prioridad de los problemas abiertos de la zona si se juntan varios reportes |
 | 9. Verlo en el panel | `backend/rutas_datos.py`, `rutas_operador.py` → `frontend/panel/*.js` | Lista, mapa, bandeja y tablero leen con los mismos filtros (`backend/filtros.py`) |
 
 ## Servidor (`backend/`)
@@ -96,6 +96,10 @@ celulares) → campo en `ReporteNuevo` (`esquemas.py`) → `guardar_reporte` y l
 `COLUMNAS_EXPORTAR` (`repositorio.py`) → entrada en `diccionario.py` → lo envía `armarReporte` (`main.js`) → se muestra en
 la hoja del panel (`panel/reportes.js`). Si se pide a la persona, actualizar el aviso de privacidad y subir la versión del
 consentimiento en `configuracion.json`. Ejemplo completo: la migración `011_gravedad_y_contexto.sql`.
+
+**Cambiar cómo se prioriza.** `configuracion.json` → `prioridad` (radio en metros, días y desde cuántos reportes es media o alta) y `incidencias.prioridad_alta_desde_confirmaciones`. La lógica está en `_priorizar_por_zona` (`repositorio.py`): solo sube, nunca baja sola, y no toca los problemas cuya prioridad o estado ya cambió una persona.
+
+**Cambiar los textos de gravedad de un tipo de problema.** `configuracion.json` → la categoría → `gravedad` (tres niveles con nombre y ayuda). Si una categoría no los tiene, se usan los generales. El valor guardado es siempre 1, 2 o 3. Para que sea opcional: `captura.gravedad_obligatoria` en `false`.
 
 **Cambiar una regla de calidad.** Umbrales y pesos en `configuracion.json` → `calidad`. La lógica está en
 `backend/calidad.py`. Después, en el panel del administrador, «Recalcular la calidad» aplica la regla a todo lo guardado.
