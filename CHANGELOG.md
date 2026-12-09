@@ -2,6 +2,43 @@
 
 Formato: `MAYOR.MENOR.PARCHE`. Cada versión dice **qué cambia**, **qué debe hacer el equipo** y **qué se rompe**.
 
+## 5.2.0 · 2026-12-09
+
+Revisión de cada pantalla pensando en que cualquier persona la entienda al primer intento, en celulares sencillos y en que
+el sistema se pueda entregar a alguien que lo mantenga.
+
+### Qué cambia
+- **Consentimiento una sola vez.** La primera vez la app muestra una bienvenida (qué es, tres pasos, qué se guarda y qué no)
+  con un botón «Acepto y empiezo». Ya no hay casilla en cada reporte. Si el aviso cambia, se vuelve a pedir. Aviso v4.
+- **Siete tipos de problema** en lugar de cuatro: se suman agua y alcantarillado, veredas y accesibilidad, y señales y
+  semáforos, que antes terminaban en «Otro». Tarjetas más compactas que caben en un celular de 360 px.
+- **Gravedad con un toque** (molesta, dificulta el paso, es un peligro). Define la prioridad inicial del problema; si alguien
+  confirma un problema y dice que es un peligro, sube a prioridad alta. El panel la muestra y la cuenta.
+- **Datos automáticos para investigar**: segundos que tomó reportar, metros que se movió el pin respecto del GPS, desde dónde
+  llegó (navegador, app instalada o app de Android/iOS) y versión de la app. Migración 011. El resumen del panel muestra la
+  mediana del tiempo para reportar y la distribución por gravedad y canal.
+- **«Mis reportes» con un solo estado claro**: Recibido, En atención, Resuelto, No procede, En revisión o No se pudo usar.
+- **Marca nueva**: un pin con manzanas de la ciudad y un punto amarillo (el reporte). Colores tinta, amarillo de señalética y
+  papel. Íconos de la app, de Android e iOS y pantallas de inicio regenerados (`scripts/generar_marca.py`).
+- **Más liviana**: sin desenfoques de fondo ni animaciones infinitas; modo liviano automático en celulares con poca memoria;
+  se quitó una fuente de 84 KB que no se usaba.
+- **Un clic en local**: `iniciar.cmd` / `iniciar.sh` crean las claves de ese computador, encienden todo con Docker y abren un
+  túnel HTTPS para probar desde celulares. El panel muestra el enlace con un QR (botón «Celulares»). Datos de prueba
+  opcionales con `scripts/datos_de_prueba.py`.
+- **Documentación reorganizada** en `docs/guias`, `docs/tecnico` y `docs/proyecto`, con una guía del código, un registro de
+  decisiones y la guía de instalación local. El diccionario y la especificación de la API se regeneran con
+  `scripts/generar_docs.py` y una prueba avisa si quedan desactualizados. Docstrings en todos los módulos del servidor.
+- Panel: «Salir» con texto, selector de archivos en español, tiempos largos en días y sin adornos en los indicadores.
+- 133 pruebas de Python y 23 de JavaScript.
+
+### Qué debe hacer el equipo
+- En el servidor del piloto no hay que hacer nada: la migración 011 se aplica sola.
+- Las personas que ya participaban verán la bienvenida una vez (aceptan el aviso v4).
+- Para correr en local con la nueva configuración: borrar el `.env` viejo (usaba otra clave de base) y abrir `iniciar.cmd`.
+
+### Qué se rompe
+- Nada en la API: los campos nuevos son opcionales. Los reportes v3 que esperan en la cola de un celular se aceptan igual.
+
 ## 5.1.0 · 2026-12-08
 
 Segunda ronda de ajustes antes del piloto, pensando en que el sistema pase después al Municipio.
@@ -21,11 +58,11 @@ Segunda ronda de ajustes antes del piloto, pensando en que el sistema pase despu
 - **Límites pensados para una ciudad.** Muchas personas pueden compartir una IP (Wi-Fi, datos móviles), así que el límite por IP es
   más amplio y cada código de participante tiene además su propio límite.
 - **Instalación propia para el Municipio** en `despliegue/servidor-propio/` (HTTPS con Caddy, Redis, varios procesos y respaldo diario)
-  y guía de traspaso en `docs/DESPLIEGUE_MUNICIPIO.md`.
+  y guía de traspaso en `docs/guias/DESPLIEGUE_MUNICIPIO.md`.
 - Correcciones: en computadores, el panel se desarmaba al escribir en un filtro; la fecha del reporte ahora es la del envío y no la
   de la lectura del GPS; los reportes guardados sin internet se reintentan cada minuto; el paquete ZIP se arma en disco (no en memoria);
   el texto «corregida» ya no aparece dos veces; el tipo de problema elegido no se pierde si la configuración llega tarde.
-- Prueba de volumen con 100.000 reportes (resultados en `docs/BASE_DE_DATOS.md`).
+- Prueba de volumen con 100.000 reportes (resultados en `docs/tecnico/BASE_DE_DATOS.md`).
 - 124 pruebas de Python y 20 de JavaScript.
 
 ### Qué debe hacer el equipo
@@ -60,14 +97,14 @@ Responde a las observaciones de las tutoras al primer avance.
 - **Sin demo**: se quitaron los datos de ejemplo, el dataset sintético, la validación v1, la prueba en vivo, la medición de velocidad, el modo
   presentación y la pestaña Defensa.
 - **Seguridad**: CI con `pip-audit`, `bandit` y `gitleaks`; huellas con llave (HMAC) para IPs y códigos en la auditoría; informe en
-  `docs/INFORME_SEGURIDAD_V5.md`.
+  `docs/proyecto/historial/INFORME_SEGURIDAD_V5.md`.
 - Consentimiento **v3** (hasta 5 fotos y acceso del personal autorizado del municipio).
 - 118 pruebas de Python y 18 de JavaScript.
 
 ### Qué debe hacer el equipo
 - Cambiar las variables: quitar `CLAVE_*` y agregar `SECRETO_APP`, `ADMIN_USUARIO` y `ADMIN_CLAVE_INICIAL` (`scripts/crear-env.ps1` lo hace;
   en Render, `SECRETO_APP` se genera solo).
-- Crear la base en Azure y cambiar `DATABASE_URL` ([guía](docs/DESPLIEGUE_Y_BASE_DE_DATOS.md)); crear las cuentas del equipo desde el panel.
+- Crear la base en Azure y cambiar `DATABASE_URL` ([guía](docs/guias/DESPLIEGUE_EN_LA_NUBE.md)); crear las cuentas del equipo desde el panel.
 - Definir la variable `MCS_SERVIDOR` en GitHub para compilar las apps.
 
 ### Qué se rompe
@@ -113,7 +150,7 @@ Responde a las observaciones de las tutoras al primer avance.
 - **App del participante con pestañas**: Mis reportes (cómo le fue a cada uno), Ayuda (tips, privacidad, retirarse, encuesta) y modo claro/oscuro/automático.
 - **Defensa en el panel**: entregables con evidencia, «Prueba en vivo» (20 comprobaciones que no dejan datos), informe del piloto, ficha del dataset y encuesta de experiencia.
 - **Datos**: paquete ZIP versionado (crudo, depurado, GeoJSON, diccionario, huellas), importación con fecha original y datos de ejemplo que se pueden quitar.
-- **Seguridad**: documentación pública apagada, `/salud` mínimo, sesión con vencimiento, revisión de seguridad en vivo, contenedor sin root. Ver `docs/SEGURIDAD.md`.
+- **Seguridad**: documentación pública apagada, `/salud` mínimo, sesión con vencimiento, revisión de seguridad en vivo, contenedor sin root. Ver `docs/tecnico/SEGURIDAD.md`.
 - **Diseño nuevo** con animaciones suaves, botones uniformes y hojas inferiores; un solo `estilo.css` y `iconos.svg`.
 - Migraciones 006 y 007 (se aplican solas). 99 pruebas de Python y 15 de JavaScript.
 
@@ -142,7 +179,7 @@ Responde a las observaciones de las tutoras al primer avance.
 - Comandos unificados (`tareas.py`), autodiagnóstico (`verificar.py`), prueba de carga, Docker, `render.yaml` y pruebas de CI.
 
 ### Qué debe hacer el equipo
-1. Seguir `docs/PROTOCOLO_DE_ACTUALIZACION.md`.
+1. Seguir `docs/guias/PROTOCOLO_DE_ACTUALIZACION.md`.
 2. Las claves del formulario ya no se escriben en `app.js`: el servidor las entrega en `/api/v1/configuracion`.
 3. `backend/schema.sql` desaparece: las tablas se crean con las migraciones (se adoptan las bases que ya existían).
 
