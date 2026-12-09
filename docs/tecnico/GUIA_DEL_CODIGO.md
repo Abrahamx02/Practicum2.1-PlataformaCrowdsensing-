@@ -72,6 +72,8 @@ REST, por qué sin colas, cómo escala) está en [ARQUITECTURA.md](ARQUITECTURA.
 | `js/main.js` | Coordina la app: consentimiento, pasos, GPS, envío, cola y pestañas |
 | `js/ubicacion.js` | Sigue el GPS y se queda con la mejor lectura; se puede probar con `node` |
 | `js/participante.js` | Pestañas «Mis reportes» y «Ayuda» (privacidad, recuperación, retiro, encuesta) |
+| `js/transparencia.js`, `js/mapa-publico.js` | Mapa público «Tu ciudad» (pestaña de la app y página `/mapa/`, sin cuenta) |
+| `js/mapa-base.js` | El mapa (mosaicos, puntos, zonas, gestos) que comparten el panel y el mapa público |
 | `js/utilidades.js` | Funciones pequeñas sin dependencias (códigos, distancias, validaciones). Todas tienen prueba |
 | `js/api.js`, `js/cola.js`, `js/foto.js`, `js/minimapa.js`, `js/geomapa.js`, `js/teclado.js`, `js/tema.js` | Servidor, cola sin internet, fotos, mini mapa, mosaicos, teclado en pantalla, modo claro y oscuro |
 | `panel/panel.js` | Entrada al panel, menú según el rol y navegación |
@@ -96,6 +98,10 @@ celulares) → campo en `ReporteNuevo` (`esquemas.py`) → `guardar_reporte` y l
 `COLUMNAS_EXPORTAR` (`repositorio.py`) → entrada en `diccionario.py` → lo envía `armarReporte` (`main.js`) → se muestra en
 la hoja del panel (`panel/reportes.js`). Si se pide a la persona, actualizar el aviso de privacidad y subir la versión del
 consentimiento en `configuracion.json`. Ejemplo completo: la migración `011_gravedad_y_contexto.sql`.
+
+**Cambiar los umbrales del piloto o del despliegue.** `configuracion.json` → `etapas.piloto` y `etapas.despliegue` (zona concurrida y prioridad). La etapa activa sale de la variable `ETAPA` o del campo `etapa`; `backend/config.py` (`aplicar_etapa`) mezcla esos umbrales sobre el resto de la configuración al encender. Una sola app para las dos etapas.
+
+**Cambiar el mapa público.** `configuracion.json` → `mapa_publico` (periodos, redondeo en metros). El servidor arma los datos en `repositorio.py` (`mapa_publico`, `resumen_publico`) y las rutas están en `rutas_publicas.py` (`/publico/mapa`, `/publico/resumen`); el dibujo, en `frontend/js/transparencia.js`. Solo problemas aceptados, ubicación redondeada y sin hora.
 
 **Cambiar cómo se prioriza.** `configuracion.json` → `prioridad` (radio en metros, días y desde cuántos reportes es media o alta) y `incidencias.prioridad_alta_desde_confirmaciones`. La lógica está en `_priorizar_por_zona` (`repositorio.py`): solo sube, nunca baja sola, y no toca los problemas cuya prioridad o estado ya cambió una persona.
 

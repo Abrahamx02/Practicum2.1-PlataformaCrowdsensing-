@@ -91,7 +91,7 @@ export function errorDeContenido(categoria, descripcion, hayFoto, minimo) {
 }
 
 // Version de esta app (va en cada reporte para separar datos de versiones distintas). Se cambia al publicar una version.
-export const VERSION_APP = "5.4.0";
+export const VERSION_APP = "6.0.0";
 
 // Distancia en metros entre dos puntos (haversine). Sirve para saber cuanto movio la persona el pin respecto del GPS.
 export function distanciaM(a, b) {

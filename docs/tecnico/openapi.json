@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "MCS Loja",
+    "title": "Urbánica · API",
     "description": "\nAPI del prototipo de **Mobile Crowdsensing** para analítica urbana en Loja.\n\n- **Participante** (app): sin cuenta; se identifica con la llave secreta de su celular (`token_participante` / `X-Token-Participante`).\n- **Equipo**: cuenta con usuario y contraseña (`POST /api/v1/auth/ingresar`). La sesión viaja en una cookie HttpOnly;\n  los cambios piden además la cabecera `X-MCS: 1`. Roles: **visualizador**, **operador** (municipio) y **administrador**.\n",
-    "version": "5.4.0"
+    "version": "6.0.0"
   },
   "paths": {
     "/api/v1/salud": {
@@ -503,6 +503,146 @@
             "schema": {
               "type": "string",
               "maxLength": 40,
+              "title": "Categoria"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/publico/resumen": {
+      "get": {
+        "tags": [
+          "Transparencia"
+        ],
+        "summary": "Resumen Publico",
+        "description": "Cifras de transparencia: cuantos problemas se reportaron, cuantos se atienden y se resuelven y en cuanto tiempo.",
+        "operationId": "resumen_publico_api_v1_publico_resumen_get",
+        "parameters": [
+          {
+            "name": "dias",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 90,
+              "title": "Dias"
+            }
+          },
+          {
+            "name": "categoria",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Categoria"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/publico/mapa": {
+      "get": {
+        "tags": [
+          "Transparencia"
+        ],
+        "summary": "Mapa Publico",
+        "description": "Puntos (o grupos, si son muchos) de los problemas aceptados en el area visible. Ubicacion redondeada y solo la fecha.",
+        "operationId": "mapa_publico_api_v1_publico_mapa_get",
+        "parameters": [
+          {
+            "name": "bbox",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 120,
+              "title": "Bbox"
+            }
+          },
+          {
+            "name": "zoom",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 22,
+              "minimum": 1,
+              "default": 14,
+              "title": "Zoom"
+            }
+          },
+          {
+            "name": "dias",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 90,
+              "title": "Dias"
+            }
+          },
+          {
+            "name": "categoria",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                {
+                  "type": "null"
+                }
+              ],
               "title": "Categoria"
             }
           }

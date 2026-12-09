@@ -34,3 +34,6 @@ Dirección probada: https://____________  ·  Versión: ____  ·  Fecha: ____  �
 | 27 | Tocar «Agregar foto» | iPhone: el menú del sistema (tomar foto o fototeca). Android: «Tomar foto» abre la cámara y «Elegir de la galería» las fotos | | | |
 | 28 | Seis reportes de tipos distintos a menos de 150 m (personas distintas) | En la bandeja, los problemas de esa zona suben a prioridad media (desde 3) y alta (desde 6) | | | |
 | 29 | Ubicación bajo techo (más de ±50 m) | Aviso arriba del mapa y botón «Buscar de nuevo»; con buena precisión el botón no aparece | | | |
+| 30 | Abrir la pestaña «Ciudad» (o la página `/mapa/`) | Carga sin cuenta: cifras y mapa de problemas; al tocar un punto, su estado, sin descripción ni fotos | | | |
+| 31 | Comparar el logo y el nombre | Dice «Urbánica» con el logo nuevo; en modo oscuro el fondo es negro y se lee bien | | | |
+| 32 | Zona concurrida (piloto: 3 personas a 50 m) | Antes de enviar, aviso «Ya hay muchos reportes en esta zona»; se puede enviar igual | | | |

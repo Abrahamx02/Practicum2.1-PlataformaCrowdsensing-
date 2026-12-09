@@ -1,4 +1,4 @@
-# Contrato de datos (versión 5, plataforma 5.2)
+# Contrato de datos (versión 5, plataforma 6.0 · Urbánica)
 
 El detalle campo por campo está en [DICCIONARIO_DE_DATOS.md](DICCIONARIO_DE_DATOS.md) y en el Documento de diseño (`docs/entregables/`).
 Todo cambio lo aprueba el equipo completo y se registra con versión en el `CHANGELOG.md`.

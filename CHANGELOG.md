@@ -2,6 +2,39 @@
 
 Formato: `MAYOR.MENOR.PARCHE`. Cada versión dice **qué cambia**, **qué debe hacer el equipo** y **qué se rompe**.
 
+## 6.0.0-beta · 2026-12-09
+
+Primera beta lista para distribuir, con nombre y marca propios: **Urbánica**.
+
+### Marca
+- Nuevo nombre **Urbánica** y logo geométrico (una «U» que sostiene un punto: la ciudad y su gente). Identidad sobria, estilo
+  Apple: grises neutros, un solo verde de acento y el amarillo del logo como detalle. Modos claro y oscuro rehechos (el negro
+  ahora es negro de verdad y el blanco no encandila). Iconos y pantallas de carga de Android e iOS regenerados.
+
+### Mapa público de transparencia
+- Página **«Tu ciudad»** sin cuenta (pestaña en la app y dirección propia `/mapa/`): muestra los problemas que la gente
+  reportó y cómo los atiende el Municipio, con cifras (reportados, en atención, resueltos y tiempo típico) y un mapa.
+- Solo problemas aceptados, uno por problema. La ubicación va redondeada a 50 m y solo se muestra el día: nunca
+  descripciones, fotos ni quién reportó. Nuevas rutas `GET /publico/mapa` y `GET /publico/resumen`.
+
+### Una sola app, dos etapas (piloto y despliegue)
+- El aviso «ya hay muchos reportes en esta zona» y la prioridad automática usan umbrales distintos según la etapa, sin
+  mantener dos apps: en el **piloto**, 3 personas a 50 m; en el **despliegue** en toda la ciudad, 10 personas a 50 m en
+  15 minutos (y en esa ráfaga los problemas de la zona suben solos a prioridad alta). Se cambia con `ETAPA=piloto|despliegue`
+  o el campo `etapa` de `configuracion.json`. El panel (Sistema) muestra la etapa activa.
+
+### Apps más ligeras y endurecidas
+- La app del celular se junta en un solo archivo por pantalla, minificado y ofuscado (sin aplanar el flujo ni inyectar código
+  muerto, para no frenar celulares de gama baja). Android: sin copia de seguridad en la nube ni transferencia de datos, sin
+  depuración y solo conexiones cifradas. iOS: sin excepciones de transporte (solo HTTPS).
+
+### Interfaz
+- Todas las ventanas se cierran igual en cualquier pantalla (una «X» arriba, Esc o tocar fuera); se arregló la ventana de
+  «Mi cuenta», que en algunos navegadores se veía cortada y sin botón para salir. Revisión de todas las pantallas en celular,
+  tableta y computador, en modo claro y oscuro, sin desbordes.
+- Un solo botón **«Agregar foto»** (el de la 5.4) y las demás mejoras de la 5.3 y 5.4.
+- 139 pruebas de Python y 23 de JavaScript.
+
 ## 5.4.0 · 2026-12-09
 
 Segunda vuelta de la revisión del equipo: un reporte más corto y más claro.
