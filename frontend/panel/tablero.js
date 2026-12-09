@@ -2,7 +2,7 @@
 import { graficoAnillo, graficoBarras, graficoColumnas, graficoDias } from "./graficos.js";
 import { api, estado, nombreZona, parametros } from "./datos.js";
 import { barraDeFiltros } from "./filtros.js";
-import { $, NOMBRE_ATENCION, anillo, contar, el, encabezado, num, tarjeta } from "./ui.js";
+import { $, NOMBRE_ATENCION, anillo, contar, duracionLegible, el, encabezado, num, tarjeta } from "./ui.js";
 
 const SEMANA = ["", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 let filtrosUI = null;
@@ -33,6 +33,7 @@ export async function pintarTablero() {
   const semana = [1, 2, 3, 4, 5, 6, 7].map((d) => (s.por_dia_semana || {})[String(d)] || 0);
   const zonas = Object.fromEntries(Object.entries(s.por_zona || {}).map(([k, n]) => [k === "sin_dato" ? "Fuera de las zonas" : nombreZona(Number(k)), n]));
   const dias = el("div"), categorias = el("div"), calidad = el("div"), porZona = el("div"), porHora = el("div"), porSemana = el("div"), atencion = el("div");
+  const gravedad = el("div"), canales = el("div");
   cuerpo.replaceChildren(
     tarjeta(null, el("div", { class: "hero" },
       anillo(Math.min(100, 100 * s.reportes / p.meta_observaciones),
@@ -46,10 +47,12 @@ export async function pintarTablero() {
       kpi("Problemas distintos", s.problemas, s.agrupados ? num(s.agrupados) + " reportes los repiten o confirman" : "sin repetidos"),
       kpi("Aceptados", s.reportes ? Math.round(100 * (porEstado.aceptar || 0) / s.reportes) : null, "de cada 100", (n) => n + " %"),
       kpi("Fotos", s.fotos, s.con_foto + " reportes con foto"), kpi("Puntaje medio", s.puntaje_medio != null ? Math.round(s.puntaje_medio) : null, "de 100"),
-      kpi("Horas hasta resolver", s.horas_hasta_resolver != null ? Math.round(s.horas_hasta_resolver) : null, "promedio del municipio", (n) => n + " h")),
+      kpi("Tiempo hasta resolver", s.horas_hasta_resolver != null ? s.horas_hasta_resolver : null, "promedio del municipio", duracionLegible),
+      kpi("Tiempo para reportar", s.duracion_mediana_s != null ? Math.round(s.duracion_mediana_s) : null, "mediana, de elegir el problema a enviar", (n) => n + " s")),
     el("div", { class: "rejilla dos" }, tarjeta("Reportes por día", dias), tarjeta("Calidad de los reportes", calidad)),
     el("div", { class: "rejilla dos" }, tarjeta("Por zona", porZona), tarjeta("Qué problemas se reportan", categorias)),
     el("div", { class: "rejilla dos" }, tarjeta("A qué hora se reporta", porHora), tarjeta("Qué día de la semana", porSemana)),
+    el("div", { class: "rejilla dos" }, tarjeta("Qué tan grave lo ven las personas", gravedad), tarjeta("Desde dónde reportan", canales)),
     tarjeta("Atención del municipio", atencion));
   graficoDias(dias, s.por_dia);
   graficoAnillo(calidad, s.por_estado, { aceptar: "Aceptados", revisar: "Por revisar", descartar: "Descartados", sin_calcular: "Sin calcular" });
@@ -58,4 +61,6 @@ export async function pintarTablero() {
   graficoColumnas(porHora, horas.map((_, h) => String(h)), horas, "Reportes por hora del día");
   graficoColumnas(porSemana, SEMANA.slice(1), semana, "Reportes por día de la semana");
   graficoBarras(atencion, s.por_atencion, NOMBRE_ATENCION);
+  graficoBarras(gravedad, s.por_gravedad, { "1": "Molesta", "2": "Dificulta el paso", "3": "Es un peligro", sin_dato: "Sin dato (versiones anteriores)" });
+  graficoBarras(canales, s.por_canal, { web: "Navegador", pwa: "Instalada desde el navegador", app: "App de Android/iOS", sin_dato: "Sin dato (versiones anteriores)" });
 }

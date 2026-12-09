@@ -1,4 +1,4 @@
-# Punto de entrada: arma la aplicacion
+"""Punto de entrada: arma la aplicacion."""
 import os
 from contextlib import asynccontextmanager
 
@@ -12,6 +12,7 @@ from backend.errores import instalar_errores
 from backend.registro import configurar_registro, instalar_middleware, registro
 from backend.rutas_admin import router as rutas_admin
 from backend.rutas_auth import router as rutas_auth
+from backend.rutas_compartir import router as rutas_compartir
 from backend.rutas_datos import router as rutas_datos
 from backend.rutas_mapa import router as rutas_mapa
 from backend.rutas_operador import router as rutas_operador
@@ -68,7 +69,7 @@ instalar_middleware(app)
 app.add_middleware(GZipMiddleware, minimum_size=1000)    # respuestas grandes (CSV, listas) viajan comprimidas
 instalar_errores(app)
 
-for router in (rutas_publicas, rutas_auth, rutas_mapa, rutas_datos, rutas_operador, rutas_admin):
+for router in (rutas_publicas, rutas_auth, rutas_compartir, rutas_mapa, rutas_datos, rutas_operador, rutas_admin):
     app.include_router(router, prefix="/api/v1")
 
 # la app del participante (carpeta frontend) se entrega en la direccion principal y el panel en /panel/; va siempre al final

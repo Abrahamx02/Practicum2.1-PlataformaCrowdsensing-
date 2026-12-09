@@ -1,4 +1,4 @@
-# Configuracion del servidor: variables de entorno (.env en tu computador, "Environment" en Render) y configuracion.json
+"""Configuracion del servidor: variables de entorno (.env en tu computador, "Environment" en Render) y configuracion.json."""
 import json
 import logging
 import os
@@ -75,3 +75,7 @@ LIMITE_BYTES_BASE = _entero("LIMITE_BYTES_BASE", CONFIG["capacidad"]["limite_byt
 IDS_CATEGORIAS = [c["id"] for c in CONFIG["categorias"]]
 LIMITES = CONFIG["limites"]
 CUENTAS = CONFIG["cuentas"]
+
+# Solo en la instalacion local con el tunel de Cloudflare (docker compose --profile celulares): direccion de las metricas de
+# cloudflared, de donde se lee la direccion https publica para mostrarla con un QR en el panel. Vacia = sin tunel.
+TUNEL_METRICAS = (os.getenv("TUNEL_METRICAS") or "").strip().rstrip("/")
