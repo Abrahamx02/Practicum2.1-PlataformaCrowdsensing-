@@ -1,42 +1,62 @@
-# Entorno completo en el computador: base de datos con PostGIS + servidor (formulario, panel y API)
-# Uso:  docker compose up --build      (luego abrir http://localhost:8000)
-# Las tablas se crean solas al encender (migraciones automaticas).
-# Para borrar todo y empezar de cero:  docker compose down -v
+# Todo el proyecto en tu computador: base de datos con PostGIS, servidor (app del ciudadano, panel y API) y, si quieres
+# probar con celulares, un tunel HTTPS de Cloudflare (los celulares solo dan el GPS a paginas con HTTPS).
+#
+#   Un clic:      iniciar.cmd (Windows) o ./iniciar.sh (Mac y Linux). Crean el .env con claves nuevas si no existe.
+#   A mano:       docker compose --profile celulares up -d --build      (sin "--profile celulares": sin tunel)
+#   Detener:      docker compose --profile celulares down                (los datos se quedan)
+#   Borrar todo:  docker compose --profile celulares down -v             (borra la base de datos de este computador)
+#
+# Las claves salen del archivo .env (no se sube a GitHub). Para un servidor del Municipio usa despliegue/servidor-propio.
+name: observatorio-loja-local
+
 services:
   db:
     image: postgis/postgis:17-3.5
+    restart: unless-stopped
     environment:
       POSTGRES_USER: mcs
-      POSTGRES_PASSWORD: mcs
+      POSTGRES_PASSWORD: ${CLAVE_BASE:?falta CLAVE_BASE en el archivo .env (usa iniciar.cmd o scripts/crear-env.ps1)}
       POSTGRES_DB: mcs
     ports:
-      - "127.0.0.1:5433:5432"
+      - "127.0.0.1:5433:5432"          # solo desde este computador (para DBeaver o pgAdmin); nunca desde la red
     volumes:
       - datos_db:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U mcs -d mcs"]
       interval: 5s
-      retries: 10
+      retries: 20
 
   servidor:
     build: .
+    restart: unless-stopped
     ports:
       - "127.0.0.1:8000:8000"
     environment:
-      DATABASE_URL: postgresql://mcs:mcs@db:5432/mcs
-      SECRETO_APP: ${SECRETO_APP:?falta SECRETO_APP en el archivo .env (usa scripts/crear-env.ps1)}
+      DATABASE_URL: postgresql://mcs:${CLAVE_BASE}@db:5432/mcs
+      SECRETO_APP: ${SECRETO_APP:?falta SECRETO_APP en el archivo .env (usa iniciar.cmd o scripts/crear-env.ps1)}
       ADMIN_USUARIO: ${ADMIN_USUARIO:-admin}
       ADMIN_CLAVE_INICIAL: ${ADMIN_CLAVE_INICIAL:-}
       MIGRAR_AL_INICIAR: "1"
-      # 0 = no se confia en X-Forwarded-For (lo mas seguro). Pon 1 en el .env SOLO si usas un tunel propio (Cloudflare):
-      # el puerto solo se abre en tu computador (127.0.0.1), asi que ese tunel es el unico "proxy" posible
-      CONFIAR_EN_PROXY: ${CONFIAR_EN_PROXY:-0}
-      # llave gratuita del mapa de fondo (carto.com/basemaps/apikey). Se queda en el servidor; si falta, el mapa usa OpenStreetMap
+      # el puerto solo abre en 127.0.0.1, asi que el unico "proxy" posible es el tunel de abajo: se confia en su cabecera
+      CONFIAR_EN_PROXY: "1"
       CARTO_API_KEY: ${CARTO_API_KEY:-}
       MAPA_RESPALDO_OSM: ${MAPA_RESPALDO_OSM:-1}
+      TUNEL_METRICAS: http://tunel:2000
+    volumes:
+      - ./scripts:/app/scripts:ro      # herramientas de desarrollo (datos de prueba); no van en la imagen
     depends_on:
       db:
         condition: service_healthy
+
+  # Direccion https://<algo>.trycloudflare.com que llega a este computador. Gratis, sin cuenta; cambia en cada arranque.
+  # El panel la muestra con un QR (boton "Celulares"). Solo se enciende con --profile celulares.
+  tunel:
+    image: cloudflare/cloudflared:2026.11.2
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "--metrics", "0.0.0.0:2000", "--url", "http://servidor:8000"]
+    depends_on:
+      - servidor
+    profiles: ["celulares"]
 
 volumes:
   datos_db:
