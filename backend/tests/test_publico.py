@@ -93,6 +93,25 @@ def test_mis_reportes_muestra_calidad_y_atencion(anonimo, operador):
     assert fila["id"] == nuevo and fila["estado"] == "aceptado" and fila["atencion"] == "resuelto"
 
 
+def test_mis_reportes_muestra_lo_que_envio_la_persona_y_sus_fotos(anonimo):
+    codigo, otro = PREFIJO + "veo", PREFIJO + "confirma"
+    nuevo = enviar(anonimo, participante_id=codigo, descripcion="hueco frente a la tienda", fotos_base64=[JPEG_B64, JPEG_B64])
+    enviar(anonimo, participante_id=otro, lat=-3.99311)           # otra persona confirma el mismo problema
+    cabecera = {"x-token-participante": token_de(codigo)}
+    fila = anonimo.get("/api/v1/mis-reportes", params={"participante_id": codigo}, headers=cabecera).json()[0]
+    assert fila["id"] == nuevo and fila["descripcion"] == "hueco frente a la tienda"
+    assert round(fila["lat"], 4) == -3.9931 and fila["precision_m"] == 12.5 and len(fila["fotos_ids"]) == 2
+    assert fila["otras_personas"] == 1
+    assert "prioridad" not in fila and "puntaje_calidad" not in fila      # nada de lo que decide el equipo
+    foto = anonimo.get("/api/v1/mis-reportes/fotos/" + str(fila["fotos_ids"][0]), params={"participante_id": codigo}, headers=cabecera)
+    assert foto.status_code == 200 and foto.content.startswith(b"\xff\xd8")
+    # la foto de un reporte ajeno no se entrega aunque la llave sea valida para el codigo que se pide
+    ajena = anonimo.get("/api/v1/mis-reportes/fotos/" + str(fila["fotos_ids"][0]), params={"participante_id": otro},
+                        headers={"x-token-participante": token_de(otro)})
+    sin_llave = anonimo.get("/api/v1/mis-reportes/fotos/" + str(fila["fotos_ids"][0]), params={"participante_id": codigo})
+    assert ajena.status_code == 404 and sin_llave.status_code == 403
+
+
 def test_mis_reportes_sin_la_llave_correcta_no_se_ven(anonimo):
     enviar(anonimo, participante_id=PREFIJO + "privado")
     sin = anonimo.get("/api/v1/mis-reportes", params={"participante_id": PREFIJO + "privado"})

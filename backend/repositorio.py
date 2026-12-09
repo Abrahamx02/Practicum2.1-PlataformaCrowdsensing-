@@ -357,7 +357,6 @@ def estadisticas(con, f: Filtros):
     general["por_zona"] = agrupar("r.zona_id")
     general["por_hora"] = agrupar("extract(hour FROM " + local + ")::int")
     general["por_dia_semana"] = agrupar("extract(isodow FROM " + local + ")::int")
-    general["por_gravedad"] = agrupar("r.gravedad")
     general["por_canal"] = agrupar("r.canal")
     general["duracion_mediana_s"] = cur.execute("SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY r.duracion_s)::float AS m " + base +
                                                 (" AND " if where else " WHERE ") + "r.duracion_s IS NOT NULL", valores).fetchone()["m"]
@@ -696,7 +695,6 @@ def resumen_incidencias(con, f: Filtros):
         "count(*) FILTER (WHERE r.estado_atencion = 'no_procede') AS no_procede, "
         "count(*) FILTER (WHERE r.prioridad = 'alta' AND r.estado_atencion IN ('nuevo', 'en_atencion')) AS alta_abiertos, "
         "count(*) FILTER (WHERE r.recibido_en >= now() - interval '24 hours') AS ultimas_24h, "
-        "count(*) FILTER (WHERE r.gravedad = 3 AND r.estado_atencion IN ('nuevo', 'en_atencion')) AS peligro_abiertos, "
         "coalesce(sum(" + CONFIRMACIONES + "), 0)::int AS confirmaciones, "
         "avg(extract(epoch FROM r.atencion_actualizada_en - r.recibido_en) / 3600) FILTER (WHERE r.estado_atencion = 'resuelto')::float "
         "AS horas_hasta_resolver " + base, valores).fetchone()
@@ -712,9 +710,21 @@ def resumen_incidencias(con, f: Filtros):
 
 # ---------- encuesta de experiencia ----------
 def mis_reportes(con, participante_id, limite=50):
+    """Lo que la persona puede ver de lo que ella misma envio: su texto, su punto, sus fotos (por id) y cuantas personas
+    mas reportaron el mismo problema. Nada del equipo (notas, prioridad, puntaje) sale de aqui."""
     return con.cursor(row_factory=dict_row).execute(
-        "SELECT id, categoria, recibido_en, estado_calidad, motivo_calidad, estado_atencion, num_fotos, principal_id FROM reportes "
-        "WHERE participante_id = %s ORDER BY id DESC LIMIT %s", (participante_id, limite)).fetchall()
+        "SELECT r.id, r.categoria, r.recibido_en, r.fecha_dispositivo, r.estado_calidad, r.motivo_calidad, r.estado_atencion, "
+        "r.atencion_actualizada_en, r.num_fotos, r.principal_id, r.descripcion, r.lat, r.lon, r.precision_m, r.ubicacion_ajustada, "
+        "coalesce((SELECT array_agg(f.id ORDER BY f.orden) FROM fotos f WHERE f.reporte_id = r.id), '{}') AS fotos_ids, "
+        "(SELECT count(*) FROM reportes o WHERE coalesce(o.principal_id, o.id) = coalesce(r.principal_id, r.id) "
+        " AND o.participante_id <> r.participante_id AND o.estado_calidad IS DISTINCT FROM 'descartar')::int AS otras_personas "
+        "FROM reportes r WHERE r.participante_id = %s ORDER BY r.id DESC LIMIT %s", (participante_id, limite)).fetchall()
+
+
+def foto_de_participante(con, foto_id, participante_id):
+    """La foto solo se entrega si es de un reporte de ese participante"""
+    return con.execute("SELECT f.datos, f.clave_objeto FROM fotos f JOIN reportes r ON r.id = f.reporte_id "
+                       "WHERE f.id = %s AND r.participante_id = %s", (foto_id, participante_id)).fetchone()
 
 
 def guardar_encuesta(con, datos):

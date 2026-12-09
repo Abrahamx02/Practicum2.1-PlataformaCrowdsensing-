@@ -154,8 +154,26 @@ def mis_reportes(request: Request, respuesta: Response, participante_id: str = Q
             consejos.append("El equipo lo va a revisar.")
         salida.append({"id": f["id"], "categoria": f["categoria"], "recibido_en": f["recibido_en"], "fotos": f["num_fotos"],
                        "estado": ESTADOS_SIMPLES.get(f["estado_calidad"], "recibido"), "atencion": f["estado_atencion"],
-                       "consejos": consejos})
+                       "consejos": consejos, "descripcion": f["descripcion"], "fecha": f["fecha_dispositivo"],
+                       "atencion_actualizada_en": f["atencion_actualizada_en"], "lat": f["lat"], "lon": f["lon"],
+                       "precision_m": f["precision_m"], "ajustada": f["ubicacion_ajustada"], "fotos_ids": f["fotos_ids"],
+                       "otras_personas": f["otras_personas"], "confirma": f["principal_id"] is not None})
     return salida
+
+
+@router.get("/mis-reportes/fotos/{foto_id}", tags=["Participante"])
+def mi_foto(request: Request, foto_id: int = Path(ge=1, le=2147483647), participante_id: str = Query(pattern=PATRON_CODIGO),
+            x_token_participante: Optional[str] = Header(default=None, pattern=PATRON_TOKEN)):
+    """La persona ve las fotos de sus propios reportes (con la llave de su celular); las de otros, nunca."""
+    if not limite_consultas.permitir(ip_del_cliente(request)):
+        raise HTTPException(status_code=429, detail="Demasiadas consultas seguidas. Espera un minuto.")
+    with conexion() as con:
+        _exigir_dueno(con, participante_id, x_token_participante)
+        fila = repositorio.foto_de_participante(con, foto_id, participante_id)
+    if fila is None:
+        raise HTTPException(status_code=404, detail="No existe esa foto")
+    return Response(content=almacen.leer(fila[0], fila[1]), media_type="image/jpeg", headers={
+        "Cache-Control": "private, no-store", "Content-Security-Policy": "default-src 'none'; sandbox"})
 
 
 @router.delete("/mis-datos/{participante_id}", tags=["Participante"])
