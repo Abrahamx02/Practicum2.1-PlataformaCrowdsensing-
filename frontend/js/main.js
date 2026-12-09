@@ -217,14 +217,13 @@ function agregarFoto() {
       el("button", { type: "button", class: "opcion-menu", onclick: () => elegir("camara-foto") }, icono("camara"), "Tomar foto"),
       el("button", { type: "button", class: "opcion-menu", onclick: () => elegir("archivo-foto") }, icono("foto-mas"), "Elegir de la galería"),
       el("button", { type: "button", class: "boton boton-texto", text: "Cancelar", onclick: () => menu.close() }))));
-  menu.addEventListener("click", (e) => { if (e.target === menu) menu.close(); });   // tocar fuera cierra
   menu.showModal();
 }
 
 async function elegirFoto(evento) {
   const archivos = Array.from(evento.target.files || []);
   evento.target.value = "";
-  if (!archivos.length) return;
+  if (!archivos.length || $("boton-foto").classList.contains("cargando")) return;   // una tanda a la vez: no pasarse de 5
   mostrarAlerta("error-paso-1", "");
   const libres = maxFotos() - estado.fotos.length;
   if (archivos.length > libres) mostrarAlerta("error-paso-1", "Solo caben " + maxFotos() + " fotos por reporte; se agregaron las primeras " + libres + ".");
@@ -460,6 +459,7 @@ async function continuarPaso2() {
     estado.fotos.length ? el("div", { class: "resumen-fotos" }, ...estado.fotos.map((f, i) => el("img", { src: f.urlVistaPrevia, alt: "Foto " + (i + 1) }))) : null,
   ].filter(Boolean));     // replaceChildren escribiria "null" como texto
   mostrarAlerta("aviso-similar", "");
+  mostrarAlerta("aviso-zona", "");
   mostrarAlerta("error-paso-3", "");
   mostrarPaso(3);
   if (navigator.onLine) {
@@ -470,11 +470,21 @@ async function continuarPaso2() {
         const donde = r.mas_cercano_m < 5 ? "en este mismo punto" : "a unos " + r.mas_cercano_m + " m de aquí";
         mostrarAlerta("aviso-similar", "Este problema ya está reportado " + donde + ya +
                       " y aún no se resuelve. Si es el mismo, envíalo igual: tu reporte lo confirma y ayuda a que se atienda antes.");
+      } else if (r.zona && r.zona.concurrida) {
+        // los umbrales los decide el servidor segun la etapa (piloto o despliegue): la app es la misma
+        mostrarAlerta("aviso-zona", "Ya hay muchos reportes en esta zona: " + r.zona.personas + " personas a menos de " + r.zona.radio_m +
+                      " m " + textoDeMinutos(r.zona.minutos) + ". ¿Es un problema distinto? Si es el mismo, envíalo igual: suma como confirmación.");
       }
     } catch (e) {
       // el aviso es opcional: si falla, se ignora
     }
   }
+}
+
+function textoDeMinutos(m) {
+  if (m < 60) return "en los últimos " + m + " minutos";
+  if (m < 1440) return "en las últimas " + Math.round(m / 60) + " horas";
+  return "en los últimos " + Math.round(m / 1440) + " días";
 }
 
 function armarReporte() {
@@ -595,8 +605,25 @@ const minimapa = crearMinimapa($("minimapa"), (c) => {
 
 // ---------- pestañas: Reportar / Mis reportes / Ayuda ----------
 let participante = null;
+let transparencia = null;
+async function mostrarCiudad() {
+  if (!transparencia) {
+    const { crearTransparencia } = await import("./transparencia.js");    // se carga solo si la persona abre la pestaña
+    transparencia = crearTransparencia(estado.config);
+    $("vista-ciudad").replaceChildren(transparencia.elemento);
+  }
+  transparencia.mostrar();
+}
+
+// la pestaña «Ciudad» aparece solo si el servidor tiene encendido el mapa publico
+function pestanaCiudad() {
+  const activo = Boolean(estado.config && estado.config.mapa_publico && estado.config.mapa_publico.activo);
+  $("pestana-ciudad").hidden = !activo;
+}
+
 function irA(vista) {
-  for (const nombre of ["reportar", "mis", "ayuda"]) $("vista-" + nombre).hidden = nombre !== vista;
+  for (const nombre of ["reportar", "ciudad", "mis", "ayuda"]) $("vista-" + nombre).hidden = nombre !== vista;
+  if (vista === "ciudad") mostrarCiudad(); else if (transparencia) transparencia.ocultar();
   document.querySelectorAll(".pestanas button").forEach((b) => b.toggleAttribute("aria-current", b.dataset.vista === vista));
   document.querySelectorAll(".pestanas button").forEach((b) => { if (b.dataset.vista === vista) b.setAttribute("aria-current", "page"); });
   if (vista === "mis") identidadLista.then(() => participante.cargarMisReportes());
@@ -655,12 +682,14 @@ async function iniciar() {
     else if (estado.pasoActual === 2 && !$("paso-2").hidden && !(estado.ubicacion && estado.ubicacion.ajustada)) entrarAlPaso2();
   });
 
-  if ("serviceWorker" in navigator) {
+  // El service worker es solo para la web (PWA). En las apps Android/iOS (Capacitor) los archivos ya viven en el celular.
+  if ("serviceWorker" in navigator && !window.Capacitor && location.protocol === "https:" && location.hostname !== "localhost") {
     navigator.serviceWorker.register("sw.js").catch(() => { /* la app funciona igual sin service worker */ });
   }
 
   if (hayConsentimiento()) mostrarPaso(1); else mostrarBienvenida();
   await cargarConfiguracion();
+  pestanaCiudad();
   dibujarCategorias();
   dibujarFotos();
   if (!hayConsentimiento() && !$("zona-formulario").hidden) mostrarBienvenida();   // cambio la version del aviso

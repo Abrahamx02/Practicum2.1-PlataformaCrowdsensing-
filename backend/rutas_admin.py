@@ -286,7 +286,11 @@ def servidor(usuario=Depends(requiere("gestionar_sistema"))):
         migraciones = con.execute("SELECT count(*) FROM migraciones").fetchone()[0]
         tablas = con.execute("SELECT (SELECT count(*) FROM reportes), (SELECT count(*) FROM fotos), (SELECT count(*) FROM encuestas), "
                              "(SELECT count(*) FROM usuarios), (SELECT count(*) FROM zonas)").fetchone()
-    return {"version": CONFIG["version_api"], "hora_servidor": datetime.now(timezone.utc).isoformat(), "base_de_datos": "ok",
+    zc = CONFIG["zona_concurrida"]
+    return {"version": CONFIG["version_api"], "etapa": CONFIG["etapa"],
+            "etapa_detalle": "aviso de zona concurrida con " + str(zc["minimo"]) + " personas a " + str(zc["radio_m"]) + " m en " + str(zc["minutos"]) + " min"
+                             + ("; sube a alta" if zc.get("subir_a_alta") else ""),
+            "hora_servidor": datetime.now(timezone.utc).isoformat(), "base_de_datos": "ok",
             "postgresql": version_pg, "postgis": postgis, "migraciones": migraciones, "python": platform.python_version(),
             "entorno": "Docker" if os.path.exists("/.dockerenv") else "Servidor o equipo local", "cache": "Redis" if cache.usa_redis() else "memoria",
             "almacen_fotos": "S3" if almacen.usa_s3() else "base de datos",

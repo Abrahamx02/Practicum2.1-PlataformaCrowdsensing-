@@ -177,3 +177,35 @@ def test_valores_de_contexto_fuera_de_rango_se_rechazan(anonimo):
     from backend.tests.conftest import reporte
     for malo in ({"gravedad": 4}, {"gravedad": 0}, {"canal": "telegrama"}, {"duracion_s": -1}, {"version_app": "<script>"}):
         assert anonimo.post("/api/v1/reportes", json=reporte(**malo)).status_code == 422, malo
+
+
+def test_la_etapa_cambia_solo_los_umbrales():
+    import copy
+    from backend.config import CONFIG, aplicar_etapa
+    base = copy.deepcopy(CONFIG)
+    despliegue = aplicar_etapa(copy.deepcopy(base), "despliegue")
+    assert despliegue["etapa"] == "despliegue" and despliegue["zona_concurrida"]["minimo"] == 10 and despliegue["zona_concurrida"]["minutos"] == 15
+    assert despliegue["incidencias"]["prioridad_alta_desde_confirmaciones"] == 10
+    assert despliegue["incidencias"]["agrupar_distancia_m"] == base["incidencias"]["agrupar_distancia_m"]   # lo demas se queda
+    assert despliegue["categorias"] == base["categorias"]
+    assert aplicar_etapa(copy.deepcopy(base), "inventada")["etapa"] == "piloto"
+
+
+def test_aviso_de_zona_concurrida_antes_de_enviar(anonimo):
+    # piloto: 3 personas distintas a menos de 50 m (cualquier tipo) ya cuentan como zona concurrida
+    for k, tipo in enumerate(["bache", "basura", "agua"]):
+        enviar(anonimo, lat=-3.9850 + 0.0001 * k, lon=-79.1990, categoria=tipo, participante_id=PREFIJO + "zona" + str(k))
+    r = anonimo.get("/api/v1/reportes/similares", params={"lat": -3.9851, "lon": -79.1990, "categoria": "veredas"}).json()
+    assert r["zona"]["concurrida"] is True and r["zona"]["personas"] == 3 and r["zona"]["radio_m"] == 50
+    lejos = anonimo.get("/api/v1/reportes/similares", params={"lat": -3.9950, "lon": -79.1990, "categoria": "veredas"}).json()
+    assert lejos["zona"]["concurrida"] is False
+
+
+def test_rafaga_de_reportes_sube_a_alta_en_despliegue(anonimo, visual, monkeypatch):
+    monkeypatch.setitem(repositorio.ZONA_CONCURRIDA, "subir_a_alta", True)
+    monkeypatch.setitem(repositorio.ZONA_CONCURRIDA, "minutos", 15)
+    monkeypatch.setitem(repositorio.ZONA_CONCURRIDA, "minimo", 4)
+    ids = [enviar(anonimo, lat=-3.9870 + 0.0001 * k, lon=-79.1960, categoria=t, participante_id=PREFIJO + "rafaga" + str(k),
+                  fecha_dispositivo=(ahora() - timedelta(minutes=8 - k)).isoformat())
+           for k, t in enumerate(["bache", "basura", "agua", "veredas"])]
+    assert leer(visual, ids[0])["prioridad"] == "alta"

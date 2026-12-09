@@ -174,7 +174,7 @@ async function servidor(caja) {
       } catch (e) { aviso(e.message, "error"); }
     }) }, icono("refrescar"), "Probar el mapa ahora");
     caja.replaceChildren(el("div", { class: "rejilla dos" },
-      tarjeta("Estado del servidor", el("table", { class: "tabla-simple" }, el("tbody", {}, fila("Versión", "v" + s.version),
+      tarjeta("Estado del servidor", el("table", { class: "tabla-simple" }, el("tbody", {}, fila("Versión", "v" + s.version), fila("Etapa", (s.etapa === "despliegue" ? "Despliegue en la ciudad" : "Piloto") + (s.etapa_detalle ? " · " + s.etapa_detalle : "")),
         fila("Base de datos", "PostgreSQL " + s.postgresql + " con PostGIS " + s.postgis), fila("Migraciones aplicadas", String(s.migraciones)),
         fila("Entorno", s.entorno + " · Python " + s.python), fila("Caché y límites", s.cache === "Redis" ? "Redis (compartido entre servidores)" : "Memoria de este servidor"),
         fila("Fotos guardadas en", s.almacen_fotos), fila("Hora del servidor", fechaLarga(s.hora_servidor)),

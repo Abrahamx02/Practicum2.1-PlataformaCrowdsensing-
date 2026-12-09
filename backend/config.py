@@ -14,6 +14,25 @@ with open(os.path.join(RAIZ, "configuracion.json"), encoding="utf-8") as archivo
     CONFIG = json.load(archivo)
 
 
+def aplicar_etapa(config, etapa=None):
+    """Mezcla los umbrales de la etapa activa (piloto o despliegue) sobre la configuracion. Una sola app y un solo archivo:
+    la etapa sale de la variable ETAPA o del campo "etapa" de configuracion.json."""
+    etapa = (etapa or os.getenv("ETAPA") or config.get("etapa") or "piloto").strip().lower()
+    if etapa not in config.get("etapas", {}):
+        logging.getLogger("mcs").warning("Etapa desconocida %r: se usa 'piloto'", etapa)
+        etapa = "piloto"
+    for clave, valores in config["etapas"][etapa].items():
+        if isinstance(valores, dict) and isinstance(config.get(clave), dict):
+            config[clave] = {**config[clave], **valores}
+        else:
+            config[clave] = valores
+    config["etapa"] = etapa
+    return config
+
+
+aplicar_etapa(CONFIG)
+
+
 def _entero(nombre, defecto):
     try:
         return int(os.getenv(nombre, defecto))
