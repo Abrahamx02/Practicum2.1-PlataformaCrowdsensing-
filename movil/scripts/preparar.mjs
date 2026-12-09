@@ -13,7 +13,9 @@ const origen = join(aqui, "..", "frontend");
 const destino = join(aqui, "www");
 const servidor = (process.env.MCS_SERVIDOR || "").trim().replace(/\/+$/, "");
 
-if (!/^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(servidor)) {
+// En produccion el servidor es HTTPS; se permite http://127.0.0.1 o http://localhost solo para probar la compilacion en tu equipo.
+const esLocal = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(servidor);
+if (!/^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(servidor) && !esLocal) {
   console.error("Falta MCS_SERVIDOR con la direccion HTTPS del servidor, por ejemplo: MCS_SERVIDOR=https://mcs-loja.onrender.com");
   process.exit(1);
 }
@@ -35,3 +37,10 @@ writeFileSync(html, texto);
 
 if (!existsSync(join(destino, "js", "main.js"))) { console.error("No se copio la app"); process.exit(1); }
 console.log("Listo: movil/www apunta a " + servidor);
+
+// Endurecer (minificar + ofuscar) salvo que se pida lo contrario (MCS_SIN_ENDURECER=1 para depurar)
+if (process.env.MCS_SIN_ENDURECER !== "1") {
+  const { spawnSync } = await import("node:child_process");
+  const r = spawnSync(process.execPath, [join(aqui, "scripts", "endurecer.mjs"), destino], { stdio: "inherit" });
+  if (r.status !== 0) { console.error("Fallo el endurecimiento"); process.exit(1); }
+}
