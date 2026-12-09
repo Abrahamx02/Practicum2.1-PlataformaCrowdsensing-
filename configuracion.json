@@ -1,53 +1,53 @@
 {
-  "version_api": "5.4.0",
+  "version_api": "6.0.0",
   "categorias": [
     {
       "id": "bache",
       "nombre": "Bache o vía dañada",
       "ayuda": "Huecos o asfalto roto",
-      "color": "#E4572E",
+      "color": "#E8590C",
       "atiende": "Obras públicas"
     },
     {
       "id": "luminaria_danada",
       "nombre": "Alumbrado público",
       "ayuda": "Foco apagado o que parpadea",
-      "color": "#C98A00",
+      "color": "#C99400",
       "atiende": "Empresa eléctrica"
     },
     {
       "id": "basura",
       "nombre": "Basura o escombros",
       "ayuda": "Acumulada en la calle",
-      "color": "#2E9447",
+      "color": "#28A050",
       "atiende": "Gestión ambiental"
     },
     {
       "id": "agua",
       "nombre": "Agua y alcantarillado",
       "ayuda": "Fugas o alcantarillas sin tapa",
-      "color": "#1F7AE0",
+      "color": "#007AFF",
       "atiende": "Agua potable y alcantarillado"
     },
     {
       "id": "veredas",
       "nombre": "Veredas y accesibilidad",
       "ayuda": "Aceras rotas u obstruidas",
-      "color": "#8A5CF6",
+      "color": "#A550D8",
       "atiende": "Obras públicas"
     },
     {
       "id": "transito",
       "nombre": "Señales y semáforos",
       "ayuda": "Semáforo o señal dañada",
-      "color": "#D6336C",
+      "color": "#FF2D55",
       "atiende": "Movilidad y tránsito"
     },
     {
       "id": "otro",
       "nombre": "Otro",
       "ayuda": "Cuéntanos qué pasa",
-      "color": "#6B7280",
+      "color": "#8E8E93",
       "atiende": ""
     }
   ],
@@ -204,5 +204,56 @@
     "alta_desde": 6,
     "nota": "La prioridad automática sale de cuántos reportes abiertos (de cualquier tipo, sin contar los descartados) hay a menos de radio_m metros en una ventana de dias días alrededor del reporte: 1 o 2 → baja, desde media_desde → media, desde alta_desde → alta. Solo sube, nunca baja sola, y no toca los problemas cuya prioridad ya cambió una persona del municipio. Además, un problema confirmado por prioridad_alta_desde_confirmaciones personas sube a alta."
   },
-  "nota_gravedad": "Desde la versión 5.4 la app ya no pide la gravedad (era un paso de más). Estos textos solo sirven para mostrar los reportes de las versiones 5.2 y 5.3 que la tienen."
+  "etapa": "piloto",
+  "nota_etapa": "Una sola app para todo. La etapa activa (aquí o con la variable de entorno ETAPA=piloto|despliegue) cambia solo estos umbrales; el resto de la configuración es igual. En el piloto hay pocas personas: 3 reportes juntos ya dicen algo. En el despliegue en toda la ciudad entran muchos más, así que los umbrales suben.",
+  "etapas": {
+    "piloto": {
+      "zona_concurrida": {
+        "radio_m": 50,
+        "minutos": 10080,
+        "minimo": 3,
+        "subir_a_alta": false
+      },
+      "prioridad": {
+        "radio_m": 150,
+        "dias": 14,
+        "media_desde": 3,
+        "alta_desde": 6
+      },
+      "incidencias": {
+        "prioridad_alta_desde_confirmaciones": 3
+      }
+    },
+    "despliegue": {
+      "zona_concurrida": {
+        "radio_m": 50,
+        "minutos": 15,
+        "minimo": 10,
+        "subir_a_alta": true
+      },
+      "prioridad": {
+        "radio_m": 150,
+        "dias": 7,
+        "media_desde": 10,
+        "alta_desde": 25
+      },
+      "incidencias": {
+        "prioridad_alta_desde_confirmaciones": 10
+      }
+    }
+  },
+  "nota_zona_concurrida": "Antes de enviar, si a menos de radio_m metros hay minimo o más reportes de personas distintas en los últimos minutos (sin contar los descartados), la app avisa: «Ya hay muchos reportes en esta zona». Se puede enviar igual. Con subir_a_alta, al llegar a ese número los problemas abiertos de ese punto suben solos a prioridad alta (una ráfaga de reportes suele ser algo urgente).",
+  "nota_gravedad": "Desde la versión 5.4 la app ya no pide la gravedad (era un paso de más). Estos textos solo sirven para mostrar los reportes de las versiones 5.2 y 5.3 que la tienen.",
+  "mapa_publico": {
+    "activo": true,
+    "dias": 90,
+    "dias_opciones": [
+      30,
+      90,
+      365
+    ],
+    "redondeo_m": 50,
+    "maximo_puntos": 2500,
+    "nota": "Mapa de transparencia sin cuenta (/mapa y pestaña «Ciudad» en la app): solo problemas aceptados, un punto por problema, ubicación redondeada a redondeo_m metros y solo la fecha. Nada de descripciones, fotos ni participantes."
+  }
 }

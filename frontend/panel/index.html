@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#f5f3ec">
+  <meta name="theme-color" content="#f2f2f5">
   <meta name="robots" content="noindex, nofollow">
-  <title>Panel del equipo · Observatorio Loja</title>
+  <title>Panel del equipo · Urbánica</title>
   <link rel="icon" type="image/svg+xml" href="../logo-marca.svg">
   <link rel="stylesheet" href="../css/estilo.css">
   <link rel="stylesheet" href="../css/panel.css">
@@ -16,11 +16,11 @@
   <header class="barra">
     <div class="barra-interior">
       <svg class="marca" viewBox="0 0 64 64" aria-hidden="true">
-        <path class="m-pin" d="M32 60C20 47 11 37 11 26.5a21 21 0 0 1 42 0C53 37 44 47 32 60Z"/>
-        <rect class="m-hueco" x="20.5" y="14.5" width="10" height="10" rx="2.2"/><rect class="m-hueco" x="33.5" y="14.5" width="10" height="10" rx="2.2"/>
-        <rect class="m-hueco" x="20.5" y="27.5" width="10" height="10" rx="2.2"/><circle class="m-punto" cx="38.5" cy="32.5" r="5.6"/>
+        <defs><linearGradient id="ug-marca" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1db882"/><stop offset="1" stop-color="#0a7a58"/></linearGradient></defs>
+        <rect width="64" height="64" rx="14.3" fill="url(#ug-marca)"/>
+        <path fill="#fff" d="M15 9.5H25V36.5A7 7 0 0 0 39 36.5V23.5H49V36.5A17 17 0 0 1 15 36.5Z"/><circle class="m-punto" cx="32" cy="19.5" r="4.6" fill="#ffc21a"/>
       </svg>
-      <div class="titulos"><strong>Observatorio Loja</strong><span>Panel del equipo</span></div>
+      <div class="titulos"><strong>Urbánica</strong><span>Panel del equipo</span></div>
       <div class="barra-acciones" id="acciones" hidden></div>
     </div>
   </header>
@@ -30,9 +30,9 @@
 
     <section class="tarjeta acceso" id="acceso" aria-labelledby="titulo-acceso" hidden>
       <svg class="sello-login" viewBox="0 0 64 64" aria-hidden="true">
-        <path class="m-pin" d="M32 60C20 47 11 37 11 26.5a21 21 0 0 1 42 0C53 37 44 47 32 60Z"/>
-        <rect class="m-hueco" x="20.5" y="14.5" width="10" height="10" rx="2.2"/><rect class="m-hueco" x="33.5" y="14.5" width="10" height="10" rx="2.2"/>
-        <rect class="m-hueco" x="20.5" y="27.5" width="10" height="10" rx="2.2"/><circle class="m-punto" cx="38.5" cy="32.5" r="5.6"/>
+        <defs><linearGradient id="ug-sello-login" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1db882"/><stop offset="1" stop-color="#0a7a58"/></linearGradient></defs>
+        <rect width="64" height="64" rx="14.3" fill="url(#ug-sello-login)"/>
+        <path fill="#fff" d="M15 9.5H25V36.5A7 7 0 0 0 39 36.5V23.5H49V36.5A17 17 0 0 1 15 36.5Z"/><circle class="m-punto" cx="32" cy="19.5" r="4.6" fill="#ffc21a"/>
       </svg>
       <h1 class="paso-titulo" id="titulo-acceso">Panel del equipo</h1>
       <p class="paso-ayuda">Entra con tu usuario y tu contraseña.</p>

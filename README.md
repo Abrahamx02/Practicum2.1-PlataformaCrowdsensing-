@@ -1,6 +1,8 @@
-# Observatorio Loja
+# Urbánica
 
-![Pruebas](https://github.com/Abrahamx02/Practicum2.1-PlataformaCrowdsensing-/actions/workflows/ci.yml/badge.svg) ![Versión](https://img.shields.io/badge/versi%C3%B3n-5.4.0-0e2f33) ![Python](https://img.shields.io/badge/python-3.12-0e2f33)
+**Urbánica** — plataforma de reportes ciudadanos para Loja (beta 6.0.0).
+
+![Pruebas](https://github.com/Abrahamx02/Practicum2.1-PlataformaCrowdsensing-/actions/workflows/ci.yml/badge.svg) ![Versión](https://img.shields.io/badge/versi%C3%B3n-6.0.0--beta-0a7a58) ![Python](https://img.shields.io/badge/python-3.12-0a7a58)
 
 Plataforma de *mobile crowdsensing* para la ciudad de Loja (Prácticum 2.1, UTPL). Una persona ve un bache, un foco apagado o
 basura acumulada, lo reporta desde el celular en menos de un minuto y el reporte llega con su ubicación GPS. El servidor
@@ -72,7 +74,7 @@ archivo, el recorrido de un reporte y cómo hacer los cambios más comunes.
 ```
 python -m venv venv && venv\Scripts\activate          (Mac/Linux: source venv/bin/activate)
 pip install -r requirements-local.txt
-python -m pytest -q        135 pruebas del servidor (necesita una base PostgreSQL + PostGIS de pruebas)
+python -m pytest -q        139 pruebas del servidor (necesita una base PostgreSQL + PostGIS de pruebas)
 npm test                   23 pruebas del JavaScript de la app
 ```
 

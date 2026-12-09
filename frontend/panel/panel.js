@@ -136,7 +136,7 @@ function dibujarQr(matriz) {
   let ruta = "";
   matriz.forEach((fila, y) => fila.forEach((c, x) => { if (c) ruta += "M" + (x + borde) + " " + (y + borde) + "h1v1h-1z"; }));
   const puntos = document.createElementNS(SVG, "path");
-  puntos.setAttribute("d", ruta); puntos.setAttribute("fill", "#0e2f33");
+  puntos.setAttribute("d", ruta); puntos.setAttribute("fill", "#1d1d1f");
   dibujo.append(puntos);
   return dibujo;
 }

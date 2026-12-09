@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#f5f3ec">
+  <meta name="theme-color" content="#f2f2f5">
   <meta name="color-scheme" content="light dark">
   <meta name="description" content="Reporta problemas de la ciudad de Loja desde tu celular: baches, alumbrado, basura y más. Proyecto de investigación de la UTPL.">
-  <title>Observatorio Loja · Reporta lo que ves</title>
+  <title>Urbánica · Reporta lo que ves en Loja</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="logo-marca.svg">
   <link rel="icon" type="image/png" href="icono-192.png">
@@ -19,13 +19,13 @@
   <header class="barra">
     <div class="barra-interior">
       <svg class="marca" viewBox="0 0 64 64" aria-hidden="true">
-        <path class="m-pin" d="M32 60C20 47 11 37 11 26.5a21 21 0 0 1 42 0C53 37 44 47 32 60Z"/>
-        <rect class="m-hueco" x="20.5" y="14.5" width="10" height="10" rx="2.2"/><rect class="m-hueco" x="33.5" y="14.5" width="10" height="10" rx="2.2"/>
-        <rect class="m-hueco" x="20.5" y="27.5" width="10" height="10" rx="2.2"/><circle class="m-punto" cx="38.5" cy="32.5" r="5.6"/>
+        <defs><linearGradient id="ug-marca" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1db882"/><stop offset="1" stop-color="#0a7a58"/></linearGradient></defs>
+        <rect width="64" height="64" rx="14.3" fill="url(#ug-marca)"/>
+        <path fill="#fff" d="M15 9.5H25V36.5A7 7 0 0 0 39 36.5V23.5H49V36.5A17 17 0 0 1 15 36.5Z"/><circle class="m-punto" cx="32" cy="19.5" r="4.6" fill="#ffc21a"/>
       </svg>
       <div class="titulos">
-        <strong>Observatorio Loja</strong>
-        <span>Reportes ciudadanos</span>
+        <strong>Urbánica</strong>
+        <span>Loja · reportes ciudadanos</span>
       </div>
       <button type="button" id="estado-red" class="estado-red" aria-live="polite" hidden>
         <span class="punto"></span><span id="estado-red-texto">Sin conexión</span>
@@ -137,6 +137,7 @@
 
         <div class="resumen" id="resumen"></div>
         <div class="alerta" id="aviso-similar" hidden><svg class="icono"><use href="/iconos.svg#i-enlace"/></svg><p></p></div>
+        <div class="alerta aviso" id="aviso-zona" role="status" hidden><svg class="icono"><use href="/iconos.svg#i-gente"/></svg><p></p></div>
         <p class="paso-ayuda nota sin-nombre"><svg class="icono"><use href="/iconos.svg#i-escudo"/></svg>Se envía sin tu nombre. <button type="button" class="boton-enlace" id="ver-privacidad">Privacidad</button></p>
 
         <div class="alerta error" id="error-paso-3" role="alert" hidden><svg class="icono"><use href="/iconos.svg#i-alerta"/></svg><p></p></div>
@@ -157,12 +158,14 @@
       <button type="button" class="boton boton-texto" id="ir-encuesta">¿Cómo te fue? Cuéntanos en 30 segundos</button>
     </section>
     </div>
+    <div class="vista" id="vista-ciudad" hidden></div>
     <div class="vista" id="vista-mis" hidden></div>
     <div class="vista" id="vista-ayuda" hidden></div>
   </main>
 
   <nav class="pestanas" aria-label="Secciones"><div>
     <button type="button" data-vista="reportar" aria-current="page"><svg class="icono"><use href="/iconos.svg#i-reportar"/></svg>Reportar</button>
+    <button type="button" data-vista="ciudad" id="pestana-ciudad" hidden><svg class="icono"><use href="/iconos.svg#i-mapa"/></svg>Ciudad</button>
     <button type="button" data-vista="mis"><svg class="icono"><use href="/iconos.svg#i-lista"/></svg>Mis reportes<span class="insignia" id="insignia-mis" hidden></span></button>
     <button type="button" data-vista="ayuda"><svg class="icono"><use href="/iconos.svg#i-ayuda"/></svg>Ayuda</button>
   </div></nav>

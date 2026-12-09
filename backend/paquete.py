@@ -195,7 +195,7 @@ def construir_zip(filas, publico=False, fotos=None):
     for trozo in iter(lambda: temporal.read(1 << 20), b""):
         huella.update(trozo)
     temporal.seek(0)
-    return temporal, "observatorio_loja_" + sello + ".zip", huella.hexdigest(), {"reportes": n_filas, "fotos": n_fotos}
+    return temporal, "urbanica_" + sello + ".zip", huella.hexdigest(), {"reportes": n_filas, "fotos": n_fotos}
 
 
 def leer_por_partes(archivo, trozo=1 << 16):

@@ -13,7 +13,7 @@ try { Start-Transcript -Path (Join-Path $raiz "ultimo-inicio.log") -Force | Out-
 function Titulo($texto) { Write-Host ""; Write-Host "== $texto" -ForegroundColor Cyan }
 function Fin($codigo) { try { Stop-Transcript | Out-Null } catch { }; if (-not $SinPausa) { Read-Host "Enter para cerrar esta ventana (el sistema sigue encendido)" | Out-Null }; exit $codigo }
 
-Titulo "Observatorio Loja: encendiendo en este computador"
+Titulo "Urbánica: encendiendo en este computador"
 
 # 1. Docker
 if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
@@ -74,6 +74,7 @@ if (-not $SinTunel) {
 Titulo "Listo"
 Write-Host "App del ciudadano (este computador):  http://localhost:8000"
 Write-Host "Panel del equipo:                     http://localhost:8000/panel/"
+Write-Host "Mapa público de transparencia:        http://localhost:8000/mapa/"
 if ($enlace) {
     Write-Host "Para celulares (HTTPS, con GPS):      $enlace" -ForegroundColor Green
     Write-Host "  En el panel, el botón 'Celulares' muestra este enlace con un código QR. Cambia cada vez que se enciende."

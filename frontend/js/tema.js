@@ -10,7 +10,7 @@
     raiz.dataset.tema = final;
     raiz.dataset.modo = modo;
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", final === "oscuro" ? "#0b1517" : "#f5f3ec");
+    if (meta) meta.setAttribute("content", final === "oscuro" ? "#000000" : "#f2f2f5");
     document.dispatchEvent(new CustomEvent("mcs-tema"));
   }
   // modo liviano en celulares con poca memoria o pocos nucleos: sin animaciones ni sombras (ver estilo.css)

@@ -62,7 +62,7 @@ async def ciclo_de_vida(app):
     base.cerrar_pool()
 
 
-app = FastAPI(title="MCS Loja", version=CONFIG["version_api"], description=DESCRIPCION, lifespan=ciclo_de_vida,
+app = FastAPI(title="Urbánica · API", version=CONFIG["version_api"], description=DESCRIPCION, lifespan=ciclo_de_vida,
               docs_url="/docs" if HABILITAR_DOCS else None, redoc_url=None, openapi_url="/openapi.json" if HABILITAR_DOCS else None)
 
 instalar_middleware(app)

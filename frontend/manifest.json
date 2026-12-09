@@ -1,11 +1,11 @@
 {
-  "name": "Observatorio Loja",
-  "short_name": "Observatorio",
+  "name": "Urbánica",
+  "short_name": "Urbánica",
   "description": "Reporta problemas de la ciudad de Loja desde tu celular.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f5f3ec",
-  "theme_color": "#0e2f33",
+  "background_color": "#f2f2f5",
+  "theme_color": "#0a7a58",
   "icons": [
     {
       "src": "icono-192.png",

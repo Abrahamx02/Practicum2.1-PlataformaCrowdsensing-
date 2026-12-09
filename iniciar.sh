@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Enciende el Observatorio Loja en este computador (Mac o Linux, con Docker). Opciones: --sin-tunel --datos-de-prueba
+# Enciende el Urbánica en este computador (Mac o Linux, con Docker). Opciones: --sin-tunel --datos-de-prueba
 set -euo pipefail
 cd "$(dirname "$0")"
 tunel=1; prueba=0
