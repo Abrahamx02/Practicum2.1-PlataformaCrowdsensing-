@@ -21,12 +21,13 @@ if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
     Start-Process "https://www.docker.com/products/docker-desktop/"
     Fin 1
 }
-docker info *> $null
+# por cmd: asi el aviso normal de "Docker apagado" no sale como error rojo
+cmd /c "docker info >nul 2>&1"
 if ($LASTEXITCODE -ne 0) {
     $exe = Join-Path $env:ProgramFiles "Docker\Docker\Docker Desktop.exe"
     if (Test-Path $exe) { Write-Host "Abriendo Docker Desktop (la primera vez tarda un poco)..."; Start-Process $exe }
     $listo = $false
-    for ($i = 0; $i -lt 90; $i++) { Start-Sleep -Seconds 3; docker info *> $null; if ($LASTEXITCODE -eq 0) { $listo = $true; break } }
+    for ($i = 0; $i -lt 90; $i++) { Start-Sleep -Seconds 3; cmd /c "docker info >nul 2>&1"; if ($LASTEXITCODE -eq 0) { $listo = $true; break } }
     if (-not $listo) { Write-Host "Docker Desktop no terminó de arrancar. Ábrelo a mano, espera a que diga 'Engine running' y vuelve a intentar." -ForegroundColor Red; Fin 1 }
 }
 Write-Host "Docker listo."
@@ -49,7 +50,8 @@ if ($LASTEXITCODE -ne 0) { Write-Host "No se pudo encender. Revisa el mensaje de
 Write-Host "Esperando a que el servidor responda..."
 $arriba = $false
 for ($i = 0; $i -lt 90; $i++) {
-    try { $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec 3 "http://127.0.0.1:8000/api/v1/salud?base=1"; if ($r.Content -match '"ok"') { $arriba = $true; break } } catch { }
+    $r = (& curl.exe -s -m 3 "http://127.0.0.1:8000/api/v1/salud?base=1" 2>$null) -join ""
+    if ($r -match '"base_de_datos":"ok"') { $arriba = $true; break }
     Start-Sleep -Seconds 2
 }
 if (-not $arriba) { Write-Host "El servidor no respondió a tiempo. Mira los registros con: docker compose logs servidor" -ForegroundColor Red; Fin 1 }
