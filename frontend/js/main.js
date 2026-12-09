@@ -22,17 +22,12 @@ const CONFIG_POR_DEFECTO = {
     { id: "transito", nombre: "Señales y semáforos", ayuda: "Semáforo o señal dañada" },
     { id: "otro", nombre: "Otro", ayuda: "Cuéntanos qué pasa" },
   ],
-  gravedad: [
-    { id: 1, nombre: "Molesta", ayuda: "Se puede pasar o usar, pero está mal" },
-    { id: 2, nombre: "Dificulta el paso", ayuda: "Obliga a desviarse o no deja usarlo" },
-    { id: 3, nombre: "Es un peligro", ayuda: "Puede causar un accidente o una lesión" },
-  ],
   zona: { lat_min: -4.010, lat_max: -3.975, lon_min: -79.220, lon_max: -79.185 },
   captura: { max_descripcion: 280, min_descripcion_otro: 8, precision_objetivo_m: 20, precision_aceptable_m: 50, espera_gps_s: 15, foto_max_lado_px: 800, foto_calidad: 0.7, max_fotos: 5 },
   consentimiento: { version: "v4" },
 };
 
-const estado = { config: CONFIG_POR_DEFECTO, categoria: null, gravedad: null, fotos: [], ubicacion: null, buscando: false, enviando: false, pasoActual: 1,
+const estado = { config: CONFIG_POR_DEFECTO, categoria: null, fotos: [], ubicacion: null, buscando: false, enviando: false, pasoActual: 1,
                  inicio: null };
 const $ = (id) => document.getElementById(id);
 
@@ -99,6 +94,9 @@ function aceptarBienvenida() {
   guardarJson("mcs.consentimiento", { version: versionAviso(), fecha: new Date().toISOString() });
   $("bienvenida").hidden = true;
   mostrarPaso(1);
+  // El permiso de ubicacion se pide aqui, justo despues de aceptar el aviso (que ya explica para que se usa), y no al
+  // tocar un tipo de problema, donde la ventana del sistema aparece sin contexto. De paso el GPS empieza a afinar.
+  obtenerSeguidor().iniciar();
 }
 
 // ---------- interfaz general ----------
@@ -172,44 +170,15 @@ function dibujarCategorias() {
       mostrarAlerta("error-paso-1", "");
       if (navigator.vibrate) navigator.vibrate(8);
       actualizarNotasDeContenido();
-      dibujarGravedad();           // los textos de gravedad dependen del tipo de problema
       ubicacionEnSegundoPlano();   // el GPS empieza a afinar mientras la persona escribe o saca fotos
       $("detalles").hidden = false;
-      if (primeraVez) requestAnimationFrame(() => $("titulo-gravedad").scrollIntoView({ behavior: "smooth", block: "center" }));
+      if (primeraVez) requestAnimationFrame(() => $("titulo-fotos").scrollIntoView({ behavior: "smooth", block: "center" }));
     });
     etiqueta.append(entrada, contenido);
     contenedor.append(etiqueta);
   }
   $("descripcion").maxLength = estado.config.captura.max_descripcion;
   $("contador-max").textContent = String(estado.config.captura.max_descripcion);
-  dibujarGravedad();
-}
-
-// ---------- gravedad: un toque (molesta / dificulta el paso / es un peligro) ----------
-// Los textos cambian segun el tipo de problema (un bache "grande" no es lo mismo que una calle "a oscuras"); el valor
-// guardado es siempre 1, 2 o 3, para poder comparar entre tipos.
-function nivelesDeGravedad(categoria) {
-  const c = estado.config.categorias.find((x) => x.id === categoria);
-  return (c && c.gravedad) || estado.config.gravedad || CONFIG_POR_DEFECTO.gravedad;
-}
-const gravedadObligatoria = () => estado.config.captura.gravedad_obligatoria !== false;
-
-function dibujarGravedad() {
-  const caja = $("gravedad");
-  const niveles = nivelesDeGravedad(estado.categoria);
-  $("gravedad-nota").textContent = gravedadObligatoria() ? "" : "(opcional)";
-  caja.replaceChildren(...niveles.map((g) => {
-    const entrada = el("input", { type: "radio", name: "gravedad", value: String(g.id), "aria-describedby": "g-ayuda-" + g.id });
-    entrada.checked = estado.gravedad === g.id;
-    entrada.addEventListener("change", () => {
-      estado.gravedad = g.id;
-      mostrarAlerta("error-paso-1", "");
-      $("gravedad").classList.remove("campo-error");
-      if (navigator.vibrate) navigator.vibrate(6);
-    });
-    return el("label", { class: "nivel nivel-" + g.id }, entrada,
-      el("span", { class: "nivel-contenido" }, el("i", { class: "nivel-marca" }), el("strong", { text: g.nombre }), el("small", { id: "g-ayuda-" + g.id, text: g.ayuda })));
-  }));
 }
 
 // ---------- fotos (hasta 5) ----------
@@ -217,7 +186,7 @@ const maxFotos = () => estado.config.captura.max_fotos || 5;
 
 function dibujarFotos() {
   const caja = $("fotos");
-  const boton = $("boton-camara");
+  const boton = $("boton-foto");
   caja.querySelectorAll(".foto-mini").forEach((n) => n.remove());
   estado.fotos.forEach((foto, i) => {
     const mini = el("div", { class: "foto-mini" },
@@ -227,10 +196,29 @@ function dibujarFotos() {
     caja.insertBefore(mini, boton);
   });
   $("fotos-cuenta").textContent = estado.fotos.length + " de " + maxFotos();
-  const lleno = estado.fotos.length >= maxFotos();
-  $("boton-foto").hidden = lleno;
-  // la camara solo en pantallas tactiles: en un computador "capture" no hace nada y seria un boton repetido
-  boton.hidden = lleno || !(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+  boton.hidden = estado.fotos.length >= maxFotos();
+}
+
+// Un solo boton para las fotos. Cada sistema hace lo que su gente espera:
+// - iPhone/iPad: el propio sistema ya pregunta "Tomar foto / Fototeca / Elegir archivo", asi que se abre directo.
+// - Android y otras pantallas tactiles: se muestran dos opciones (el selector de fotos de Android 14 ya no ofrece la camara).
+// - Computador: se abren los archivos (ahi no hay camara que usar).
+const esIos = () => /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const esTactil = () => Boolean(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+
+function agregarFoto() {
+  if (esIos() || !esTactil()) { $("archivo-foto").click(); return; }
+  let menu = $("menu-fotos");
+  if (!menu) { menu = el("dialog", { class: "hoja", id: "menu-fotos", "aria-label": "Agregar foto" }); document.body.append(menu); }
+  const elegir = (id) => { menu.close(); $(id).click(); };
+  menu.replaceChildren(el("div", { class: "hoja-caja" }, el("div", { class: "hoja-asa" }),
+    el("div", { class: "menu-opciones" },
+      el("h2", { text: "Agregar foto" }),
+      el("button", { type: "button", class: "opcion-menu", onclick: () => elegir("camara-foto") }, icono("camara"), "Tomar foto"),
+      el("button", { type: "button", class: "opcion-menu", onclick: () => elegir("archivo-foto") }, icono("foto-mas"), "Elegir de la galería"),
+      el("button", { type: "button", class: "boton boton-texto", text: "Cancelar", onclick: () => menu.close() }))));
+  menu.addEventListener("click", (e) => { if (e.target === menu) menu.close(); });   // tocar fuera cierra
+  menu.showModal();
 }
 
 async function elegirFoto(evento) {
@@ -240,7 +228,7 @@ async function elegirFoto(evento) {
   mostrarAlerta("error-paso-1", "");
   const libres = maxFotos() - estado.fotos.length;
   if (archivos.length > libres) mostrarAlerta("error-paso-1", "Solo caben " + maxFotos() + " fotos por reporte; se agregaron las primeras " + libres + ".");
-  const boton = evento.target.id === "camara-foto" ? $("boton-camara") : $("boton-foto");
+  const boton = $("boton-foto");
   boton.classList.add("cargando");
   for (const archivo of archivos.slice(0, Math.max(0, libres))) {
     try {
@@ -278,12 +266,6 @@ function actualizarNotasDeContenido() {
 function continuarPaso1() {
   if (!estado.categoria) {
     mostrarAlerta("error-paso-1", "Elige el tipo de problema para continuar.");
-    return;
-  }
-  if (!estado.gravedad && gravedadObligatoria()) {
-    mostrarAlerta("error-paso-1", "Indica qué tan grave es: es un toque y ayuda a entender el problema.");
-    $("gravedad").classList.add("campo-error");
-    $("titulo-gravedad").scrollIntoView({ behavior: "smooth", block: "center" });
     return;
   }
   const faltaContenido = errorDeContenido(estado.categoria, $("descripcion").value, estado.fotos.length > 0, estado.config.captura.min_descripcion_otro || 8);
@@ -343,7 +325,7 @@ function explicarErrorUbicacion(error) {
   return "No se pudo obtener una ubicación a tiempo. Sal a un lugar abierto, activa el GPS e inténtalo de nuevo.";
 }
 
-// El seguimiento del GPS empieza al elegir el tipo de problema (paso 1) y sigue mientras se completa ese paso. En el paso 2 se
+// El permiso se pide al aceptar el aviso. El seguimiento del GPS empieza al elegir el tipo de problema (paso 1) y sigue mientras se completa ese paso. En el paso 2 se
 // muestra lo que ya hay y se puede continuar apenas la precision es aceptable, sin esperar al objetivo.
 let seguidor = null;
 function obtenerSeguidor() {
@@ -357,7 +339,19 @@ function obtenerSeguidor() {
   return seguidor;
 }
 
-function ubicacionEnSegundoPlano() {
+// "granted", "prompt", "denied" o "desconocido" (navegadores sin la API de permisos)
+async function permisoDeUbicacion() {
+  try {
+    if (!navigator.permissions || !navigator.permissions.query) return "desconocido";
+    return (await navigator.permissions.query({ name: "geolocation" })).state;
+  } catch (e) { return "desconocido"; }
+}
+
+// Al elegir el tipo de problema el GPS empieza a afinar en silencio, pero solo si el permiso ya esta dado: si todavia
+// hay que pedirlo, se pide en el paso "Dónde", que es donde la pregunta tiene sentido.
+async function ubicacionEnSegundoPlano() {
+  const permiso = await permisoDeUbicacion();
+  if (permiso === "prompt" || permiso === "denied") return;   // denegado: el paso "Dónde" explica como activarlo
   const s = obtenerSeguidor(), e = s.estado();
   if (!e.buscando && (!e.mejor || e.mejor.precision > estado.config.captura.precision_objetivo_m || s.necesitaActualizar())) s.iniciar();
 }
@@ -454,14 +448,12 @@ async function continuarPaso2() {
   if (!estado.ubicacion) return;
   obtenerSeguidor().detener();   // se usa el mejor punto hasta ahora y se apaga el GPS
   const descripcion = $("descripcion").value.trim();
-  const nivel = nivelesDeGravedad(estado.categoria).find((g) => g.id === estado.gravedad);
   const u = estado.ubicacion;
   const dentro = dentroDeZona(u.lat, u.lon, estado.config.zona);
   $("resumen").replaceChildren(...[
     el("div", { class: "resumen-problema" },
       el("span", { class: "ico-cat grande c-" + estado.categoria }, icono(estado.categoria)),
-      el("div", {}, el("strong", { text: nombreDeCategoria(estado.categoria) }),
-        nivel ? el("span", { class: "nivel-pildora nivel-" + nivel.id, text: nivel.nombre }) : null)),
+      el("div", {}, el("strong", { text: nombreDeCategoria(estado.categoria) }))),
     descripcion ? el("p", { class: "resumen-texto", text: "«" + descripcion + "»" }) : null,
     el("p", { class: "resumen-lugar" }, icono("pin"), el("span", { text: (dentro ? "Ubicación lista" : "Fuera de la zona del estudio") + " · ±" +
       Math.round(u.precision) + " m" + (u.ajustada ? " · corregida a mano" : "") })),
@@ -504,7 +496,6 @@ function armarReporte() {
     fotos_base64: estado.fotos.map((f) => f.base64),
     ubicacion_ajustada: Boolean(estado.ubicacion.ajustada),
     velocidad_ms: estado.ubicacion.velocidad ?? null,
-    gravedad: estado.gravedad,
     duracion_s: estado.inicio ? Math.min(86400, Math.round((Date.now() - estado.inicio) / 1000)) : null,
     ajuste_m: Math.round(ajuste * 10) / 10,
     canal: detectarCanal(window),
@@ -567,7 +558,6 @@ async function enviar() {
 
 function reiniciarFormulario() {
   estado.categoria = null;
-  estado.gravedad = null;
   estado.inicio = null;
   estado.ubicacion = null;
   quitarFotos();
@@ -576,8 +566,6 @@ function reiniciarFormulario() {
   $("descripcion").classList.remove("campo-error");
   $("contador").textContent = "0";
   actualizarNotasDeContenido();
-  document.querySelectorAll('input[name="gravedad"]').forEach((r) => { r.checked = false; });
-  $("gravedad").classList.remove("campo-error");
   $("detalles").hidden = true;
   if (seguidor) seguidor.olvidar();
   minimapa.ocultar();
@@ -642,8 +630,7 @@ async function iniciar() {
     $("contador").textContent = String(e.target.value.length);
     if (e.target.classList.contains("campo-error")) { e.target.classList.remove("campo-error"); mostrarAlerta("error-paso-1", ""); }
   });
-  $("boton-foto").addEventListener("click", () => $("archivo-foto").click());
-  $("boton-camara").addEventListener("click", () => $("camara-foto").click());
+  $("boton-foto").addEventListener("click", agregarFoto);
   $("archivo-foto").addEventListener("change", elegirFoto);
   $("camara-foto").addEventListener("change", elegirFoto);
   $("siguiente-1").addEventListener("click", continuarPaso1);

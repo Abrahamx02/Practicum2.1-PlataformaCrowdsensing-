@@ -44,7 +44,7 @@
       <h1 class="paso-titulo" id="titulo-bienvenida" tabindex="-1">Reporta lo que ves en tu barrio</h1>
       <p class="paso-ayuda">Un bache, un foco apagado, basura acumulada. Tu reporte llega al equipo que lo atiende y sirve para estudiar la ciudad.</p>
       <ol class="pasos-intro">
-        <li><strong>Elige el problema</strong><span>y qué tan grave es</span></li>
+        <li><strong>Elige el problema</strong><span>y agrega una foto si quieres</span></li>
         <li><strong>Confirma dónde está</strong><span>el GPS lo encuentra solo</span></li>
         <li><strong>Envía</strong><span>en menos de un minuto</span></li>
       </ol>
@@ -57,15 +57,15 @@
         <summary>Leer el aviso de privacidad completo</summary>
         <ul>
           <li>Para qué: estudio académico de la UTPL sobre problemas urbanos de Loja, y para que el personal autorizado del Municipio pueda atender cada problema.</li>
-          <li>Se guarda: tipo de problema, qué tan grave es, descripción, ubicación y su precisión, fecha y hora, tipo de celular (iOS o Android), velocidad, si moviste el pin, cuánto tardaste en reportar, hasta 5 fotos si las agregas y un código al azar.</li>
-          <li>No se guarda tu nombre, correo, teléfono ni cédula. La ubicación se toma solo mientras haces un reporte (desde que eliges el tipo de problema), nunca en segundo plano ni con la app cerrada.</li>
+          <li>Se guarda: tipo de problema, descripción, ubicación y su precisión, fecha y hora, tipo de celular (iOS o Android), velocidad, si moviste el pin, cuánto tardaste en reportar, hasta 5 fotos si las agregas y un código al azar.</li>
+          <li>No se guarda tu nombre, correo, teléfono ni cédula. El permiso de ubicación se pide una vez, al empezar; la ubicación se toma solo mientras usas la app para reportar, nunca en segundo plano ni con la app cerrada.</li>
           <li>En este navegador queda una cookie técnica con tu código, para que no pierdas tus reportes si se borran los datos del sitio. No hay cookies de publicidad.</li>
           <li>Quién lo ve: el equipo del proyecto y sus tutoras (para investigar) y el personal autorizado del municipio (solo para atender el problema). Cada persona entra con su propia cuenta y ninguna ve tu código.</li>
           <li>Evita fotografiar rostros y placas de vehículos: esas fotos se quitan.</li>
           <li>Pueden participar personas de 18 años o más.</li>
         </ul>
       </details>
-      <p class="paso-ayuda nota">Al tocar «Acepto y empiezo» confirmas que tienes 18 años o más y aceptas que tus reportes se guarden así.</p>
+      <p class="paso-ayuda nota">Al tocar «Acepto y empiezo» confirmas que tienes 18 años o más y aceptas que tus reportes se guarden así. Luego tu celular te pedirá permiso para usar tu ubicación: acéptalo para que tus reportes queden en el lugar correcto.</p>
       <div class="acciones fija"><button type="button" class="boton boton-primario" id="aceptar-bienvenida">Acepto y empiezo <svg class="icono"><use href="/iconos.svg#i-siguiente"/></svg></button></div>
     </section>
 
@@ -86,21 +86,14 @@
         </fieldset>
 
         <div id="detalles" hidden>
-          <fieldset class="bloque">
-            <legend class="etiqueta" id="titulo-gravedad">¿Qué tan grave es? <small id="gravedad-nota"></small></legend>
-            <div class="gravedad" id="gravedad"></div>
-          </fieldset>
-
           <span class="etiqueta" id="titulo-fotos">Fotos <small id="foto-nota">(opcional, hasta 5)</small></span>
           <div class="fotos" id="fotos" role="group" aria-labelledby="titulo-fotos">
-            <button type="button" class="foto-agregar" id="boton-camara">
-              <svg class="icono"><use href="/iconos.svg#i-camara"/></svg><span>Tomar foto</span>
-            </button>
-            <button type="button" class="foto-agregar" id="boton-foto">
-              <svg class="icono"><use href="/iconos.svg#i-foto-mas"/></svg><span>Galería</span><small id="fotos-cuenta">0 de 5</small>
+            <button type="button" class="foto-agregar" id="boton-foto" aria-haspopup="dialog">
+              <svg class="icono"><use href="/iconos.svg#i-camara"/></svg><span>Agregar foto</span><small id="fotos-cuenta">0 de 5</small>
             </button>
           </div>
-          <!-- capture abre la cámara directamente (en Android 14 el selector de fotos ya no ofrece la cámara) -->
+          <!-- un solo boton: en iPhone el sistema ya ofrece "Tomar foto" o "Fototeca"; en Android se muestran las dos opciones
+               (el selector de fotos de Android 14 ya no ofrece la camara); en un computador abre los archivos -->
           <input type="file" id="camara-foto" accept="image/*" capture="environment" hidden>
           <input type="file" id="archivo-foto" accept="image/*" multiple hidden>
           <p class="paso-ayuda nota">Sin caras ni placas de carros en la foto.</p>

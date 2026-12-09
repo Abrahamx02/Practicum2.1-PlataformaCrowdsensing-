@@ -25,7 +25,7 @@ export function crearLista({ modo = "calidad", extra = {} } = {}) {
   function fila(r) {
     const derecha = modo === "atencion"
       ? el("span", { class: "pildoras-columna" }, pildoraAtencion(r.estado_atencion),
-          r.gravedad === 3 ? el("span", { class: "pildora peligro-pildora", text: "Peligro" }) : r.prioridad === "alta" ? el("small", { class: "prioridad-alta", text: "Prioridad alta" }) : null)
+          r.prioridad === "alta" ? el("small", { class: "prioridad-alta", text: "Prioridad alta" }) : null)
       : pildora(r.estado_calidad, r.puntaje_calidad);
     return el("button", { type: "button", class: "fila-reporte", onclick: () => abrirHoja(r.id) },
       el("span", { class: "ico-cat c-" + r.categoria }, icono(r.categoria)),

@@ -33,7 +33,7 @@ export async function pintarTablero() {
   const semana = [1, 2, 3, 4, 5, 6, 7].map((d) => (s.por_dia_semana || {})[String(d)] || 0);
   const zonas = Object.fromEntries(Object.entries(s.por_zona || {}).map(([k, n]) => [k === "sin_dato" ? "Fuera de las zonas" : nombreZona(Number(k)), n]));
   const dias = el("div"), categorias = el("div"), calidad = el("div"), porZona = el("div"), porHora = el("div"), porSemana = el("div"), atencion = el("div");
-  const gravedad = el("div"), canales = el("div");
+  const canales = el("div");
   cuerpo.replaceChildren(
     tarjeta(null, el("div", { class: "hero" },
       anillo(Math.min(100, 100 * s.reportes / p.meta_observaciones),
@@ -52,8 +52,7 @@ export async function pintarTablero() {
     el("div", { class: "rejilla dos" }, tarjeta("Reportes por día", dias), tarjeta("Calidad de los reportes", calidad)),
     el("div", { class: "rejilla dos" }, tarjeta("Por zona", porZona), tarjeta("Qué problemas se reportan", categorias)),
     el("div", { class: "rejilla dos" }, tarjeta("A qué hora se reporta", porHora), tarjeta("Qué día de la semana", porSemana)),
-    el("div", { class: "rejilla dos" }, tarjeta("Qué tan grave lo ven las personas", gravedad), tarjeta("Desde dónde reportan", canales)),
-    tarjeta("Atención del municipio", atencion));
+    el("div", { class: "rejilla dos" }, tarjeta("Atención del municipio", atencion), tarjeta("Desde dónde reportan", canales)));
   graficoDias(dias, s.por_dia);
   graficoAnillo(calidad, s.por_estado, { aceptar: "Aceptados", revisar: "Por revisar", descartar: "Descartados", sin_calcular: "Sin calcular" });
   graficoBarras(porZona, zonas);
@@ -61,6 +60,5 @@ export async function pintarTablero() {
   graficoColumnas(porHora, horas.map((_, h) => String(h)), horas, "Reportes por hora del día");
   graficoColumnas(porSemana, SEMANA.slice(1), semana, "Reportes por día de la semana");
   graficoBarras(atencion, s.por_atencion, NOMBRE_ATENCION);
-  graficoBarras(gravedad, s.por_gravedad, { "1": "Molesta", "2": "Dificulta el paso", "3": "Es un peligro", sin_dato: "Sin dato (versiones anteriores)" });
   graficoBarras(canales, s.por_canal, { web: "Navegador", pwa: "Instalada desde el navegador", app: "App de Android/iOS", sin_dato: "Sin dato (versiones anteriores)" });
 }

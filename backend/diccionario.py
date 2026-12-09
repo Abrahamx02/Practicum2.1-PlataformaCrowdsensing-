@@ -18,7 +18,7 @@ CAMPOS = [
     ("zona", "texto", "automático", "", "Zona (sector o barrio) que contiene la ubicación; vacío si queda fuera de todas"),
     ("ubicacion_ajustada", "verdadero/falso", "no", "", "El participante movió el pin en el mapa"),
     ("velocidad_ms", "decimal", "no", "0 a 400", "Velocidad del celular al capturar (m/s)"),
-    ("gravedad", "entero", "sí en la app (no en CSV)", "1, 2 o 3", "Qué tan grave lo ve la persona, de 1 (leve) a 3 (peligro); los textos que ve cambian según el tipo de problema. Dato para investigar: no decide la prioridad"),
+    ("gravedad", "entero", "no", "1, 2 o 3", "Solo en reportes de las versiones 5.2 y 5.3: qué tan grave lo veía la persona, de 1 (leve) a 3 (peligro). Desde la 5.4 la app ya no lo pide; vacío en los reportes nuevos"),
     ("duracion_s", "entero", "automático", "0 a 86 400", "Segundos entre elegir el tipo de problema y enviar (facilidad de uso)"),
     ("ajuste_m", "decimal", "automático", "0 o más", "Metros que la persona movió el pin respecto del GPS (0 si no lo movió)"),
     ("canal", "texto", "automático", "web, pwa, app", "Desde dónde llegó: navegador, app instalada desde el navegador (PWA) o app de Android/iOS"),

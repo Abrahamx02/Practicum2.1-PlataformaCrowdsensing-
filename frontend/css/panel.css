@@ -231,7 +231,6 @@
 .archivo { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .archivo input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .archivo-nombre { color: var(--texto-suave); font-size: .88rem; }
-.peligro-pildora { background: var(--error-fondo); color: var(--error); }
 .compartir { text-align: center; justify-items: center; }
 .compartir .qr { width: min(240px, 70vw); height: auto; border-radius: 14px; box-shadow: 0 0 0 1px var(--borde); margin: 6px 0; }
 .enlace-publico { font-size: .82rem; padding: 6px 10px; border-radius: 10px; background: var(--superficie-2); word-break: break-all; }
