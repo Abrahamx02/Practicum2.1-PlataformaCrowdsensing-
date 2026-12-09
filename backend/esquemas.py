@@ -1,4 +1,4 @@
-# Forma de los datos que entran a la API (validaciones con pydantic)
+"""Forma de los datos que entran a la API (validaciones con pydantic)"""
 import re
 from datetime import datetime, timedelta, timezone
 from typing import Literal, Optional
@@ -17,7 +17,7 @@ PRIORIDADES = tuple(p["id"] for p in CONFIG["incidencias"]["prioridades"])
 
 
 def limpiar_texto(texto):
-    # quita caracteres de control (incluido el nulo, que la base de datos rechaza); deja salto de linea y tabulacion
+    """Quita caracteres de control (incluido el nulo, que la base de datos rechaza); deja salto de linea y tabulacion."""
     return re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", texto).strip()
 
 
@@ -40,6 +40,12 @@ class ReporteNuevo(BaseModel):
     foto_base64: Optional[str] = Field(default=None, max_length=LARGO_FOTO_B64)
     ubicacion_ajustada: bool = False      # el participante movio el pin en el mapa
     velocidad_ms: Optional[float] = Field(default=None, ge=0, le=400, allow_inf_nan=False)
+    # version 5.2: lo que percibe la persona y datos automaticos de contexto (todos opcionales para la API)
+    gravedad: Optional[int] = Field(default=None, ge=1, le=3)            # 1 molesta, 2 dificulta el paso, 3 es un peligro
+    duracion_s: Optional[int] = Field(default=None, ge=0, le=86400)      # de elegir el problema a enviar
+    ajuste_m: Optional[float] = Field(default=None, ge=0, le=100000, allow_inf_nan=False)
+    canal: Optional[Literal["web", "pwa", "app"]] = None
+    version_app: Optional[str] = Field(default=None, pattern=r"^[0-9A-Za-z.+-]{1,20}$")
     # llave secreta de este celular: el servidor guarda solo su huella. Sin ella nadie mas puede ver ni borrar lo de este codigo.
     token_participante: Optional[str] = Field(default=None, pattern=PATRON_TOKEN)
 
@@ -75,7 +81,7 @@ class ReporteNuevo(BaseModel):
 
     @model_validator(mode="after")
     def unir_fotos_y_revisar_otro(self):
-        # la foto suelta de la version 4 pasa a la lista; nunca mas de 5 en total
+        """La foto suelta de la version 4 pasa a la lista; nunca mas de 5 en total."""
         if self.foto_base64:
             self.fotos_base64 = [self.foto_base64] + list(self.fotos_base64)
             self.foto_base64 = None

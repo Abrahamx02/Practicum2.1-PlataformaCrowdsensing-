@@ -1,4 +1,4 @@
-# Todas las consultas SQL del proyecto, en un solo lugar. Ningun valor del usuario se pega al SQL: todo va como parametro.
+"""Todas las consultas SQL del proyecto, en un solo lugar. Ningun valor del usuario se pega al SQL: todo va como parametro."""
 import hashlib
 import hmac
 from dataclasses import dataclass, field
@@ -19,12 +19,13 @@ PUNTO = "ST_SetSRID(ST_MakePoint(%s, %s), 4326)::geography"
 COLUMNAS_EQUIPO = ["id", "recibido_en", "fecha_dispositivo", "categoria", "descripcion", "lat", "lon", "precision_m", "plataforma",
                    "consentimiento_version", "num_fotos", "puntaje_calidad", "estado_calidad", "motivo_calidad", "revisado",
                    "dimensiones_calidad", "ubicacion_ajustada", "velocidad_ms", "zona_id", "estado_atencion", "prioridad",
-                   "atencion_actualizada_en", "principal_id"]
+                   "atencion_actualizada_en", "principal_id", "gravedad", "duracion_s", "ajuste_m", "canal", "version_app"]
 # columnas de las exportaciones (CSV); "participante" es el seudonimo
 COLUMNAS_EXPORTAR = ["id", "participante", "recibido_en", "fecha_dispositivo", "categoria", "descripcion", "lat", "lon", "precision_m",
                      "plataforma", "consentimiento", "consentimiento_version", "num_fotos", "zona", "puntaje_calidad", "estado_calidad",
                      "motivo_calidad", "revisado", "ubicacion_ajustada", "velocidad_ms", "estado_atencion", "prioridad",
-                     "atencion_actualizada_en", "principal_id", "confirmaciones"]
+                     "atencion_actualizada_en", "principal_id", "confirmaciones", "gravedad", "duracion_s", "ajuste_m", "canal",
+                     "version_app"]
 # personas distintas (ademas de quien lo reporto primero) que confirmaron el problema con un reporte valido
 CONFIRMACIONES = ("(SELECT count(DISTINCT c.participante_id) FROM reportes c WHERE c.principal_id = r.id "
                   "AND c.participante_id <> r.participante_id AND c.estado_calidad IS DISTINCT FROM 'descartar')")
@@ -32,6 +33,8 @@ SELECT_EQUIPO = ("SELECT " + ", ".join("r." + c for c in COLUMNAS_EQUIPO) +
                  ", r.participante_id, z.nombre AS zona, " + CONFIRMACIONES + " AS confirmaciones "
                  "FROM reportes r LEFT JOIN zonas z ON z.id = r.zona_id")
 AGRUPAR = CONFIG["incidencias"]
+# prioridad con la que entra un problema nuevo segun lo que indico la persona (el operador la puede cambiar)
+PRIORIDAD_POR_GRAVEDAD = {1: "baja", 2: "media", 3: "alta"}
 
 
 # ---------- filtros (zona, tiempo, hora del dia, categoria, estados, area del mapa, texto) ----------
@@ -155,7 +158,7 @@ def retirar_participante(con, participante_id):
 
 
 def listar_participantes(con, limite=2000):
-    # solo para el administrador (atender pedidos de retiro): codigo real y cuantos reportes tiene, sin el contenido
+    """Solo para el administrador (atender pedidos de retiro): codigo real y cuantos reportes tiene, sin el contenido."""
     return con.cursor(row_factory=dict_row).execute("""
         SELECT p.id AS codigo, p.creado_en, (p.token_hash IS NOT NULL) AS protegido,
                count(r.id) AS reportes, min(r.recibido_en) AS primer_reporte, max(r.recibido_en) AS ultimo_reporte,
@@ -165,7 +168,7 @@ def listar_participantes(con, limite=2000):
 
 
 def participacion(con, f: Filtros):
-    # para el visualizador: aporte de cada participante (con seudonimo), sin codigos reales
+    """Para el visualizador: aporte de cada participante (con seudonimo), sin codigos reales."""
     where, valores = _where(f)
     filas = con.cursor(row_factory=dict_row).execute("""
         SELECT r.participante_id, count(*) AS reportes,
@@ -180,21 +183,25 @@ def participacion(con, f: Filtros):
 
 # ---------- reportes ----------
 def guardar_reporte(con, datos, fotos_bytes, recibido_en=None, evaluar=True):
-    # Devuelve (id, creado). Si el celular reenvia el mismo reporte (mismo id_cliente), no lo duplica.
-    # recibido_en solo lo usa la importacion de CSV (para conservar la fecha original); normalmente es "ahora".
+    """Devuelve (id, creado). Si el celular reenvia el mismo reporte (mismo id_cliente), no lo duplica.
+    recibido_en solo lo usa la importacion de CSV (para conservar la fecha original); normalmente es "ahora".
+    """
     asegurar_participante(con, datos.participante_id)
     sql = """
         INSERT INTO reportes (id_cliente, participante_id, categoria, descripcion, lat, lon, precision_m,
                               ubicacion, fecha_dispositivo, plataforma, navegador,
-                              consentimiento, consentimiento_version, recibido_en, ubicacion_ajustada, velocidad_ms)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, """ + PUNTO + """, %s, %s, %s, %s, %s, COALESCE(%s, now()), %s, %s)
+                              consentimiento, consentimiento_version, recibido_en, ubicacion_ajustada, velocidad_ms,
+                              gravedad, duracion_s, ajuste_m, canal, version_app, prioridad)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, """ + PUNTO + """, %s, %s, %s, %s, %s, COALESCE(%s, now()), %s, %s,
+                %s, %s, %s, %s, %s, %s)
         ON CONFLICT (id_cliente) DO NOTHING
         RETURNING id
     """
     valores = (datos.id_cliente, datos.participante_id, datos.categoria, datos.descripcion, datos.lat, datos.lon,
                datos.precision_m, datos.lon, datos.lat, datos.fecha_dispositivo, datos.plataforma,
                datos.navegador, datos.consentimiento, datos.consentimiento_version, recibido_en,
-               datos.ubicacion_ajustada, datos.velocidad_ms)
+               datos.ubicacion_ajustada, datos.velocidad_ms, datos.gravedad, datos.duracion_s, datos.ajuste_m, datos.canal,
+               datos.version_app, PRIORIDAD_POR_GRAVEDAD.get(datos.gravedad, "media"))
     fila = con.execute(sql, valores).fetchone()
     if fila is None:
         existente = con.execute("SELECT id FROM reportes WHERE id_cliente = %s", (datos.id_cliente,)).fetchone()
@@ -242,7 +249,7 @@ def obtener_reporte(con, reporte_id):
 
 
 def buscar_cercanos(con, lat, lon, radio_m, categoria=None, minutos=None):
-    # PostGIS: ST_DWithin busca por distancia en metros usando el indice espacial
+    """PostGIS: ST_DWithin busca por distancia en metros usando el indice espacial."""
     sql = """
         WITH p AS (SELECT """ + PUNTO + """ AS g)
         SELECT r.id, r.categoria, r.lat, r.lon, r.recibido_en, r.estado_atencion, ST_Distance(r.ubicacion, p.g) AS distancia_m
@@ -332,6 +339,10 @@ def estadisticas(con, f: Filtros):
     general["por_zona"] = agrupar("r.zona_id")
     general["por_hora"] = agrupar("extract(hour FROM " + local + ")::int")
     general["por_dia_semana"] = agrupar("extract(isodow FROM " + local + ")::int")
+    general["por_gravedad"] = agrupar("r.gravedad")
+    general["por_canal"] = agrupar("r.canal")
+    general["duracion_mediana_s"] = cur.execute("SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY r.duracion_s)::float AS m " + base +
+                                                (" AND " if where else " WHERE ") + "r.duracion_s IS NOT NULL", valores).fetchone()["m"]
     filas = cur.execute("SELECT to_char(r.recibido_en AT TIME ZONE '" + ZONA_HORARIA + "', 'YYYY-MM-DD') AS dia, count(*) AS total " +
                         base + " GROUP BY 1 ORDER BY 1", valores).fetchall()
     general["por_dia"] = {x["dia"]: x["total"] for x in filas}
@@ -351,7 +362,8 @@ def estadisticas(con, f: Filtros):
 
 # ---------- calidad (se calcula en el servidor) ----------
 CAMPOS_EVALUAR = ("id, participante_id, categoria, lat, lon, precision_m, fecha_dispositivo, recibido_en, descripcion, num_fotos, "
-                  "ubicacion_ajustada, velocidad_ms, revisado, estado_calidad, principal_id, estado_atencion, prioridad, atencion_actualizada_en")
+                  "ubicacion_ajustada, velocidad_ms, revisado, estado_calidad, principal_id, estado_atencion, prioridad, atencion_actualizada_en, "
+                  "gravedad")
 
 
 def _fila_para_evaluar(fila):
@@ -389,23 +401,29 @@ def _tiene_confirmaciones(cur, reporte_id):
 
 
 def _sumar_al_principal(cur, reporte_id, principal):
-    # el reporte toma el estado de atencion del problema: si ya lo estan atendiendo, la persona lo ve en "Mis reportes"
+    """El reporte toma el estado de atencion del problema: si ya lo estan atendiendo, la persona lo ve en "Mis reportes"."""
     cur.execute("UPDATE reportes SET principal_id = %s, estado_atencion = %s, prioridad = %s, atencion_actualizada_en = %s "
                 "WHERE id = %s", (principal["id"], principal["estado_atencion"], principal["prioridad"],
                                   principal["atencion_actualizada_en"], reporte_id))
 
 
-def _subir_prioridad_si_corresponde(cur, principal_id):
+def _subir_prioridad_si_corresponde(cur, principal_id, peligro=False):
+    """Sube a prioridad alta un problema abierto (y todo su grupo) cuando lo confirman varias personas o cuando quien lo
+    confirma indica que es un peligro. Deja una linea en el historial firmada por el sistema."""
     minimo = AGRUPAR.get("prioridad_alta_desde_confirmaciones") or 0
-    if not minimo:
-        return
     fila = cur.execute("SELECT r.prioridad, r.estado_atencion, " + CONFIRMACIONES + " AS n FROM reportes r WHERE r.id = %s",
                        (principal_id,)).fetchone()
-    if fila and fila["n"] >= minimo and fila["prioridad"] != "alta" and fila["estado_atencion"] in ("nuevo", "en_atencion"):
-        cur.execute("UPDATE reportes SET prioridad = 'alta' WHERE id = %s OR principal_id = %s", (principal_id, principal_id))
-        cur.execute("INSERT INTO historial_atencion (reporte_id, usuario_id, estado_anterior, estado_nuevo, prioridad, nota) "
-                    "VALUES (%s, NULL, %s, %s, 'alta', %s)", (principal_id, fila["estado_atencion"], fila["estado_atencion"],
-                                                           "Automático: " + str(fila["n"]) + " personas más confirmaron el problema"))
+    if not fila or fila["prioridad"] == "alta" or fila["estado_atencion"] not in ("nuevo", "en_atencion"):
+        return
+    if minimo and fila["n"] >= minimo:
+        nota = "Automático: " + str(fila["n"]) + " personas más confirmaron el problema"
+    elif peligro:
+        nota = "Automático: una persona que lo confirmó indica que es un peligro"
+    else:
+        return
+    cur.execute("UPDATE reportes SET prioridad = 'alta' WHERE id = %s OR principal_id = %s", (principal_id, principal_id))
+    cur.execute("INSERT INTO historial_atencion (reporte_id, usuario_id, estado_anterior, estado_nuevo, prioridad, nota) "
+                "VALUES (%s, NULL, %s, %s, 'alta', %s)", (principal_id, fila["estado_atencion"], fila["estado_atencion"], nota))
 
 
 def _evaluar_uno(cur, reporte_id):
@@ -451,14 +469,15 @@ def _evaluar_uno(cur, reporte_id):
     if evaluacion["estado"] == "descartar" and principal is None and _tiene_confirmaciones(cur, reporte_id):
         promover_confirmacion(cur, reporte_id)    # un principal descartado cede el problema a su confirmacion valida
     if confirma == "otra_persona" and evaluacion["estado"] != "descartar":
-        _subir_prioridad_si_corresponde(cur, principal["id"])
+        _subir_prioridad_si_corresponde(cur, principal["id"], peligro=fila.get("gravedad") == 3)
     return evaluacion
 
 
 def evaluar_reporte(con, reporte_id):
-    # al llegar un reporte: lo suma a un problema abierto si ya estaba reportado, busca si la misma persona lo mando dos
-    # veces y calcula su calidad. Si un reporte mas NUEVO de esa persona llego antes (celular sin internet que reconecta),
-    # tambien se vuelve a revisar ese.
+    """Al llegar un reporte: lo suma a un problema abierto si ya estaba reportado, busca si la misma persona lo mando dos
+    veces y calcula su calidad. Si un reporte mas NUEVO de esa persona llego antes (celular sin internet que reconecta),
+    tambien se vuelve a revisar ese.
+    """
     cur = con.cursor(row_factory=dict_row)
     evaluacion = _evaluar_uno(cur, reporte_id)
     if evaluacion is None:
@@ -476,8 +495,9 @@ def evaluar_reporte(con, reporte_id):
 
 
 def recalcular_calidad(con, solo_pendientes=False):
-    # Vuelve a calcular todo en orden de captura: a que problema pertenece cada reporte y su calidad. No cambia la calidad
-    # de los reportes que el equipo decidio a mano. Se recorre con un cursor del servidor: no carga la tabla en memoria.
+    """Vuelve a calcular todo en orden de captura: a que problema pertenece cada reporte y su calidad. No cambia la calidad
+    de los reportes que el equipo decidio a mano. Se recorre con un cursor del servidor: no carga la tabla en memoria.
+    """
     escritor = con.cursor()
     por_participante = {}            # participante -> sus ultimos reportes (rafagas, saltos y doble envio)
     ventana = calidad.CAL["rafaga_minutos"] * 60
@@ -572,7 +592,7 @@ def promover_confirmacion(con, principal_id, enlazar_viejo=True):
 
 
 def decidir_reporte(con, reporte_id, decision):
-    # decision: aceptar, descartar, revisar (el equipo decide) o auto (vuelve al calculo automatico)
+    """Decision: aceptar, descartar, revisar (el equipo decide) o auto (vuelve al calculo automatico)"""
     fila = con.execute("SELECT principal_id FROM reportes WHERE id = %s", (reporte_id,)).fetchone()
     if fila is None:
         return None
@@ -588,8 +608,9 @@ def decidir_reporte(con, reporte_id, decision):
 
 # ---------- incidencias (operador municipal) ----------
 def cambiar_atencion(con, reporte_id, usuario_id, estado=None, prioridad=None, nota=""):
-    # La atencion es del PROBLEMA: si se cambia desde una confirmacion, se aplica a su principal y a todo el grupo
-    # (asi cada persona que lo reporto ve en "Mis reportes" que ya se resolvio). El historial queda en el principal.
+    """La atencion es del PROBLEMA: si se cambia desde una confirmacion, se aplica a su principal y a todo el grupo
+    (asi cada persona que lo reporto ve en "Mis reportes" que ya se resolvio). El historial queda en el principal.
+    """
     fila = con.execute("SELECT coalesce(principal_id, id) FROM reportes WHERE id = %s", (reporte_id,)).fetchone()
     if fila is None:
         return None
@@ -606,7 +627,7 @@ def cambiar_atencion(con, reporte_id, usuario_id, estado=None, prioridad=None, n
 
 
 def historial(con, reporte_id):
-    # de una confirmacion se muestra el historial de su problema (el del principal)
+    """De una confirmacion se muestra el historial de su problema (el del principal)"""
     return con.cursor(row_factory=dict_row).execute(
         "SELECT h.cuando, h.estado_anterior, h.estado_nuevo, h.prioridad, h.nota, "
         "CASE WHEN h.usuario_id IS NULL AND h.nota LIKE 'Automático:%%' THEN 'Sistema' ELSE coalesce(u.nombre, u.usuario, 'cuenta borrada') END AS quien "
@@ -625,6 +646,7 @@ def resumen_incidencias(con, f: Filtros):
         "count(*) FILTER (WHERE r.estado_atencion = 'no_procede') AS no_procede, "
         "count(*) FILTER (WHERE r.prioridad = 'alta' AND r.estado_atencion IN ('nuevo', 'en_atencion')) AS alta_abiertos, "
         "count(*) FILTER (WHERE r.recibido_en >= now() - interval '24 hours') AS ultimas_24h, "
+        "count(*) FILTER (WHERE r.gravedad = 3 AND r.estado_atencion IN ('nuevo', 'en_atencion')) AS peligro_abiertos, "
         "coalesce(sum(" + CONFIRMACIONES + "), 0)::int AS confirmaciones, "
         "avg(extract(epoch FROM r.atencion_actualizada_en - r.recibido_en) / 3600) FILTER (WHERE r.estado_atencion = 'resuelto')::float "
         "AS horas_hasta_resolver " + base, valores).fetchone()
@@ -646,7 +668,7 @@ def mis_reportes(con, participante_id, limite=50):
 
 
 def guardar_encuesta(con, datos):
-    # indice 0 a 100 (version corta inspirada en SUS): las preguntas 1, 3 y 4 suman (x-1); la 2 y la 5 suman (5-x)
+    """Indice 0 a 100 (version corta inspirada en SUS): las preguntas 1, 3 y 4 suman (x-1); la 2 y la 5 suman (5-x)"""
     r = datos.respuestas
     indice = 5 * ((r[0] - 1) + (5 - r[1]) + (r[2] - 1) + (r[3] - 1) + (5 - r[4]))
     # una encuesta por participante: si manda otra, reemplaza la anterior (asi nadie pesa dos veces en el promedio)
@@ -687,7 +709,7 @@ def borrar_foto(con, foto_id):
 
 
 def iterar_fotos(con, antes_de=None):
-    # las fotos se leen de a una (cursor del servidor) para no cargar todas juntas en memoria al armar un archivo
+    """Las fotos se leen de a una (cursor del servidor) para no cargar todas juntas en memoria al armar un archivo."""
     sql = "SELECT f.id, f.reporte_id, f.orden, f.datos, f.clave_objeto FROM fotos f JOIN reportes r ON r.id = f.reporte_id"
     valores = []
     if antes_de:
@@ -709,7 +731,7 @@ def listar_zonas(con, con_geometria=True):
 
 
 def guardar_zona(con, nombre, geometria, zona_id=None):
-    # la geometria se valida en PostGIS: si se cruza consigo misma se repara (ST_MakeValid) y debe quedar como poligono
+    """La geometria se valida en PostGIS: si se cruza consigo misma se repara (ST_MakeValid) y debe quedar como poligono."""
     import json
     texto = json.dumps(geometria)
     sql_geom = "ST_Multi(ST_CollectionExtract(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON(%s), 4326)), 3))"
@@ -729,14 +751,14 @@ def borrar_zona(con, zona_id):
 
 
 def reasignar_zonas(con):
-    # despues de crear, cambiar o borrar zonas: cada reporte vuelve a quedar en la zona que le toca
+    """Despues de crear, cambiar o borrar zonas: cada reporte vuelve a quedar en la zona que le toca."""
     return con.execute("""UPDATE reportes r SET zona_id = (SELECT z.id FROM zonas z WHERE ST_Covers(z.geom, r.ubicacion::geometry)
                                                            ORDER BY ST_Area(z.geom), z.id LIMIT 1)""").rowcount
 
 
 # ---------- auditoria y capacidad ----------
 def registrar_evento(con, quien, accion, detalle="", ip="", usuario_id=None):
-    # quien: el rol o "participante". La IP del equipo se guarda como huella (se puede comparar, no leer).
+    """Quien: el rol o "participante". La IP del equipo se guarda como huella (se puede comparar, no leer)."""
     con.execute("INSERT INTO eventos (rol, accion, detalle, ip, usuario_id) VALUES (%s, %s, %s, %s, %s)",
                 (quien, accion, detalle[:300], ip, usuario_id))
 

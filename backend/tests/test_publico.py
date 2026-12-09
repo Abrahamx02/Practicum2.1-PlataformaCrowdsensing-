@@ -10,7 +10,7 @@ def test_salud_y_configuracion_sin_ninguna_clave(anonimo):
     assert anonimo.get("/api/v1/salud").json() == {"estado": "ok"}
     assert anonimo.get("/api/v1/salud?base=1").json()["base_de_datos"] == "ok"
     conf = anonimo.get("/api/v1/configuracion").json()
-    assert conf["captura"]["max_fotos"] == 5 and len(conf["categorias"]) == 4
+    assert conf["captura"]["max_fotos"] == 5 and len(conf["categorias"]) >= 4 and len(conf["gravedad"]) == 3
     texto = str(conf).lower()
     for prohibido in ("clave", "secreto", "token", "pesos", "meta_observaciones"):
         assert prohibido not in texto

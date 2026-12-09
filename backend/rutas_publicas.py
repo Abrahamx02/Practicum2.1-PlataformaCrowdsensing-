@@ -1,6 +1,7 @@
-# Rutas de la app del participante (PWA y apps Android/iOS). El participante no tiene cuenta ni contrasena: se identifica con
-# un codigo al azar y una llave secreta que vive en su celular (el servidor guarda solo la huella de la llave).
-# Asi se cumple la minimizacion de datos (LOPDP): nada de correo, telefono ni nombre.
+"""Rutas de la app del participante (PWA y apps Android/iOS). El participante no tiene cuenta ni contrasena: se identifica con
+un codigo al azar y una llave secreta que vive en su celular (el servidor guarda solo la huella de la llave).
+Asi se cumple la minimizacion de datos (LOPDP): nada de correo, telefono ni nombre.
+"""
 import re
 from typing import Optional
 
@@ -37,8 +38,9 @@ def _exigir_dueno(con, participante_id, token, registrar=False):
 
 @router.get("/salud", tags=["Estado"])
 def salud(respuesta: Response, base: bool = False):
-    # a proposito dice poco. Sin parametros solo confirma que el servidor esta vivo: asi el chequeo de Render (cada pocos
-    # segundos) no mantiene despierta una base "serverless". Con ?base=1 tambien prueba la conexion a la base.
+    """Estado del servidor (a proposito dice poco). Sin parametros solo confirma que el servidor esta vivo: asi el chequeo de Render (cada pocos
+    segundos) no mantiene despierta una base "serverless". Con ?base=1 tambien prueba la conexion a la base.
+    """
     estado = {"estado": "ok"}
     if base:
         try:
@@ -54,15 +56,17 @@ def salud(respuesta: Response, base: bool = False):
 
 @router.get("/configuracion", tags=["Estado"])
 def configuracion():
-    # el formulario lee de aqui las categorias, la zona, los limites y la version del consentimiento (una sola fuente de verdad).
-    # Solo lo que el formulario necesita: ni metas del piloto, ni reglas de calidad, ni ninguna clave.
+    """El formulario lee de aqui las categorias, la zona, los limites y la version del consentimiento (una sola fuente de verdad).
+    Solo lo que el formulario necesita: ni metas del piloto, ni reglas de calidad, ni ninguna clave.
+    """
     return {"version": CONFIG["version_api"], "categorias": CONFIG["categorias"], "zona": CONFIG["zona"], "captura": CONFIG["captura"],
-            "consentimiento": CONFIG["consentimiento"], "estados_atencion": CONFIG["incidencias"]["estados"]}
+            "consentimiento": CONFIG["consentimiento"], "estados_atencion": CONFIG["incidencias"]["estados"],
+            "gravedad": CONFIG["gravedad"]}
 
 
 @router.post("/reportes", status_code=201, tags=["Participante"])
 def crear_reporte(datos: ReporteNuevo, request: Request, respuesta: Response):
-    # dos limites: por IP (amplio, porque muchas personas pueden compartir una) y por codigo de participante
+    """Dos limites: por IP (amplio, porque muchas personas pueden compartir una) y por codigo de participante."""
     if not limite_reportes.permitir(ip_del_cliente(request)) or not limite_por_codigo.permitir(datos.participante_id):
         raise HTTPException(status_code=429, detail="Enviaste muchos reportes en poco tiempo. Espera un minuto.")
     if datos.consentimiento is not True:
@@ -87,8 +91,9 @@ def crear_reporte(datos: ReporteNuevo, request: Request, respuesta: Response):
 @router.get("/reportes/similares", tags=["Participante"])
 def reportes_similares(request: Request, lat: float = Query(ge=-90, le=90), lon: float = Query(ge=-180, le=180),
                        categoria: str = Query(max_length=40)):
-    # antes de enviar: avisa si ese problema ya esta reportado y sigue abierto. El reporte se puede enviar igual: se suma
-    # como confirmacion y ayuda a priorizarlo. Solo devuelve cuantos hay, a que distancia y cuantas confirmaciones.
+    """Antes de enviar: avisa si ese problema ya esta reportado y sigue abierto. El reporte se puede enviar igual: se suma
+    como confirmacion y ayuda a priorizarlo. Solo devuelve cuantos hay, a que distancia y cuantas confirmaciones.
+    """
     if not limite_consultas.permitir(ip_del_cliente(request)):
         raise HTTPException(status_code=429, detail="Demasiadas consultas seguidas. Espera un minuto.")
     if categoria not in IDS_CATEGORIAS:
@@ -115,7 +120,7 @@ ESTADOS_SIMPLES = {"aceptar": "aceptado", "revisar": "en_revision", "descartar":
 
 @router.get("/participante/recuperar", tags=["Participante"])
 def recuperar_participante(request: Request, respuesta: Response):
-    # devuelve el codigo y la llave guardados en la cookie, solo si el servidor todavia los reconoce
+    """Devuelve el codigo y la llave guardados en la cookie, solo si el servidor todavia los reconoce."""
     if not limite_consultas.permitir(ip_del_cliente(request)):
         raise HTTPException(status_code=429, detail="Demasiadas consultas seguidas. Espera un minuto.")
     respuesta.headers["Cache-Control"] = "no-store"
@@ -134,7 +139,7 @@ def recuperar_participante(request: Request, respuesta: Response):
 @router.get("/mis-reportes", tags=["Participante"])
 def mis_reportes(request: Request, respuesta: Response, participante_id: str = Query(pattern=PATRON_CODIGO),
                  x_token_participante: Optional[str] = Header(default=None, pattern=PATRON_TOKEN)):
-    # el participante ve como le fue a cada reporte y si el municipio ya lo atendio. Los avisos antifraude no se explican.
+    """El participante ve como le fue a cada reporte y si el municipio ya lo atendio. Los avisos antifraude no se explican."""
     if not limite_consultas.permitir(ip_del_cliente(request)):
         raise HTTPException(status_code=429, detail="Demasiadas consultas seguidas. Espera un minuto.")
     with conexion() as con:
@@ -156,7 +161,7 @@ def mis_reportes(request: Request, respuesta: Response, participante_id: str = Q
 @router.delete("/mis-datos/{participante_id}", tags=["Participante"])
 def retirarme(request: Request, respuesta: Response, participante_id: str = Path(pattern=PATRON_CODIGO),
               x_token_participante: Optional[str] = Header(default=None, pattern=PATRON_TOKEN)):
-    # derecho a retirarse: quien tiene la llave de su celular borra sus reportes, fotos y encuesta sin pedirselo a nadie
+    """Derecho a retirarse: quien tiene la llave de su celular borra sus reportes, fotos y encuesta sin pedirselo a nadie."""
     if not limite_consultas.permitir(ip_del_cliente(request)):
         raise HTTPException(status_code=429, detail="Demasiadas consultas seguidas. Espera un minuto.")
     with conexion() as con:

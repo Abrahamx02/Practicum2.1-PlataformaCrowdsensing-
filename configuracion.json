@@ -1,25 +1,54 @@
 {
-  "version_api": "5.1.0",
+  "version_api": "5.2.0",
   "categorias": [
     {
       "id": "bache",
-      "nombre": "Bache",
-      "ayuda": "Hueco o daño en la calzada"
+      "nombre": "Bache o vía dañada",
+      "ayuda": "Huecos o asfalto roto",
+      "color": "#E4572E",
+      "atiende": "Obras públicas"
     },
     {
       "id": "luminaria_danada",
-      "nombre": "Luminaria dañada",
-      "ayuda": "Poste o foco que no funciona"
+      "nombre": "Alumbrado público",
+      "ayuda": "Foco apagado o que parpadea",
+      "color": "#C98A00",
+      "atiende": "Empresa eléctrica"
     },
     {
       "id": "basura",
-      "nombre": "Basura acumulada",
-      "ayuda": "Residuos en la vía pública"
+      "nombre": "Basura o escombros",
+      "ayuda": "Acumulada en la calle",
+      "color": "#2E9447",
+      "atiende": "Gestión ambiental"
+    },
+    {
+      "id": "agua",
+      "nombre": "Agua y alcantarillado",
+      "ayuda": "Fugas o alcantarillas sin tapa",
+      "color": "#1F7AE0",
+      "atiende": "Agua potable y alcantarillado"
+    },
+    {
+      "id": "veredas",
+      "nombre": "Veredas y accesibilidad",
+      "ayuda": "Aceras rotas u obstruidas",
+      "color": "#8A5CF6",
+      "atiende": "Obras públicas"
+    },
+    {
+      "id": "transito",
+      "nombre": "Señales y semáforos",
+      "ayuda": "Semáforo o señal dañada",
+      "color": "#D6336C",
+      "atiende": "Movilidad y tránsito"
     },
     {
       "id": "otro",
       "nombre": "Otro",
-      "ayuda": "Cualquier otro problema urbano"
+      "ayuda": "Cuéntanos qué pasa",
+      "color": "#6B7280",
+      "atiende": ""
     }
   ],
   "zona": {
@@ -70,8 +99,8 @@
     "minutos_duplicado": 10
   },
   "consentimiento": {
-    "version": "v3",
-    "cambios": "v3: hasta 5 fotos y acceso del personal autorizado del municipio para atender el problema"
+    "version": "v4",
+    "cambios": "v4: el consentimiento se da una vez al empezar (no en cada reporte) y se agregan la gravedad que indica la persona y cuánto tarda en reportar. v3: hasta 5 fotos y acceso del personal autorizado del municipio para atender el problema"
   },
   "limites": {
     "reportes_por_minuto_por_ip": 60,
@@ -149,5 +178,23 @@
     "auditoria_meses": 24,
     "sesiones_dias": 30,
     "nota": "Las fotos y los reportes solo se borran después de descargar su archivo desde el panel (Sistema → Datos antiguos)."
-  }
+  },
+  "nota_categorias": "El id no se cambia nunca (los datos guardados lo usan). Para agregar una categoría: una entrada aquí, su ícono i-<id> en frontend/iconos.svg y su color --c en frontend/css/estilo.css (.c-<id>). La base de datos no necesita cambios.",
+  "gravedad": [
+    {
+      "id": 1,
+      "nombre": "Molesta",
+      "ayuda": "Se puede pasar o usar, pero está mal"
+    },
+    {
+      "id": 2,
+      "nombre": "Dificulta el paso",
+      "ayuda": "Obliga a desviarse o no deja usarlo"
+    },
+    {
+      "id": 3,
+      "nombre": "Es un peligro",
+      "ayuda": "Puede causar un accidente o una lesión"
+    }
+  ]
 }
