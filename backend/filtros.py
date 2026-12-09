@@ -1,4 +1,4 @@
-# Filtros comunes del panel (zona, tiempo, hora del dia, categoria, estados, area del mapa, texto) leidos de la direccion
+"""Filtros comunes del panel (zona, tiempo, hora del dia, categoria, estados, area del mapa, texto) leidos de la direccion."""
 from datetime import datetime
 from typing import Literal, Optional
 

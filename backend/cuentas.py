@@ -1,8 +1,9 @@
-# Cuentas del equipo: contrasenas (scrypt), sesiones firmadas (JWT) guardadas en la base, bloqueo por intentos y primera cuenta.
-#
-# Donde viven las contrasenas: en la tabla "usuarios" solo se guarda su huella scrypt (con sal al azar); nadie, ni el
-# administrador, puede leerlas. El administrador crea cuentas con una clave temporal que el servidor inventa y muestra una
-# sola vez; la persona la cambia al entrar. La primera cuenta sale de las variables ADMIN_USUARIO y ADMIN_CLAVE_INICIAL.
+"""Cuentas del equipo: contrasenas (scrypt), sesiones firmadas (JWT) guardadas en la base, bloqueo por intentos y primera cuenta.
+
+Donde viven las contrasenas: en la tabla "usuarios" solo se guarda su huella scrypt (con sal al azar); nadie, ni el
+administrador, puede leerlas. El administrador crea cuentas con una clave temporal que el servidor inventa y muestra una
+sola vez; la persona la cambia al entrar. La primera cuenta sale de las variables ADMIN_USUARIO y ADMIN_CLAVE_INICIAL.
+"""
 import base64
 import hashlib
 import hmac
@@ -70,7 +71,7 @@ def problema_de_clave(clave, usuario=""):
 
 
 def clave_temporal():
-    # 16 caracteres sin letras que se confundan (0/O, 1/l); se muestra una sola vez y se cambia al entrar
+    """16 caracteres sin letras que se confundan (0/O, 1/l); se muestra una sola vez y se cambia al entrar."""
     letras = "".join(c for c in string.ascii_letters + string.digits if c not in "0O1lI")
     return "-".join("".join(secrets.choice(letras) for _ in range(4)) for _ in range(4))
 
@@ -118,7 +119,7 @@ def crear_admin_inicial(con):
 
 
 def cambiar_clave(con, usuario_id, nueva, debe_cambiar=False):
-    # sube la "version" de la clave: todas las sesiones abiertas con la clave anterior dejan de valer
+    """Sube la "version" de la clave: todas las sesiones abiertas con la clave anterior dejan de valer."""
     con.execute("""UPDATE usuarios SET clave_hash = %s, clave_version = clave_version + 1, debe_cambiar_clave = %s,
                    intentos_fallidos = 0, bloqueado_hasta = NULL WHERE id = %s""", (hash_clave(nueva), debe_cambiar, usuario_id))
     revocar_sesiones(con, usuario_id)
@@ -140,7 +141,7 @@ def crear_token(con, fila, ip):
 
 
 def leer_token(token):
-    # solo HS256 con nuestra llave: un token "alg=none" o firmado con otra llave se rechaza
+    """Solo HS256 con nuestra llave: un token "alg=none" o firmado con otra llave se rechaza."""
     try:
         return jwt.decode(token, llave_sesion(), algorithms=[ALGORITMO], issuer="mcs-loja",
                           options={"require": ["sub", "jti", "exp", "iat", "cv", "rol"]})

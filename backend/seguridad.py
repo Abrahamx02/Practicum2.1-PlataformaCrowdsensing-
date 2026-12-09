@@ -1,4 +1,4 @@
-# Limites de pedidos, direccion IP del visitante, cabeceras de seguridad y CORS de la app instalada
+"""Limites de pedidos, direccion IP del visitante, cabeceras de seguridad y CORS de la app instalada."""
 import hashlib
 import hmac
 import ipaddress
@@ -39,18 +39,19 @@ def es_https(request: Request):
 
 
 def _llave(proposito):
-    # una llave distinta para cada uso, derivada del secreto maestro
+    """Una llave distinta para cada uso, derivada del secreto maestro."""
     return hmac.new(config.SECRETO_APP.encode(), ("mcs|" + proposito).encode(), hashlib.sha256).digest()
 
 
 def huella(texto, largo=10):
-    # huella con llave: no se puede revertir ni adivinar probando codigos (a diferencia de un SHA-256 simple)
+    """Huella con llave: no se puede revertir ni adivinar probando codigos (a diferencia de un SHA-256 simple)"""
     return hmac.new(_llave("huella"), str(texto).encode("utf-8"), hashlib.sha256).hexdigest()[:largo]
 
 
 def seudonimo(participante_id):
-    # codigo que ven el equipo y las exportaciones en lugar del codigo real del celular: siempre el mismo para el mismo
-    # participante, pero no sirve para recuperar ni borrar nada en la app
+    """Codigo que ven el equipo y las exportaciones en lugar del codigo real del celular: siempre el mismo para el mismo
+    participante, pero no sirve para recuperar ni borrar nada en la app
+    """
     return "P-" + huella(participante_id, 8)
 
 

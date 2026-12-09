@@ -1,8 +1,9 @@
-# Donde viven las fotos.
-#   ALMACEN_FOTOS=base (por defecto): dentro de PostgreSQL (tabla fotos). Simple, con respaldo junto a los datos.
-#   ALMACEN_FOTOS=s3: en un almacen de objetos compatible con S3 (Cloudflare R2, Backblaze B2, MinIO...). La base solo guarda
-#                     la "clave" del objeto; las fotos no ocupan espacio de la base y el almacen es privado (nunca publico).
-# Si se cambia de "base" a "s3", las fotos viejas siguen leyendose desde la base: conviven las dos formas.
+"""Donde viven las fotos.
+  ALMACEN_FOTOS=base (por defecto): dentro de PostgreSQL (tabla fotos). Simple, con respaldo junto a los datos.
+  ALMACEN_FOTOS=s3: en un almacen de objetos compatible con S3 (Cloudflare R2, Backblaze B2, MinIO...). La base solo guarda
+                    la "clave" del objeto; las fotos no ocupan espacio de la base y el almacen es privado (nunca publico).
+Si se cambia de "base" a "s3", las fotos viejas siguen leyendose desde la base: conviven las dos formas.
+"""
 import uuid
 
 from backend import config
@@ -52,7 +53,7 @@ def leer(datos, clave_objeto):
 
 
 def borrar_objetos(claves):
-    # se llama DESPUES de borrar las filas en la base (si falla, quedan objetos huerfanos, nunca filas sin foto)
+    """Se llama DESPUES de borrar las filas en la base (si falla, quedan objetos huerfanos, nunca filas sin foto)"""
     claves = [c for c in claves if c]
     if not claves or not usa_s3():
         return 0

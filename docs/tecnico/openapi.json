@@ -3,7 +3,7 @@
   "info": {
     "title": "MCS Loja",
     "description": "\nAPI del prototipo de **Mobile Crowdsensing** para analítica urbana en Loja.\n\n- **Participante** (app): sin cuenta; se identifica con la llave secreta de su celular (`token_participante` / `X-Token-Participante`).\n- **Equipo**: cuenta con usuario y contraseña (`POST /api/v1/auth/ingresar`). La sesión viaja en una cookie HttpOnly;\n  los cambios piden además la cabecera `X-MCS: 1`. Roles: **visualizador**, **operador** (municipio) y **administrador**.\n",
-    "version": "5.1.0"
+    "version": "5.2.0"
   },
   "paths": {
     "/api/v1/salud": {
@@ -12,6 +12,7 @@
           "Estado"
         ],
         "summary": "Salud",
+        "description": "Estado del servidor (a proposito dice poco). Sin parametros solo confirma que el servidor esta vivo: asi el chequeo de Render (cada pocos\nsegundos) no mantiene despierta una base \"serverless\". Con ?base=1 tambien prueba la conexion a la base.",
         "operationId": "salud_api_v1_salud_get",
         "parameters": [
           {
@@ -53,6 +54,7 @@
           "Estado"
         ],
         "summary": "Configuracion",
+        "description": "El formulario lee de aqui las categorias, la zona, los limites y la version del consentimiento (una sola fuente de verdad).\nSolo lo que el formulario necesita: ni metas del piloto, ni reglas de calidad, ni ninguna clave.",
         "operationId": "configuracion_api_v1_configuracion_get",
         "responses": {
           "200": {
@@ -72,6 +74,7 @@
           "Participante"
         ],
         "summary": "Crear Reporte",
+        "description": "Dos limites: por IP (amplio, porque muchas personas pueden compartir una) y por codigo de participante.",
         "operationId": "crear_reporte_api_v1_reportes_post",
         "requestBody": {
           "required": true,
@@ -468,6 +471,7 @@
           "Participante"
         ],
         "summary": "Reportes Similares",
+        "description": "Antes de enviar: avisa si ese problema ya esta reportado y sigue abierto. El reporte se puede enviar igual: se suma\ncomo confirmacion y ayuda a priorizarlo. Solo devuelve cuantos hay, a que distancia y cuantas confirmaciones.",
         "operationId": "reportes_similares_api_v1_reportes_similares_get",
         "parameters": [
           {
@@ -531,6 +535,7 @@
           "Participante"
         ],
         "summary": "Recuperar Participante",
+        "description": "Devuelve el codigo y la llave guardados en la cookie, solo si el servidor todavia los reconoce.",
         "operationId": "recuperar_participante_api_v1_participante_recuperar_get",
         "responses": {
           "200": {
@@ -550,6 +555,7 @@
           "Participante"
         ],
         "summary": "Mis Reportes",
+        "description": "El participante ve como le fue a cada reporte y si el municipio ya lo atendio. Los avisos antifraude no se explican.",
         "operationId": "mis_reportes_api_v1_mis_reportes_get",
         "parameters": [
           {
@@ -608,6 +614,7 @@
           "Participante"
         ],
         "summary": "Retirarme",
+        "description": "Derecho a retirarse: quien tiene la llave de su celular borra sus reportes, fotos y encuesta sin pedirselo a nadie.",
         "operationId": "retirarme_api_v1_mis_datos__participante_id__delete",
         "parameters": [
           {
@@ -937,12 +944,77 @@
         }
       }
     },
+    "/api/v1/compartir": {
+      "get": {
+        "tags": [
+          "Equipo"
+        ],
+        "summary": "Compartir",
+        "description": "Direccion publica (https) de esta instalacion y su QR, solo si el tunel local esta encendido.",
+        "operationId": "compartir_api_v1_compartir_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/zonas": {
       "get": {
         "tags": [
           "Equipo"
         ],
         "summary": "Zonas",
+        "description": "Todas las cuentas del equipo ven la lista de zonas (para filtrar); el administrador las crea y cambia.",
         "operationId": "zonas_api_v1_zonas_get",
         "parameters": [
           {
@@ -1409,6 +1481,7 @@
           "Operador municipal"
         ],
         "summary": "Quitar Foto",
+        "description": "Para fotos con caras, placas u otros datos personales: el reporte se queda, la foto se borra.",
         "operationId": "quitar_foto_api_v1_fotos__foto_id__delete",
         "parameters": [
           {
@@ -1483,6 +1556,7 @@
           "Visualizador y operador"
         ],
         "summary": "Mapa Datos",
+        "description": "Si en pantalla hay pocos reportes, llegan como puntos; si hay muchos, agrupados (el navegador no se ahoga con 100 000 puntos)",
         "operationId": "mapa_datos_api_v1_mapa_datos_get",
         "parameters": [
           {
@@ -3153,6 +3227,7 @@
           "Visualizador"
         ],
         "summary": "Exportar Zip",
+        "description": "Paquete versionado (crudo + depurado + GeoJSON + diccionario + manifiesto). Sin fotos: las fotos solo salen en el respaldo.",
         "operationId": "exportar_zip_api_v1_exportar_zip_get",
         "parameters": [
           {
@@ -3482,6 +3557,7 @@
           "Visualizador"
         ],
         "summary": "Encuestas Csv",
+        "description": "Respuestas de la encuesta de experiencia para el informe de usabilidad (con seudonimo)",
         "operationId": "encuestas_csv_api_v1_encuestas_csv_get",
         "parameters": [
           {
@@ -3948,6 +4024,7 @@
           "Operador municipal"
         ],
         "summary": "Decidir",
+        "description": "El operador acepta, descarta o deja \"por revisar\" un reporte; \"auto\" devuelve el calculo automatico.",
         "operationId": "decidir_api_v1_reportes__reporte_id__decision_put",
         "parameters": [
           {
@@ -4961,6 +5038,7 @@
           "Administrador"
         ],
         "summary": "Restablecer Clave",
+        "description": "Para quien olvido su clave: se genera otra temporal (se muestra una vez) y se cierran sus sesiones.",
         "operationId": "restablecer_clave_api_v1_usuarios__usuario_id__restablecer_post",
         "parameters": [
           {
@@ -5580,6 +5658,7 @@
           "Administrador"
         ],
         "summary": "Capacidad",
+        "description": "Cuanto espacio se usa de la base y cuantos reportes mas caben (estimado)",
         "operationId": "capacidad_api_v1_capacidad_get",
         "parameters": [
           {
@@ -5706,6 +5785,7 @@
           "Administrador"
         ],
         "summary": "Revision De Seguridad",
+        "description": "Chequeo en vivo: cada punto dice \"ok\", \"aviso\" o \"alerta\" y explica en palabras simples.",
         "operationId": "revision_de_seguridad_api_v1_seguridad_get",
         "parameters": [
           {
@@ -5769,6 +5849,7 @@
           "Administrador"
         ],
         "summary": "Estado Del Mapa",
+        "description": "Prueba real: pide un mosaico a CARTO (y a OpenStreetMap) y cuenta cuanto tardo y por que falla.",
         "operationId": "estado_del_mapa_api_v1_mapa_estado_get",
         "parameters": [
           {
@@ -6499,7 +6580,7 @@
             "type": "string",
             "pattern": "^v[0-9]{1,3}$",
             "title": "Consentimiento Version",
-            "default": "v3"
+            "default": "v4"
           },
           "fotos_base64": {
             "items": {
@@ -6538,6 +6619,73 @@
               }
             ],
             "title": "Velocidad Ms"
+          },
+          "gravedad": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 3.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gravedad"
+          },
+          "duracion_s": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 86400.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duracion S"
+          },
+          "ajuste_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ajuste M"
+          },
+          "canal": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "web",
+                  "pwa",
+                  "app"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Canal"
+          },
+          "version_app": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9A-Za-z.+-]{1,20}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version App"
           },
           "token_participante": {
             "anyOf": [

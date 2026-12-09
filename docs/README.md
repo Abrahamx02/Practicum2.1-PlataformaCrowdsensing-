@@ -1,35 +1,62 @@
 # Documentación
 
-## Entregables del prácticum (Word, en `entregables/`)
+## Según lo que necesitas
+
+| Si quieres… | Lee |
+|---|---|
+| Encender el sistema en tu computador y probarlo | [guias/INSTALAR_EN_LOCAL.md](guias/INSTALAR_EN_LOCAL.md) |
+| Entender el código para cambiarlo | [tecnico/GUIA_DEL_CODIGO.md](tecnico/GUIA_DEL_CODIGO.md) |
+| Saber por qué está hecho así | [tecnico/DECISIONES.md](tecnico/DECISIONES.md) · [tecnico/ARQUITECTURA.md](tecnico/ARQUITECTURA.md) |
+| Publicarlo para el piloto | [guias/DESPLIEGUE_EN_LA_NUBE.md](guias/DESPLIEGUE_EN_LA_NUBE.md) |
+| Entregarlo al Municipio | [guias/DESPLIEGUE_MUNICIPIO.md](guias/DESPLIEGUE_MUNICIPIO.md) |
+| Trabajar con los datos | [tecnico/DICCIONARIO_DE_DATOS.md](tecnico/DICCIONARIO_DE_DATOS.md) · [tecnico/CONTRATO_DE_DATOS.md](tecnico/CONTRATO_DE_DATOS.md) · [tecnico/BASE_DE_DATOS.md](tecnico/BASE_DE_DATOS.md) |
+| Revisar la seguridad | [tecnico/SEGURIDAD.md](tecnico/SEGURIDAD.md) |
+
+## Carpetas
+
+**`guias/`**: pasos para hacer algo.
+
+| Documento | Para qué |
+|---|---|
+| [INSTALAR_EN_LOCAL.md](guias/INSTALAR_EN_LOCAL.md) | Un clic con Docker, claves, celulares por túnel HTTPS, datos de prueba |
+| [DESPLIEGUE_EN_LA_NUBE.md](guias/DESPLIEGUE_EN_LA_NUBE.md) | Render y una base PostgreSQL en la nube (Azure, Neon), secretos y retención |
+| [DESPLIEGUE_MUNICIPIO.md](guias/DESPLIEGUE_MUNICIPIO.md) | Servidor propio o nube pagada para el Municipio: costos, ley y traspaso |
+| [APPS_MOVILES.md](guias/APPS_MOVILES.md) | Cómo se generan e instalan las apps de Android e iOS |
+| [PUBLICAR_UNA_VERSION.md](guias/PUBLICAR_UNA_VERSION.md) · [PROTOCOLO_DE_ACTUALIZACION.md](guias/PROTOCOLO_DE_ACTUALIZACION.md) | Publicar una versión y actualizar sin perder datos |
+| [PRUEBAS_EN_CELULARES.md](guias/PRUEBAS_EN_CELULARES.md) | Casos para probar a mano en iPhone y Android |
+
+**`tecnico/`**: cómo funciona.
+
+| Documento | Contenido |
+|---|---|
+| [GUIA_DEL_CODIGO.md](tecnico/GUIA_DEL_CODIGO.md) | Cada archivo, el recorrido de un reporte y recetas para cambios comunes |
+| [ARQUITECTURA.md](tecnico/ARQUITECTURA.md) | Capas, módulos y análisis de REST, JWT, caché, colas y balanceo |
+| [DECISIONES.md](tecnico/DECISIONES.md) | Las decisiones importantes y sus razones |
+| [BASE_DE_DATOS.md](tecnico/BASE_DE_DATOS.md) | Modelo, índices, cuánto cabe y la prueba con 100.000 reportes |
+| [DICCIONARIO_DE_DATOS.md](tecnico/DICCIONARIO_DE_DATOS.md) · [CONTRATO_DE_DATOS.md](tecnico/CONTRATO_DE_DATOS.md) | Cada campo y sus reglas (el diccionario se genera con `scripts/generar_docs.py`) |
+| [SEGURIDAD.md](tecnico/SEGURIDAD.md) | Contraseñas, sesiones, límites, cabeceras, fotos y privacidad |
+| [PORTABILIDAD_Y_ESCALABILIDAD.md](tecnico/PORTABILIDAD_Y_ESCALABILIDAD.md) | Cambiar de proveedor o crecer |
+| [openapi.json](tecnico/openapi.json) | Especificación de la API (generada) |
+
+**`proyecto/`**: el prácticum.
+
+| Documento | Contenido |
+|---|---|
+| [BITACORA.md](proyecto/BITACORA.md) | Bitácora semanal del equipo |
+| [CUMPLIMIENTO_INDICACIONES.md](proyecto/CUMPLIMIENTO_INDICACIONES.md) | Qué pidieron la ruta de trabajo y las tutoras, y dónde se cumple |
+| [historial/](proyecto/historial) | Revisiones de versiones anteriores (auditoría v4, informe de seguridad v5) |
+
+**`entregables/`**: documentos en Word para la UTPL.
 
 | Documento | Para qué |
 |---|---|
 | Documento de diseño | Historias de usuario, requisitos, roles, arquitectura, contrato de datos, decisiones y riesgos |
-| Consentimiento y aviso de privacidad (v3) | Texto para los participantes y derechos de la LOPDP |
+| Consentimiento y aviso de privacidad | Texto para los participantes y derechos según la LOPDP |
 | Ficha del dataset | Datasheet y principios FAIR |
 | Benchmarking | Comparación con FixMyStreet, SeeClickFix y «Cómo va mi barrio» |
 | Plan del piloto y protocolo de campo | Cómo se hace el piloto |
-| Calidad de datos | Dimensiones, señales de confianza, indicadores, dashboard y calibración |
+| Calidad de datos | Dimensiones, señales de confianza, indicadores y calibración |
 | Informe de pruebas | Pruebas automáticas, de seguridad y plan de usabilidad |
 | Manual de usuario | Para participantes y para cada rol del equipo |
-| Manual técnico y guía de despliegue | Docker, Render, Azure (32 GB), apps móviles, respaldos |
+| Manual técnico y guía de despliegue | Docker, nube, servidor propio, apps móviles y respaldos |
 | Bitácora semanal | Horas, actividades y evidencias |
-
-## Documentación técnica (Markdown)
-
-| Documento | Contenido |
-|---|---|
-| [ARQUITECTURA.md](ARQUITECTURA.md) | Cómo está armado el sistema y análisis de REST, JWT, relaciones, caché, colas y balanceo |
-| [BASE_DE_DATOS.md](BASE_DE_DATOS.md) | Modelo entidad-relación, decisiones y cuánto cabe |
-| [DESPLIEGUE_Y_BASE_DE_DATOS.md](DESPLIEGUE_Y_BASE_DE_DATOS.md) | Base de 32 GB gratis en Azure, Render, secretos, retención y plan B |
-| [DESPLIEGUE_MUNICIPIO.md](DESPLIEGUE_MUNICIPIO.md) | Cómo pasar el sistema al Municipio: servidor propio o nube pagada, costos, ley y traspaso |
-| [APPS_MOVILES.md](APPS_MOVILES.md) | Cómo se generan e instalan las apps de Android e iOS |
-| [SEGURIDAD.md](SEGURIDAD.md) · [INFORME_SEGURIDAD_V5.md](INFORME_SEGURIDAD_V5.md) | Medidas de seguridad, contraseñas y resultados de las pruebas |
-| [diccionario_datos.md](diccionario_datos.md) · [contrato_datos.md](contrato_datos.md) | Campos y reglas de los datos |
-| [openapi.json](openapi.json) | Especificación de la API |
-| [CUMPLIMIENTO_INDICACIONES.md](CUMPLIMIENTO_INDICACIONES.md) | Qué piden la ruta de trabajo y las tutoras, y dónde se cumple |
-| [PORTABILIDAD_Y_ESCALABILIDAD.md](PORTABILIDAD_Y_ESCALABILIDAD.md) | Cómo cambiar de proveedor o crecer |
-| [PROTOCOLO_DE_ACTUALIZACION.md](PROTOCOLO_DE_ACTUALIZACION.md) · [PUBLICAR_UNA_VERSION.md](PUBLICAR_UNA_VERSION.md) | Cómo actualizar y publicar versiones |
-| [pruebas_celulares.md](pruebas_celulares.md) | Casos para probar en los celulares |
-| [bitacora.md](bitacora.md) | Bitácora semanal del equipo |
-| [AUDITORIA_V4.md](AUDITORIA_V4.md) | Revisión de la versión 4 (histórico) |

@@ -1,4 +1,4 @@
-# Arquitectura (versión 5.1)
+# Arquitectura (versión 5.2)
 
 ## Cuatro capas, un flujo
 
@@ -7,13 +7,13 @@ flowchart LR
   subgraph Captura
     A[App PWA] --- B[APK Android / IPA iOS]
   end
-  subgraph Servidor["Servidor (FastAPI en Render)"]
+  subgraph Servidor["Servidor (FastAPI: local, Render o servidor del Municipio)"]
     C[API REST /api/v1]
     Q[Calidad al llegar]
     P[Panel por roles]
   end
   subgraph Datos
-    D[(PostgreSQL + PostGIS<br/>Azure 32 GB)]
+    D[(PostgreSQL + PostGIS)]
     F[(Fotos: en la base<br/>o S3/R2/B2)]
     R[(Redis opcional)]
   end
@@ -52,6 +52,9 @@ flowchart LR
 | `cache.py` | Caché con vencimiento y limitador de pedidos (memoria o Redis) |
 | `paquete.py` | CSV y GeoJSON por partes, ZIP versionado en archivo temporal |
 | `mapa.py` | Mosaicos del mapa por el servidor (la llave de CARTO nunca sale) |
+| `rutas_compartir.py` | Solo en la instalación local con túnel: enlace https y QR para abrir la app desde celulares |
+
+Recorrido de un reporte, archivo por archivo, y recetas para los cambios comunes: [GUIA_DEL_CODIGO.md](GUIA_DEL_CODIGO.md).
 
 ## Análisis de los seis conceptos de backend
 
@@ -97,6 +100,6 @@ apps instaladas el almacenamiento no se borra solo, y en cualquier caso queda el
 - Exportaciones por partes con cursores del servidor (no cargan la tabla en memoria). El ZIP se arma en un archivo temporal.
 - Índices: espacial (GiST) en ubicación y zonas, por fecha de llegada y de captura, por zona y fecha, y parcial para incidencias abiertas.
 - Cada consulta tiene un tiempo máximo (20 s) y cada envío un tamaño máximo (4 MB con 5 fotos).
-- Datos antiguos: se archivan (ZIP con huella) y solo después se pueden borrar de la base. Ver [DESPLIEGUE_Y_BASE_DE_DATOS.md](DESPLIEGUE_Y_BASE_DE_DATOS.md).
+- Datos antiguos: se archivan (ZIP con huella) y solo después se pueden borrar de la base. Ver [DESPLIEGUE_EN_LA_NUBE.md](../guias/DESPLIEGUE_EN_LA_NUBE.md).
 - Para el Municipio: `despliegue/servidor-propio/` levanta varios procesos detrás de Caddy (HTTPS) con Redis compartido y respaldo
-  diario. Ver [DESPLIEGUE_MUNICIPIO.md](DESPLIEGUE_MUNICIPIO.md).
+  diario. Ver [DESPLIEGUE_MUNICIPIO.md](../guias/DESPLIEGUE_MUNICIPIO.md).

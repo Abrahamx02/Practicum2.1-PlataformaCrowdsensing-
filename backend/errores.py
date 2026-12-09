@@ -1,4 +1,4 @@
-# Errores con el mismo formato y en espanol:  {"error": {"codigo": ..., "mensaje": ..., "detalles": [...]}}
+"""Errores con el mismo formato y en espanol:  {"error": {"codigo": ..., "mensaje": ..., "detalles": [...]}}."""
 import logging
 
 import psycopg
@@ -22,7 +22,7 @@ def respuesta_error(estado, codigo, mensaje, detalles=None, id_solicitud=""):
 
 
 def traducir(error):
-    # convierte el mensaje de pydantic (ingles) a algo entendible
+    """Convierte el mensaje de pydantic (ingles) a algo entendible."""
     tipo = error.get("type", "")
     contexto = error.get("ctx", {}) or {}
     if tipo == "missing":
@@ -68,7 +68,7 @@ def instalar_errores(app):
     @app.exception_handler(psycopg.OperationalError)
     @app.exception_handler(PoolTimeout)
     async def base_no_disponible(request: Request, error: Exception):
-        # la base no responde (por ejemplo Neon despertando o sin internet): se avisa sin dar detalles tecnicos
+        """La base no responde (por ejemplo Neon despertando o sin internet): se avisa sin dar detalles tecnicos."""
         registro.error("Base de datos no disponible: %s", str(error).splitlines()[0][:150] if str(error) else type(error).__name__)
         return respuesta_error(503, "servicio_no_disponible",
                                "El servidor no pudo conectarse a la base de datos. Intenta de nuevo en un momento.",

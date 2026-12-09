@@ -45,7 +45,7 @@ git push --tags
 ```
 
 ## Qué nunca se sobrescribe
-`.env`, `venv/`, `.git/`, `README.md`, `docs/bitacora.md` y `docs/pruebas_celulares.md` (son del equipo).
+`.env`, `venv/`, `.git/`, `README.md`, `docs/proyecto/BITACORA.md` y `docs/guias/PRUEBAS_EN_CELULARES.md` (son del equipo).
 
 ## Si algo falla
 | Situación | Qué hacer |
