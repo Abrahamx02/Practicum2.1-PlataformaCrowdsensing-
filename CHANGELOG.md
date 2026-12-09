@@ -2,6 +2,22 @@
 
 Formato: `MAYOR.MENOR.PARCHE`. Cada versión dice **qué cambia**, **qué debe hacer el equipo** y **qué se rompe**.
 
+## 5.4.0 · 2026-12-09
+
+Segunda vuelta de la revisión del equipo: un reporte más corto y más claro.
+
+### Qué cambia
+- **Se quita «¿Qué tan grave es?».** Era un paso de más para la persona. La prioridad ya sale de la concentración de
+  reportes (5.3). La columna `gravedad` se queda para los reportes de la 5.2 y 5.3 y la API la sigue aceptando.
+- **Un solo botón para las fotos: «Agregar foto».** En iPhone abre el menú del propio sistema (tomar foto o fototeca); en
+  Android muestra dos opciones, «Tomar foto» y «Elegir de la galería»; en un computador abre los archivos.
+- **El permiso de ubicación se pide al aceptar el aviso**, que ya explica para qué se usa, y no al tocar un tipo de problema.
+  Al elegir el problema el GPS solo afina si el permiso ya está dado; si no, se pide en el paso «Dónde».
+- **«Mis reportes» muestra lo que enviaste.** Al tocar un reporte se ve el texto, las fotos, el lugar en un mapa y en qué
+  va (enviado, en atención, resuelto), y cuántas personas más reportaron el mismo problema. Las fotos se piden a la nueva
+  ruta `/api/v1/mis-reportes/fotos/{id}`, que solo entrega las de la propia persona.
+- 135 pruebas de Python y 23 de JavaScript.
+
 ## 5.3.0 · 2026-12-09
 
 Ajustes después de probar la 5.2 con el equipo.

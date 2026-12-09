@@ -12,7 +12,7 @@ Dirección probada: https://____________  ·  Versión: ____  ·  Fecha: ____  �
 | 5 | Obtener ubicación dentro de un edificio | Precisión baja avisada, se puede continuar | | | |
 | 6 | Abrir la app por primera vez | Bienvenida con «Acepto y empiezo»; al volver a abrirla ya no aparece | | | |
 | 7 | Envío completo sin foto | «¡Gracias, ya llegó!» con el número de reporte | | | |
-| 8 | Envío con 5 fotos (cámara y galería) | Miniaturas con peso en KB; la 6.ª no se permite; envío correcto | | | |
+| 8 | Envío con 5 fotos (cámara y galería, con el botón «Agregar foto») | Miniaturas con peso en KB; la 6.ª no se permite; envío correcto | | | |
 | 9 | Descripción de 280 letras | Se envía completa; el contador no pasa de 280 | | | |
 | 10 | Modo avión: abrir la página, reportar y reconectar | La página abre; «Guardado en tu celular»; llega solo al volver internet | | | |
 | 11 | Primer envío tras 20 min sin uso | Tarda hasta 1 min y no pierde datos | | | |
@@ -27,10 +27,10 @@ Dirección probada: https://____________  ·  Versión: ____  ·  Fecha: ____  �
 | 20 | Elegir el tipo de problema, escribir unos segundos y pasar a «Dónde» (a cielo abierto) | La ubicación ya está lista y «Continuar» se puede tocar enseguida | | | |
 | 21 | Enviar un reporte, borrar los datos del sitio en el navegador y volver a abrir la app | «Mis reportes» muestra el mismo código y el reporte enviado | | | |
 | 22 | Dos personas reportan el mismo problema en el mismo lugar | El panel muestra un solo problema «Confirmado por 1 persona más»; la segunda persona ve que su reporte lo confirma | | | |
-| 23 | Elegir un tipo de problema y tocar «Continuar» sin indicar la gravedad | Aviso «Indica qué tan grave es» y se marca la sección | | | |
-| 24 | Elegir «Bache» y luego «Alumbrado público» | Los tres niveles de gravedad cambian de texto según el tipo | | | |
+| 23 | Primera vez: tocar «Acepto y empiezo» | El celular pide permiso de ubicación en ese momento (no al elegir el problema) | | | |
+| 24 | En «Mis reportes», tocar un reporte | Se ve el texto, las fotos, el lugar en el mapa y en qué va | | | |
 | 25 | Celular de gama baja (2 GB de RAM o menos) | Las pantallas cambian sin trabas; no hay animaciones | | | |
 | 26 | Abrir el enlace del QR del panel (instalación local con túnel) | Carga con HTTPS y la ubicación funciona | | | |
-| 27 | Tocar «Tomar foto» | Se abre la cámara directamente; la foto aparece en la lista | | | |
+| 27 | Tocar «Agregar foto» | iPhone: el menú del sistema (tomar foto o fototeca). Android: «Tomar foto» abre la cámara y «Elegir de la galería» las fotos | | | |
 | 28 | Seis reportes de tipos distintos a menos de 150 m (personas distintas) | En la bandeja, los problemas de esa zona suben a prioridad media (desde 3) y alta (desde 6) | | | |
 | 29 | Ubicación bajo techo (más de ±50 m) | Aviso arriba del mapa y botón «Buscar de nuevo»; con buena precisión el botón no aparece | | | |

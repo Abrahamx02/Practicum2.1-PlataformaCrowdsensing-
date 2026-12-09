@@ -27,7 +27,7 @@ REST, por qué sin colas, cómo escala) está en [ARQUITECTURA.md](ARQUITECTURA.
 | Paso | Dónde | Qué pasa |
 |---|---|---|
 | 1. La persona elige el problema | `frontend/js/main.js` (`dibujarCategorias`) | Se anota la hora (para `duracion_s`) y el GPS empieza a buscar en segundo plano (`frontend/js/ubicacion.js`, `crearSeguidor`) |
-| 2. Gravedad, fotos y texto | `main.js`, `frontend/js/foto.js` | Las fotos se reducen a 800 px en el celular, lo que de paso borra los datos EXIF |
+| 2. Fotos y texto | `main.js` (`agregarFoto`), `frontend/js/foto.js` | Las fotos se reducen a 800 px en el celular, lo que de paso borra los datos EXIF |
 | 3. Ubicación | `main.js` (`pintarUbicacion`), `frontend/js/minimapa.js` | Medidor de precisión y mini mapa; si la persona mueve el pin, se guarda cuánto (`ajuste_m`) |
 | 4. Revisar | `main.js` (`continuarPaso2`) → `GET /api/v1/reportes/similares` | Avisa si el problema ya está reportado cerca |
 | 5. Enviar | `main.js` (`armarReporte`, `enviar`) → `frontend/js/api.js` | Sin internet va a la cola (`frontend/js/cola.js`, IndexedDB) y se reintenta solo |
@@ -99,7 +99,7 @@ consentimiento en `configuracion.json`. Ejemplo completo: la migración `011_gra
 
 **Cambiar cómo se prioriza.** `configuracion.json` → `prioridad` (radio en metros, días y desde cuántos reportes es media o alta) y `incidencias.prioridad_alta_desde_confirmaciones`. La lógica está en `_priorizar_por_zona` (`repositorio.py`): solo sube, nunca baja sola, y no toca los problemas cuya prioridad o estado ya cambió una persona.
 
-**Cambiar los textos de gravedad de un tipo de problema.** `configuracion.json` → la categoría → `gravedad` (tres niveles con nombre y ayuda). Si una categoría no los tiene, se usan los generales. El valor guardado es siempre 1, 2 o 3. Para que sea opcional: `captura.gravedad_obligatoria` en `false`.
+**Cambiar lo que ve la persona en «Mis reportes».** `frontend/js/participante.js` (`abrirReporte`). Los datos salen de `mis_reportes` en `repositorio.py`: solo lo que la persona envió y en qué va su atención; nunca notas, prioridad ni puntaje del equipo. Sus fotos se piden a `/api/v1/mis-reportes/fotos/{id}` con la llave del celular.
 
 **Cambiar una regla de calidad.** Umbrales y pesos en `configuracion.json` → `calidad`. La lógica está en
 `backend/calidad.py`. Después, en el panel del administrador, «Recalcular la calidad» aplica la regla a todo lo guardado.

@@ -5,13 +5,14 @@ Todo cambio lo aprueba el equipo completo y se registra con versión en el `CHAN
 
 **Campos que envía la app (JSON):** `id_cliente`, `participante_id`, `token_participante`, `categoria`, `descripcion`, `lat`, `lon`,
 `precision_m`, `fecha_dispositivo`, `plataforma`, `navegador`, `consentimiento`, `consentimiento_version` (`v4`), `ubicacion_ajustada`,
-`velocidad_ms`, `gravedad` (1 leve a 3 peligro; los textos cambian según el tipo de problema; no decide la prioridad), `duracion_s`, `ajuste_m`, `canal` (web, pwa, app),
+`velocidad_ms`, `duracion_s`, `ajuste_m`, `canal` (web, pwa, app),
 `version_app` y `fotos_base64` (lista de 0 a 5 JPEG; `foto_base64` suelto se acepta por compatibilidad). `fecha_dispositivo` es el
 momento en que la persona envía el reporte, con la hora de su celular. Los cinco campos de la versión 5.2 son opcionales para la
-API (reportes viejos y CSV); la app siempre los envía y la gravedad es obligatoria en ella.
+API (reportes viejos y CSV); la app siempre los envía. `gravedad` (1 a 3) se sigue aceptando para no romper reportes guardados
+en celulares con la 5.2 o la 5.3, pero desde la 5.4 la app ya no la pide.
 
 **Obligatorios para que un reporte sirva para investigar:** tipo de problema, ubicación con su precisión, fecha del celular y de
-llegada, gravedad, consentimiento con su versión y el seudónimo del participante. Descripción y fotos son opcionales (en «Otro», una
+llegada, consentimiento con su versión y el seudónimo del participante. Descripción y fotos son opcionales (en «Otro», una
 de las dos), porque pedirlas siempre baja la participación y la mayoría de problemas se entienden con el tipo y la foto del lugar.
 
 **Campos que pone el servidor:** `id`, `recibido_en`, `ubicacion` (punto PostGIS), `zona_id` (zona que contiene el punto), `num_fotos`

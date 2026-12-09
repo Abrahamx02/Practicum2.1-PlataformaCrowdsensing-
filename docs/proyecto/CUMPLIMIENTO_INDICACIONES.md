@@ -25,13 +25,25 @@ Estados: **Cubierto** (hay código y prueba) · **Parcial** (falta algo que depe
 
 | Pedido | Estado | Dónde |
 |---|---|---|
-| Flujos más intuitivos en cada ventana | Cubierto | Bienvenida con consentimiento único, categorías compactas, gravedad de un toque, resumen más claro, un solo estado en «Mis reportes» (`frontend/index.html`, `js/main.js`, `js/participante.js`) |
+| Flujos más intuitivos en cada ventana | Cubierto | Bienvenida con consentimiento único, categorías compactas, resumen más claro, un solo estado en «Mis reportes» (`frontend/index.html`, `js/main.js`, `js/participante.js`) |
 | ¿Bastan las 4 categorías? | Cubierto | Siete categorías por dependencia que atiende (`configuracion.json`), con los mismos ids para los datos viejos |
 | Que corra bien en el celular más lento | Cubierto | Sin desenfoques ni animaciones continuas, modo liviano automático, una fuente menos (`css/estilo.css`, `js/tema.js`) |
 | Logo y marca propios | Cubierto | `logo-marca.svg`, íconos y pantallas de inicio generados con `scripts/generar_marca.py` |
-| Qué datos son de verdad obligatorios para investigar | Cubierto | Gravedad y datos automáticos (migración 011); explicación en el diccionario de datos y en la presentación |
+| Qué datos son de verdad obligatorios para investigar | Cubierto | Datos automáticos (migración 011; la gravedad se quitó en la 5.4 por ser un paso de más); explicación en el diccionario de datos y en la presentación |
 | Correrlo en local con un clic y explicar las claves | Cubierto | `iniciar.cmd`, [INSTALAR_EN_LOCAL.md](../guias/INSTALAR_EN_LOCAL.md) |
 | Estructura y documentación para entregarlo a otra persona | Cubierto | `docs/` reorganizado, [GUIA_DEL_CODIGO.md](../tecnico/GUIA_DEL_CODIGO.md), [DECISIONES.md](../tecnico/DECISIONES.md), docstrings |
+
+## Segunda revisión del equipo (versiones 5.3 y 5.4)
+
+| Pedido | Estado | Dónde |
+|---|---|---|
+| Que la prioridad suba en las zonas con muchos reportes | Cubierto | `prioridad` en `configuracion.json`, `_priorizar_por_zona` en `repositorio.py`; `test_calidad.py` |
+| ¿Sirve el botón de mejorar la ubicación? | Cubierto | Rediseñado: «Buscar de nuevo» solo cuando hace falta y empieza de cero (`js/main.js`) |
+| Tomar fotos desde la app, con un solo botón | Cubierto | «Agregar foto»: en iPhone abre el menú del sistema; en Android, «Tomar foto» o «Elegir de la galería» (`js/main.js`) |
+| Quitar «¿Qué tan grave es?» | Cubierto | Ya no se pide; la columna queda para los reportes de la 5.2 y 5.3 |
+| Pedir la ubicación al aceptar el aviso, no al elegir el problema | Cubierto | `aceptarBienvenida` y `ubicacionEnSegundoPlano` (`js/main.js`) |
+| Ver lo que se reportó en «Mis reportes» | Cubierto | Al tocar un reporte: texto, fotos, mapa y en qué va (`js/participante.js`, `/api/v1/mis-reportes/fotos/{id}`); `test_publico.py` |
+| Limpiar versiones viejas en Docker | Cubierto | Solo corre `observatorio-loja-local`; respaldo de la base vieja fuera del repositorio |
 
 ## Revisión del equipo antes del piloto (versión 5.1)
 

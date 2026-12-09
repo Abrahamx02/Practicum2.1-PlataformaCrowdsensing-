@@ -1,6 +1,6 @@
 # Observatorio Loja
 
-![Pruebas](https://github.com/Abrahamx02/Practicum2.1-PlataformaCrowdsensing-/actions/workflows/ci.yml/badge.svg) ![Versión](https://img.shields.io/badge/versi%C3%B3n-5.3.0-0e2f33) ![Python](https://img.shields.io/badge/python-3.12-0e2f33)
+![Pruebas](https://github.com/Abrahamx02/Practicum2.1-PlataformaCrowdsensing-/actions/workflows/ci.yml/badge.svg) ![Versión](https://img.shields.io/badge/versi%C3%B3n-5.4.0-0e2f33) ![Python](https://img.shields.io/badge/python-3.12-0e2f33)
 
 Plataforma de *mobile crowdsensing* para la ciudad de Loja (Prácticum 2.1, UTPL). Una persona ve un bache, un foco apagado o
 basura acumulada, lo reporta desde el celular en menos de un minuto y el reporte llega con su ubicación GPS. El servidor
@@ -35,7 +35,7 @@ Detalle, contraseñas, datos de prueba y problemas comunes: [docs/guias/INSTALAR
 
 | Rol | Entra con | Hace |
 |---|---|---|
-| Participante | Nada: un código al azar y una llave guardados en su celular | Reporta (tipo, gravedad, ubicación, hasta 5 fotos), ve si lo atendieron, se retira cuando quiere |
+| Participante | Nada: un código al azar y una llave guardados en su celular | Reporta (tipo, ubicación, hasta 5 fotos), ve lo que envió y si lo atendieron, se retira cuando quiere |
 | Visualizador de datos | Usuario y contraseña | Resumen, mapa, reportes, calidad y descargas. Solo lectura |
 | Operador municipal | Usuario y contraseña | Bandeja de incidencias: estado, prioridad, historial, decide la calidad y quita fotos con caras o placas |
 | Administrador | Usuario y contraseña | Cuentas, zonas, participantes, datos y sistema. No ve los datos de los reportes |
@@ -72,7 +72,7 @@ archivo, el recorrido de un reporte y cómo hacer los cambios más comunes.
 ```
 python -m venv venv && venv\Scripts\activate          (Mac/Linux: source venv/bin/activate)
 pip install -r requirements-local.txt
-python -m pytest -q        134 pruebas del servidor (necesita una base PostgreSQL + PostGIS de pruebas)
+python -m pytest -q        135 pruebas del servidor (necesita una base PostgreSQL + PostGIS de pruebas)
 npm test                   23 pruebas del JavaScript de la app
 ```
 

@@ -3,7 +3,7 @@
   "info": {
     "title": "MCS Loja",
     "description": "\nAPI del prototipo de **Mobile Crowdsensing** para analítica urbana en Loja.\n\n- **Participante** (app): sin cuenta; se identifica con la llave secreta de su celular (`token_participante` / `X-Token-Participante`).\n- **Equipo**: cuenta con usuario y contraseña (`POST /api/v1/auth/ingresar`). La sesión viaja en una cookie HttpOnly;\n  los cambios piden además la cabecera `X-MCS: 1`. Roles: **visualizador**, **operador** (municipio) y **administrador**.\n",
-    "version": "5.3.0"
+    "version": "5.4.0"
   },
   "paths": {
     "/api/v1/salud": {
@@ -558,6 +558,76 @@
         "description": "El participante ve como le fue a cada reporte y si el municipio ya lo atendio. Los avisos antifraude no se explican.",
         "operationId": "mis_reportes_api_v1_mis_reportes_get",
         "parameters": [
+          {
+            "name": "participante_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{3,40}$",
+              "title": "Participante Id"
+            }
+          },
+          {
+            "name": "x-token-participante",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{16,128}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Token-Participante"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mis-reportes/fotos/{foto_id}": {
+      "get": {
+        "tags": [
+          "Participante"
+        ],
+        "summary": "Mi Foto",
+        "description": "La persona ve las fotos de sus propios reportes (con la llave de su celular); las de otros, nunca.",
+        "operationId": "mi_foto_api_v1_mis_reportes_fotos__foto_id__get",
+        "parameters": [
+          {
+            "name": "foto_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Foto Id"
+            }
+          },
           {
             "name": "participante_id",
             "in": "query",
