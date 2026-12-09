@@ -203,3 +203,22 @@ def test_cors_solo_para_la_app_instalada_y_rutas_del_participante(anonimo):
     assert "access-control-allow-origin" not in ajeno.headers
     panel = anonimo.options("/api/v1/auth/ingresar", headers=app)
     assert "access-control-allow-origin" not in panel.headers
+
+
+def test_mapa_publico_sin_cuenta_y_sin_datos_personales(anonimo):
+    from backend.tests.conftest import JPEG_B64
+    nuevo = enviar(anonimo, participante_id=PREFIJO + "publico", descripcion="frente a mi casa, la de rejas azules", fotos_base64=[JPEG_B64])
+    enviar(anonimo, participante_id=PREFIJO + "publico2", lat=-3.99311)       # lo confirma otra persona
+    caja = "-79.3,-4.1,-79.1,-3.9"
+    r = anonimo.get("/api/v1/publico/mapa", params={"bbox": caja, "zoom": 15, "dias": 90})
+    assert r.status_code == 200
+    punto = next(p for p in r.json()["puntos"] if p["id"] == nuevo)
+    assert set(punto) == {"id", "categoria", "estado_atencion", "lat", "lon", "fecha", "personas", "dias_para_resolver"}
+    assert punto["personas"] == 2 and len(r.json()["puntos"]) == 1      # un punto por problema
+    paso = 50 / 111320.0
+    assert abs(punto["lat"] - round(punto["lat"] / paso) * paso) * 111320 < 1   # redondeada a la cuadricula (menos de 1 m)
+    resumen = anonimo.get("/api/v1/publico/resumen", params={"dias": 90}).json()
+    assert resumen["problemas"] == 1 and resumen["por_categoria"][0]["total"] == 1
+    assert anonimo.get("/api/v1/publico/mapa", params={"bbox": caja, "dias": 7}).status_code == 422
+    assert anonimo.get("/api/v1/publico/mapa", params={"bbox": "1,2,3", "dias": 90}).status_code == 422
+    assert "rejas" not in r.text and "publico" not in r.text

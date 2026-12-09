@@ -83,7 +83,7 @@ RUTAS_APP = ("/api/v1/configuracion", "/api/v1/reportes", "/api/v1/reportes/simi
 
 
 def ruta_de_app(ruta):
-    return ruta in RUTAS_APP or ruta.startswith(("/api/v1/mis-datos/", "/api/v1/mis-reportes/fotos/"))
+    return ruta in RUTAS_APP or ruta.startswith(("/api/v1/mis-datos/", "/api/v1/mis-reportes/fotos/", "/api/v1/publico/"))
 
 
 def origen_permitido(origen):

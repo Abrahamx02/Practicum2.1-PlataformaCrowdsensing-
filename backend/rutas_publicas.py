@@ -7,7 +7,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Header, HTTPException, Path, Query, Request, Response
 
-from backend import almacen, repositorio
+from backend import almacen, cache, repositorio
 from backend.base import conexion
 from backend.config import CONFIG, IDS_CATEGORIAS
 from backend.esquemas import PATRON_CODIGO, PATRON_TOKEN, Encuesta, ReporteNuevo
@@ -61,7 +61,8 @@ def configuracion():
     """
     return {"version": CONFIG["version_api"], "categorias": CONFIG["categorias"], "zona": CONFIG["zona"], "captura": CONFIG["captura"],
             "consentimiento": CONFIG["consentimiento"], "estados_atencion": CONFIG["incidencias"]["estados"],
-            "gravedad": CONFIG["gravedad"]}
+            "gravedad": CONFIG["gravedad"], "etapa": CONFIG["etapa"],
+            "mapa_publico": {k: CONFIG["mapa_publico"][k] for k in ("activo", "dias", "dias_opciones", "redondeo_m")}}
 
 
 @router.post("/reportes", status_code=201, tags=["Participante"])
@@ -100,8 +101,52 @@ def reportes_similares(request: Request, lat: float = Query(ge=-90, le=90), lon:
         raise HTTPException(status_code=422, detail="Categoría no permitida")
     with conexion() as con:
         cercanos = repositorio.problemas_abiertos_cerca(con, lat, lon, categoria)
+        zona = repositorio.reportes_en_zona(con, lat, lon)
     return {"similares": len(cercanos), "mas_cercano_m": round(cercanos[0]["distancia_m"]) if cercanos else None,
-            "confirmaciones": cercanos[0]["confirmaciones"] if cercanos else 0}
+            "confirmaciones": cercanos[0]["confirmaciones"] if cercanos else 0,
+            "zona": {"concurrida": zona["concurrida"], "personas": zona["personas"], "radio_m": zona["radio_m"], "minutos": zona["minutos"]}}
+
+
+# ---------- mapa publico de transparencia ----------
+def _parametros_publicos(request, dias, categoria):
+    if not CONFIG["mapa_publico"]["activo"]:
+        raise HTTPException(status_code=404, detail="El mapa público está apagado")
+    if not limite_consultas.permitir(ip_del_cliente(request)):
+        raise HTTPException(status_code=429, detail="Demasiadas consultas seguidas. Espera un minuto.")
+    if dias not in CONFIG["mapa_publico"]["dias_opciones"]:
+        raise HTTPException(status_code=422, detail="Periodo no permitido")
+    if categoria is not None and categoria not in IDS_CATEGORIAS:
+        raise HTTPException(status_code=422, detail="Categoría no permitida")
+
+
+@router.get("/publico/resumen", tags=["Transparencia"])
+def resumen_publico(request: Request, respuesta: Response, dias: int = Query(default=90), categoria: Optional[str] = Query(default=None, max_length=40)):
+    """Cifras de transparencia: cuantos problemas se reportaron, cuantos se atienden y se resuelven y en cuanto tiempo."""
+    _parametros_publicos(request, dias, categoria)
+    clave = "publico:resumen:" + str(dias) + ":" + str(categoria)
+    datos = cache.leer(clave)
+    if datos is None:
+        with conexion() as con:
+            datos = repositorio.resumen_publico(con, dias, categoria)
+        cache.guardar(clave, datos, 120)
+    respuesta.headers["Cache-Control"] = "public, max-age=60"
+    return datos
+
+
+@router.get("/publico/mapa", tags=["Transparencia"])
+def mapa_publico(request: Request, respuesta: Response, bbox: str = Query(max_length=120), zoom: int = Query(default=14, ge=1, le=22),
+                 dias: int = Query(default=90), categoria: Optional[str] = Query(default=None, max_length=40)):
+    """Puntos (o grupos, si son muchos) de los problemas aceptados en el area visible. Ubicacion redondeada y solo la fecha."""
+    _parametros_publicos(request, dias, categoria)
+    try:
+        caja = [float(x) for x in bbox.split(",")]
+        assert len(caja) == 4 and -180 <= caja[0] <= caja[2] <= 180 and -90 <= caja[1] <= caja[3] <= 90
+    except (ValueError, AssertionError):
+        raise HTTPException(status_code=422, detail="Área del mapa no válida")
+    with conexion() as con:
+        datos = repositorio.mapa_publico(con, caja, zoom, dias, categoria)
+    respuesta.headers["Cache-Control"] = "public, max-age=60"
+    return datos
 
 
 # ---------- lo que el participante puede hacer con lo suyo ----------

@@ -35,6 +35,7 @@ SELECT_EQUIPO = ("SELECT " + ", ".join("r." + c for c in COLUMNAS_EQUIPO) +
 AGRUPAR = CONFIG["incidencias"]
 # prioridad automatica por concentracion: cuantos reportes abiertos hay cerca (ver "prioridad" en configuracion.json)
 PRIORIDAD = CONFIG["prioridad"]
+ZONA_CONCURRIDA = CONFIG["zona_concurrida"]
 ORDEN_PRIORIDAD = {"baja": 0, "media": 1, "alta": 2}
 SIN_CAMBIO_MANUAL = "NOT EXISTS (SELECT 1 FROM historial_atencion h WHERE h.reporte_id = p.id AND h.usuario_id IS NOT NULL)"
 # reportes abiertos y no descartados a menos de radio_m de p, en dias alrededor de su fecha (incluye al propio p)
@@ -297,6 +298,17 @@ def problemas_abiertos_cerca(con, lat, lon, categoria):
         ORDER BY distancia_m LIMIT 5""", (lon, lat, categoria, AGRUPAR["agrupar_dias"], AGRUPAR["agrupar_distancia_m"])).fetchall()
 
 
+def reportes_en_zona(con, lat, lon):
+    """Para el aviso «ya hay muchos reportes en esta zona»: cuantas personas distintas reportaron (cualquier tipo, sin
+    contar descartados) a menos de radio_m en los ultimos minutos. Los umbrales cambian con la etapa (piloto o despliegue)."""
+    z = ZONA_CONCURRIDA
+    fila = con.execute("SELECT count(DISTINCT r.participante_id), count(*) FROM reportes r WHERE ST_DWithin(r.ubicacion, " + PUNTO + ", %s) "
+                       "AND r.fecha_dispositivo >= now() - make_interval(mins => %s) AND r.estado_calidad IS DISTINCT FROM 'descartar'",
+                       (lon, lat, z["radio_m"], z["minutos"])).fetchone()
+    return {"personas": fila[0], "reportes": fila[1], "minimo": z["minimo"], "radio_m": z["radio_m"], "minutos": z["minutos"],
+            "concurrida": fila[0] >= z["minimo"]}
+
+
 def iterar_para_exportar(con, f: Filtros):
     """Recorre los reportes de a 2000 con un cursor del servidor (no carga todo en memoria). Codigos como seudonimos."""
     where, valores = _where(f)
@@ -329,6 +341,60 @@ def mapa(con, f: Filtros, zoom, maximo_puntos=2500):
         "count(*) FILTER (WHERE r.estado_calidad = 'descartar') AS descartar "
         "FROM reportes r" + where + " GROUP BY floor(r.lon / %s), floor(r.lat / %s) LIMIT 5000", valores + [celda, celda]).fetchall()
     return {"tipo": "grupos", "total": total, "grupos": filas}
+
+
+# ---------- mapa publico de transparencia (sin cuenta) ----------
+# Solo problemas (un punto por problema, sin las confirmaciones) que el sistema o el equipo aceptaron. La ubicacion va
+# redondeada a una cuadricula de redondeo_m metros y la fecha sin hora: se ve donde hay problemas y como avanza su
+# atencion, pero no se puede saber donde estaba una persona a cierta hora. Nada de descripciones, fotos ni participantes.
+MAPA_PUBLICO = CONFIG["mapa_publico"]
+_PUBLICO_BASE = ("FROM reportes r WHERE r.principal_id IS NULL AND r.estado_calidad = 'aceptar' "
+                 "AND r.recibido_en >= now() - make_interval(days => %(dias)s) AND (%(categoria)s::text IS NULL OR r.categoria = %(categoria)s)")
+
+
+def _paso_grados():
+    return MAPA_PUBLICO["redondeo_m"] / 111320.0
+
+
+def mapa_publico(con, bbox, zoom, dias, categoria=None):
+    paso = _paso_grados()
+    p = {"dias": dias, "categoria": categoria, "paso": paso, "o": bbox[0], "s": bbox[1], "e": bbox[2], "n": bbox[3]}
+    en_caja = " AND r.lon BETWEEN %(o)s AND %(e)s AND r.lat BETWEEN %(s)s AND %(n)s"
+    cur = con.cursor(row_factory=dict_row)
+    total = cur.execute("SELECT count(*) AS n " + _PUBLICO_BASE + en_caja, p).fetchone()["n"]
+    if total <= MAPA_PUBLICO["maximo_puntos"]:
+        puntos = cur.execute(
+            "SELECT r.id, r.categoria, r.estado_atencion, round((round(r.lat / %(paso)s) * %(paso)s)::numeric, 6)::float AS lat, "
+            "round((round(r.lon / %(paso)s) * %(paso)s)::numeric, 6)::float AS lon, (r.fecha_dispositivo AT TIME ZONE '" + ZONA_HORARIA + "')::date AS fecha, "
+            "1 + (SELECT count(DISTINCT c.participante_id) FROM reportes c WHERE c.principal_id = r.id AND c.participante_id <> r.participante_id "
+            "     AND c.estado_calidad IS DISTINCT FROM 'descartar') AS personas, "
+            "CASE WHEN r.estado_atencion = 'resuelto' THEN round(extract(epoch FROM (r.atencion_actualizada_en - r.recibido_en)) / 86400.0, 1)::float END AS dias_para_resolver "
+            + _PUBLICO_BASE + en_caja + " ORDER BY r.id DESC LIMIT %(lim)s", {**p, "lim": MAPA_PUBLICO["maximo_puntos"]}).fetchall()
+        return {"tipo": "puntos", "total": total, "puntos": puntos}
+    celda = 360 / (2 ** max(1, min(20, int(zoom)))) / 4
+    grupos = cur.execute("SELECT avg(r.lat)::float AS lat, avg(r.lon)::float AS lon, count(*) AS n, "
+                         "count(*) FILTER (WHERE r.estado_atencion = 'resuelto') AS resueltos " + _PUBLICO_BASE + en_caja +
+                         " GROUP BY floor(r.lon / %(celda)s), floor(r.lat / %(celda)s) LIMIT 5000", {**p, "celda": celda}).fetchall()
+    return {"tipo": "grupos", "total": total, "grupos": grupos}
+
+
+def resumen_publico(con, dias, categoria=None):
+    p = {"dias": dias, "categoria": categoria}
+    cur = con.cursor(row_factory=dict_row)
+    g = cur.execute(
+        "SELECT count(*) AS problemas, count(*) FILTER (WHERE r.estado_atencion = 'nuevo') AS nuevos, "
+        "count(*) FILTER (WHERE r.estado_atencion = 'en_atencion') AS en_atencion, count(*) FILTER (WHERE r.estado_atencion = 'resuelto') AS resueltos, "
+        "count(*) FILTER (WHERE r.estado_atencion = 'no_procede') AS no_procede, "
+        "percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM (r.atencion_actualizada_en - r.recibido_en)) / 86400.0) "
+        "  FILTER (WHERE r.estado_atencion = 'resuelto') AS mediana_dias_resolver, max(r.atencion_actualizada_en) AS ultima_actualizacion "
+        + _PUBLICO_BASE, p).fetchone()
+    por = cur.execute("SELECT r.categoria, count(*) AS total, count(*) FILTER (WHERE r.estado_atencion = 'resuelto') AS resueltos "
+                      + _PUBLICO_BASE + " GROUP BY 1 ORDER BY 2 DESC", p).fetchall()
+    g["mediana_dias_resolver"] = round(g["mediana_dias_resolver"], 1) if g["mediana_dias_resolver"] is not None else None
+    g["por_categoria"] = por
+    g["dias"] = dias
+    g["redondeo_m"] = MAPA_PUBLICO["redondeo_m"]
+    return g
 
 
 # ---------- estadisticas (tablero del visualizador) ----------
@@ -465,6 +531,31 @@ def _priorizar_por_zona(cur, reporte_id=None):
     return subidos
 
 
+def _rafaga_en_zona(cur, reporte_id):
+    """Despliegue: si en pocos minutos muchas personas distintas reportan en el mismo punto, suele ser algo urgente. Los
+    problemas abiertos de ese punto suben a alta (salvo los que ya decidio una persona del municipio)."""
+    z = ZONA_CONCURRIDA
+    if not z.get("subir_a_alta"):
+        return 0
+    parametros = {"id": reporte_id, "radio": z["radio_m"], "minutos": z["minutos"]}
+    n = cur.execute("SELECT count(DISTINCT o.participante_id) FROM reportes o, reportes p WHERE p.id = %(id)s "
+                    "AND ST_DWithin(o.ubicacion, p.ubicacion, %(radio)s) AND o.estado_calidad IS DISTINCT FROM 'descartar' "
+                    "AND o.fecha_dispositivo BETWEEN p.fecha_dispositivo - make_interval(mins => %(minutos)s) AND p.fecha_dispositivo",
+                    parametros).fetchone()
+    n = n[0] if not isinstance(n, dict) else list(n.values())[0]
+    if n < z["minimo"]:
+        return 0
+    filas = cur.execute("SELECT p.id, p.prioridad, p.estado_atencion FROM reportes p WHERE p.principal_id IS NULL "
+                        "AND p.estado_atencion IN ('nuevo', 'en_atencion') AND p.prioridad <> 'alta' AND p.estado_calidad IS DISTINCT FROM 'descartar' "
+                        "AND ST_DWithin(p.ubicacion, (SELECT ubicacion FROM reportes WHERE id = %(id)s), %(radio)s) AND " + SIN_CAMBIO_MANUAL,
+                        parametros).fetchall()
+    for f in filas:
+        fila = f if isinstance(f, dict) else dict(zip(("id", "prioridad", "estado_atencion"), f))
+        _poner_prioridad(cur, fila["id"], fila["estado_atencion"], "alta",
+                         "Automático: " + str(n) + " personas reportaron a menos de " + str(z["radio_m"]) + " m en " + str(z["minutos"]) + " minutos")
+    return len(filas)
+
+
 def concentracion(con, reporte_id):
     """Cuantos reportes abiertos hay alrededor de un reporte (lo que usa la prioridad automatica)."""
     fila = con.execute("SELECT " + CONCENTRACION + " FROM reportes p WHERE p.id = %(id)s",
@@ -518,6 +609,7 @@ def _evaluar_uno(cur, reporte_id):
         _subir_prioridad_si_corresponde(cur, principal["id"])
     if evaluacion["estado"] != "descartar":
         _priorizar_por_zona(cur, reporte_id)
+        _rafaga_en_zona(cur, reporte_id)
     return evaluacion
 
 
