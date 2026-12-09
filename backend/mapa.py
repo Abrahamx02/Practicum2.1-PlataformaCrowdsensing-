@@ -1,9 +1,10 @@
-# Mosaicos del mapa de fondo. El navegador NO habla con CARTO: pide los mosaicos a este servidor (/api/v1/mapa/...),
-# y el servidor los trae de CARTO usando la llave que vive solo en el .env. Asi:
-#   - la llave nunca sale del servidor (ni se ve en el navegador ni se sube a GitHub);
-#   - los mosaicos repetidos se guardan unos minutos en memoria y no gastan el cupo de CARTO;
-#   - si CARTO falla o no hay llave, se usa OpenStreetMap de respaldo y el mapa nunca queda en blanco;
-#   - solo se sirve la zona de Loja y sus alrededores: nadie puede usar el servidor como proxy de mapas de todo el mundo.
+"""Mosaicos del mapa de fondo. El navegador NO habla con CARTO: pide los mosaicos a este servidor (/api/v1/mapa/...),
+y el servidor los trae de CARTO usando la llave que vive solo en el .env. Asi:
+  - la llave nunca sale del servidor (ni se ve en el navegador ni se sube a GitHub);
+  - los mosaicos repetidos se guardan unos minutos en memoria y no gastan el cupo de CARTO;
+  - si CARTO falla o no hay llave, se usa OpenStreetMap de respaldo y el mapa nunca queda en blanco;
+  - solo se sirve la zona de Loja y sus alrededores: nadie puede usar el servidor como proxy de mapas de todo el mundo.
+"""
 import math
 import threading
 import time
@@ -40,7 +41,7 @@ servidos = {"carto": 0, "osm": 0, "cache": 0, "fallidos": 0}
 
 
 def limites_mosaico(z, x, y):
-    # esquinas (oeste, sur, este, norte) de un mosaico, en grados
+    """Esquinas (oeste, sur, este, norte) de un mosaico, en grados."""
     n = 2 ** z
     def lat(fila):
         return math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * fila / n))))
@@ -86,7 +87,7 @@ def _leer(clave):
 
 
 def _intentar(fuente, url):
-    # trae un mosaico de una fuente; si falla, la deja descansar un rato y devuelve None
+    """Trae un mosaico de una fuente; si falla, la deja descansar un rato y devuelve None."""
     if time.time() < _descansa_hasta[fuente]:
         return None
     try:
@@ -125,7 +126,7 @@ def obtener_mosaico(estilo, z, x, y, retina=False):
 
 
 def _probar(fuente, url):
-    # una descarga de prueba que cuenta cuanto tarda y por que falla (para el panel)
+    """Una descarga de prueba que cuenta cuanto tarda y por que falla (para el panel)"""
     inicio = time.perf_counter()
     try:
         datos = _descargar(url)
@@ -138,7 +139,7 @@ def _probar(fuente, url):
 
 
 def diagnosticar():
-    # prueba real, sin usar la memoria: pide al servicio un mosaico del centro de la zona
+    """Prueba real, sin usar la memoria: pide al servicio un mosaico del centro de la zona."""
     lat, lon = (ZONA["lat_min"] + ZONA["lat_max"]) / 2, (ZONA["lon_min"] + ZONA["lon_max"]) / 2
     z = 15
     x = int((lon + 180) / 360 * 2 ** z)

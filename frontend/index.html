@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#f2f3f0">
+  <meta name="theme-color" content="#f5f3ec">
   <meta name="color-scheme" content="light dark">
-  <meta name="description" content="Reporta problemas urbanos de Loja desde tu celular. Proyecto académico de investigación.">
-  <title>Observatorio urbano · Loja</title>
+  <meta name="description" content="Reporta problemas de la ciudad de Loja desde tu celular: baches, alumbrado, basura y más. Proyecto de investigación de la UTPL.">
+  <title>Observatorio Loja · Reporta lo que ves</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="logo-marca.svg">
   <link rel="icon" type="image/png" href="icono-192.png">
@@ -18,15 +18,18 @@
 <body>
   <header class="barra">
     <div class="barra-interior">
-      <img class="marca" src="logo-marca.svg" alt="" width="44" height="44">
+      <svg class="marca" viewBox="0 0 64 64" aria-hidden="true">
+        <path class="m-pin" d="M32 60C20 47 11 37 11 26.5a21 21 0 0 1 42 0C53 37 44 47 32 60Z"/>
+        <rect class="m-hueco" x="20.5" y="14.5" width="10" height="10" rx="2.2"/><rect class="m-hueco" x="33.5" y="14.5" width="10" height="10" rx="2.2"/>
+        <rect class="m-hueco" x="20.5" y="27.5" width="10" height="10" rx="2.2"/><circle class="m-punto" cx="38.5" cy="32.5" r="5.6"/>
+      </svg>
       <div class="titulos">
-        <strong>Observatorio urbano</strong>
-        <span>Loja · Reportes ciudadanos</span>
+        <strong>Observatorio Loja</strong>
+        <span>Reportes ciudadanos</span>
       </div>
-      <button type="button" id="estado-red" class="estado-red" aria-live="polite">
-        <span class="punto"></span><span id="estado-red-texto">En línea</span>
+      <button type="button" id="estado-red" class="estado-red" aria-live="polite" hidden>
+        <span class="punto"></span><span id="estado-red-texto">Sin conexión</span>
       </button>
-      <span id="boton-tema"></span>
     </div>
   </header>
 
@@ -34,35 +37,73 @@
     <noscript><div class="tarjeta">Esta página necesita JavaScript para funcionar.</div></noscript>
 
     <div class="vista" id="vista-reportar">
-    <div id="zona-formulario">
+
+    <!-- BIENVENIDA: el consentimiento se da una sola vez (y otra vez solo si cambia el aviso) -->
+    <section class="tarjeta bienvenida" id="bienvenida" aria-labelledby="titulo-bienvenida" hidden>
+      <p class="sobretitulo" id="bienvenida-sobre">Proyecto de la UTPL para Loja</p>
+      <h1 class="paso-titulo" id="titulo-bienvenida" tabindex="-1">Reporta lo que ves en tu barrio</h1>
+      <p class="paso-ayuda">Un bache, un foco apagado, basura acumulada. Tu reporte llega al equipo que lo atiende y sirve para estudiar la ciudad.</p>
+      <ol class="pasos-intro">
+        <li><strong>Elige el problema</strong><span>y qué tan grave es</span></li>
+        <li><strong>Confirma dónde está</strong><span>el GPS lo encuentra solo</span></li>
+        <li><strong>Envía</strong><span>en menos de un minuto</span></li>
+      </ol>
+      <ul class="garantias">
+        <li><svg class="icono"><use href="/iconos.svg#i-escudo"/></svg>Sin tu nombre, correo ni teléfono.</li>
+        <li><svg class="icono"><use href="/iconos.svg#i-pin"/></svg>La ubicación solo se toma mientras haces un reporte.</li>
+        <li><svg class="icono"><use href="/iconos.svg#i-cerrar"/></svg>Te puedes retirar cuando quieras y se borra todo lo tuyo.</li>
+      </ul>
+      <details>
+        <summary>Leer el aviso de privacidad completo</summary>
+        <ul>
+          <li>Para qué: estudio académico de la UTPL sobre problemas urbanos de Loja, y para que el personal autorizado del Municipio pueda atender cada problema.</li>
+          <li>Se guarda: tipo de problema, qué tan grave es, descripción, ubicación y su precisión, fecha y hora, tipo de celular (iOS o Android), velocidad, si moviste el pin, cuánto tardaste en reportar, hasta 5 fotos si las agregas y un código al azar.</li>
+          <li>No se guarda tu nombre, correo, teléfono ni cédula. La ubicación se toma solo mientras haces un reporte (desde que eliges el tipo de problema), nunca en segundo plano ni con la app cerrada.</li>
+          <li>En este navegador queda una cookie técnica con tu código, para que no pierdas tus reportes si se borran los datos del sitio. No hay cookies de publicidad.</li>
+          <li>Quién lo ve: el equipo del proyecto y sus tutoras (para investigar) y el personal autorizado del municipio (solo para atender el problema). Cada persona entra con su propia cuenta y ninguna ve tu código.</li>
+          <li>Evita fotografiar rostros y placas de vehículos: esas fotos se quitan.</li>
+          <li>Pueden participar personas de 18 años o más.</li>
+        </ul>
+      </details>
+      <p class="paso-ayuda nota">Al tocar «Acepto y empiezo» confirmas que tienes 18 años o más y aceptas que tus reportes se guarden así.</p>
+      <div class="acciones fija"><button type="button" class="boton boton-primario" id="aceptar-bienvenida">Acepto y empiezo <svg class="icono"><use href="/iconos.svg#i-siguiente"/></svg></button></div>
+    </section>
+
+    <div id="zona-formulario" hidden>
       <ol class="progreso" id="progreso" aria-label="Progreso">
-        <li class="actual"><span class="barrita"></span>1. Qué ves</li>
-        <li><span class="barrita"></span>2. Dónde</li>
-        <li><span class="barrita"></span>3. Enviar</li>
+        <li class="actual"><span class="barrita"></span>Qué</li>
+        <li><span class="barrita"></span>Dónde</li>
+        <li><span class="barrita"></span>Enviar</li>
       </ol>
 
       <!-- PASO 1 -->
       <section class="tarjeta" id="paso-1" aria-labelledby="titulo-1">
         <h1 class="paso-titulo" id="titulo-1" tabindex="-1">¿Qué problema ves?</h1>
-        <p class="paso-ayuda">Elige uno y listo. Te toma menos de un minuto.</p>
 
         <fieldset>
-          <legend class="solo-lector">Categoría</legend>
+          <legend class="solo-lector">Tipo de problema</legend>
           <div class="categorias" id="categorias"></div>
         </fieldset>
 
-        <label class="etiqueta" for="descripcion">Cuéntanos más <small id="descripcion-nota">(opcional)</small></label>
-        <textarea id="descripcion" rows="3" maxlength="280" placeholder="Ej.: bache profundo frente a la entrada"></textarea>
-        <div class="contador"><span id="contador">0</span>/<span id="contador-max">280</span></div>
+        <div id="detalles" hidden>
+          <fieldset class="bloque">
+            <legend class="etiqueta" id="titulo-gravedad">¿Qué tan grave es?</legend>
+            <div class="gravedad" id="gravedad"></div>
+          </fieldset>
 
-        <span class="etiqueta" id="titulo-fotos">Fotos <small id="foto-nota">(opcional, hasta 5)</small></span>
-        <div class="fotos" id="fotos" role="group" aria-labelledby="titulo-fotos">
-          <button type="button" class="foto-agregar" id="boton-foto">
-            <svg class="icono"><use href="/iconos.svg#i-foto-mas"/></svg><span>Añadir foto</span><small id="fotos-cuenta">0 de 5</small>
-          </button>
+          <span class="etiqueta" id="titulo-fotos">Fotos <small id="foto-nota">(opcional, hasta 5)</small></span>
+          <div class="fotos" id="fotos" role="group" aria-labelledby="titulo-fotos">
+            <button type="button" class="foto-agregar" id="boton-foto">
+              <svg class="icono"><use href="/iconos.svg#i-foto-mas"/></svg><span>Añadir foto</span><small id="fotos-cuenta">0 de 5</small>
+            </button>
+          </div>
+          <input type="file" id="archivo-foto" accept="image/*" multiple hidden>
+          <p class="paso-ayuda nota">Sin caras ni placas de carros en la foto.</p>
+
+          <label class="etiqueta" for="descripcion">Cuéntanos más <small id="descripcion-nota">(opcional)</small></label>
+          <textarea id="descripcion" rows="2" maxlength="280" placeholder="Ej.: frente a la entrada del colegio"></textarea>
+          <div class="contador"><span id="contador">0</span>/<span id="contador-max">280</span></div>
         </div>
-        <input type="file" id="archivo-foto" accept="image/*" multiple hidden>
-        <p class="paso-ayuda nota">Cuida la privacidad: sin caras ni placas de carros en la foto.</p>
 
         <div class="alerta error" id="error-paso-1" role="alert" hidden><svg class="icono"><use href="/iconos.svg#i-alerta"/></svg><p></p></div>
         <div class="acciones fija"><button type="button" class="boton boton-primario" id="siguiente-1">Continuar <svg class="icono"><use href="/iconos.svg#i-siguiente"/></svg></button></div>
@@ -71,7 +112,7 @@
       <!-- PASO 2 -->
       <section class="tarjeta" id="paso-2" aria-labelledby="titulo-2" hidden>
         <h1 class="paso-titulo" id="titulo-2" tabindex="-1">¿Dónde está?</h1>
-        <p class="paso-ayuda">Usamos el GPS de tu celular. Mejor si estás afuera; tarda unos segundos.</p>
+        <p class="paso-ayuda">Usamos el GPS de tu celular. Afuera funciona mejor.</p>
 
         <div class="ubicacion">
           <div class="medidor" id="medidor" role="img" aria-label="Precisión de la ubicación">
@@ -79,7 +120,6 @@
             <div class="centro"><strong id="medidor-numero">—</strong><span id="medidor-texto">sin ubicación</span></div>
           </div>
           <div class="etiquetas" id="etiquetas-ubicacion"></div>
-          <div class="coordenadas" id="coordenadas"></div>
         </div>
 
         <div class="minimapa" id="minimapa" hidden></div>
@@ -87,7 +127,7 @@
         <button type="button" class="boton boton-secundario boton-ancho" id="boton-ubicacion"><svg class="icono"><use href="/iconos.svg#i-pin"/></svg> Ver dónde estoy</button>
 
         <div class="acciones fija">
-          <button type="button" class="boton boton-secundario" id="atras-2"><svg class="icono"><use href="/iconos.svg#i-atras"/></svg> Atrás</button>
+          <button type="button" class="boton boton-secundario" id="atras-2" aria-label="Atrás"><svg class="icono"><use href="/iconos.svg#i-atras"/></svg></button>
           <button type="button" class="boton boton-primario" id="siguiente-2" disabled>Continuar <svg class="icono"><use href="/iconos.svg#i-siguiente"/></svg></button>
         </div>
       </section>
@@ -95,31 +135,14 @@
       <!-- PASO 3 -->
       <section class="tarjeta" id="paso-3" aria-labelledby="titulo-3" hidden>
         <h1 class="paso-titulo" id="titulo-3" tabindex="-1">Revisa y envía</h1>
-        <p class="paso-ayuda">Mira que todo esté bien y envía.</p>
 
-        <dl class="resumen" id="resumen"></dl>
-        <div class="alerta" id="aviso-similar" hidden><svg class="icono"><use href="/iconos.svg#i-alerta"/></svg><p></p></div>
-
-        <div class="consentimiento">
-          <input type="checkbox" id="consentimiento">
-          <label for="consentimiento">Acepto que mi ubicación, este reporte y sus fotos se guarden sin mi nombre para el estudio de la UTPL y para que el Municipio de Loja pueda atender el problema. Puedo retirarme cuando quiera y se borra todo lo mío.</label>
-        </div>
-        <details>
-          <summary>Ver aviso de privacidad</summary>
-          <ul>
-            <li>Se guarda: categoría, descripción, ubicación y su precisión, fecha y hora, tipo de celular (iOS o Android), velocidad, si moviste el pin, hasta 5 fotos si las agregas y un código aleatorio.</li>
-            <li>No se guarda tu nombre, correo, teléfono ni cédula. La ubicación se toma solo mientras haces un reporte (desde que eliges el tipo de problema), nunca en segundo plano ni con la app cerrada.</li>
-            <li>En este navegador queda una cookie técnica con tu código, para que no pierdas tus reportes si se borran los datos del sitio. No hay cookies de publicidad.</li>
-            <li>Pueden participar personas de 18 años o más.</li>
-            <li>Quién lo ve: el equipo del proyecto y sus tutoras (para investigar) y el personal autorizado del municipio (solo para atender el problema). Cada persona entra con su propia cuenta y contraseña, y ninguna ve tu código.</li>
-            <li>Evita fotografiar rostros y placas de vehículos: esas fotos se quitan.</li>
-            <li>Puedes retirarte cuando quieras desde la pestaña Ayuda y se borra todo lo tuyo.</li>
-          </ul>
-        </details>
+        <div class="resumen" id="resumen"></div>
+        <div class="alerta" id="aviso-similar" hidden><svg class="icono"><use href="/iconos.svg#i-enlace"/></svg><p></p></div>
+        <p class="paso-ayuda nota sin-nombre"><svg class="icono"><use href="/iconos.svg#i-escudo"/></svg>Se envía sin tu nombre. <button type="button" class="boton-enlace" id="ver-privacidad">Privacidad</button></p>
 
         <div class="alerta error" id="error-paso-3" role="alert" hidden><svg class="icono"><use href="/iconos.svg#i-alerta"/></svg><p></p></div>
         <div class="acciones fija">
-          <button type="button" class="boton boton-secundario" id="atras-3"><svg class="icono"><use href="/iconos.svg#i-atras"/></svg> Atrás</button>
+          <button type="button" class="boton boton-secundario" id="atras-3" aria-label="Atrás"><svg class="icono"><use href="/iconos.svg#i-atras"/></svg></button>
           <button type="button" class="boton boton-primario" id="boton-enviar">Enviar reporte</button>
         </div>
       </section>
@@ -128,12 +151,11 @@
     <!-- EXITO -->
     <section class="tarjeta exito" id="pantalla-exito" aria-labelledby="titulo-exito" hidden>
       <div class="sello"><svg class="icono" id="exito-icono"><use href="/iconos.svg#i-check"/></svg></div>
-      <h1 class="paso-titulo" id="titulo-exito" tabindex="-1">¡Listo, enviado!</h1>
+      <h1 class="paso-titulo" id="titulo-exito" tabindex="-1">¡Gracias, ya llegó!</h1>
       <p id="exito-texto">Gracias por participar.</p>
-      <p class="paso-ayuda">Tu código de participante: <span class="codigo" id="exito-codigo"></span></p>
       <button type="button" class="boton boton-primario boton-ancho" id="otro-reporte">Hacer otro reporte</button>
-      <button type="button" class="boton boton-texto" id="ver-mis">Ver mis reportes</button>
-      <button type="button" class="boton boton-texto" id="ir-encuesta">Contarnos cómo te fue (30 segundos)</button>
+      <button type="button" class="boton boton-secundario boton-ancho" id="ver-mis">Ver mis reportes</button>
+      <button type="button" class="boton boton-texto" id="ir-encuesta">¿Cómo te fue? Cuéntanos en 30 segundos</button>
     </section>
     </div>
     <div class="vista" id="vista-mis" hidden></div>

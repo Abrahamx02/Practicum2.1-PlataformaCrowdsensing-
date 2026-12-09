@@ -1,4 +1,4 @@
-# Rutas de lectura del equipo: tablero, mapa, lista y detalle de reportes, exportaciones (visualizador) y lo comun a todos
+"""Rutas de lectura del equipo: tablero, mapa, lista y detalle de reportes, exportaciones (visualizador) y lo comun a todos."""
 from typing import Annotated, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
@@ -23,7 +23,7 @@ def _clave_cache(prefijo, f: Filtros):
 
 @router.get("/zonas", tags=["Equipo"])
 def zonas(geometria: bool = True, usuario=Depends(EQUIPO)):
-    # todas las cuentas del equipo ven la lista de zonas (para filtrar); el administrador las crea y cambia
+    """Todas las cuentas del equipo ven la lista de zonas (para filtrar); el administrador las crea y cambia."""
     clave = "zonas:" + str(geometria)
     guardado = cache.leer(clave)
     if guardado is not None:
@@ -83,7 +83,7 @@ def ver_foto(foto_id: Annotated[int, Path(ge=1, le=2147483647)], usuario=Depends
 
 @router.get("/mapa-datos", tags=["Visualizador y operador"])
 def mapa_datos(f: Filtros = Depends(filtros_de_consulta), zoom: int = Query(default=15, ge=1, le=22), usuario=Depends(LEER)):
-    # si en pantalla hay pocos reportes, llegan como puntos; si hay muchos, agrupados (el navegador no se ahoga con 100 000 puntos)
+    """Si en pantalla hay pocos reportes, llegan como puntos; si hay muchos, agrupados (el navegador no se ahoga con 100 000 puntos)"""
     with conexion() as con:
         return repositorio.mapa(con, f, zoom)
 
@@ -124,7 +124,7 @@ def _registrar_descarga(request, usuario, que):
 
 
 def _flujo_reportes(f):
-    # el cursor vive mientras se envia la descarga: no se carga toda la tabla en memoria
+    """El cursor vive mientras se envia la descarga: no se carga toda la tabla en memoria."""
     with conexion() as con:
         yield from repositorio.iterar_para_exportar(con, f)
 
@@ -145,7 +145,7 @@ def exportar_geojson(request: Request, f: Filtros = Depends(filtros_de_consulta)
 
 @router.get("/exportar.zip", tags=["Visualizador"])
 def exportar_zip(request: Request, publico: bool = False, f: Filtros = Depends(filtros_de_consulta), usuario=Depends(requiere("exportar"))):
-    # paquete versionado (crudo + depurado + GeoJSON + diccionario + manifiesto). Sin fotos: las fotos solo salen en el respaldo.
+    """Paquete versionado (crudo + depurado + GeoJSON + diccionario + manifiesto). Sin fotos: las fotos solo salen en el respaldo."""
     _registrar_descarga(request, usuario, "zip" + (" publicable" if publico else ""))
     with conexion() as con:
         archivo, nombre, _, _ = paquete.construir_zip(repositorio.iterar_para_exportar(con, f), publico)
@@ -155,7 +155,7 @@ def exportar_zip(request: Request, publico: bool = False, f: Filtros = Depends(f
 
 @router.get("/encuestas.csv", tags=["Visualizador"])
 def encuestas_csv(request: Request, usuario=Depends(requiere("exportar"))):
-    # respuestas de la encuesta de experiencia para el informe de usabilidad (con seudonimo)
+    """Respuestas de la encuesta de experiencia para el informe de usabilidad (con seudonimo)"""
     import csv
     import io
     with conexion() as con:

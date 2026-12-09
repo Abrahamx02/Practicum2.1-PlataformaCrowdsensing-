@@ -72,7 +72,7 @@ function dibujarBarra() {
     icono("llave"), el("span", { text: perfil.nombre || perfil.usuario }), el("small", { text: NOMBRE_ROL[perfil.rol] }));
   $("acciones").replaceChildren(cuenta, botonTema(),
     el("button", { type: "button", class: "boton-icono", "aria-label": "Actualizar", title: "Actualizar", onclick: () => irA(actual) }, icono("refrescar")),
-    el("button", { type: "button", class: "boton-icono", "aria-label": "Cerrar sesión", title: "Cerrar sesión", onclick: cerrarSesion }, icono("salir")));
+    el("button", { type: "button", class: "boton-barra", title: "Cerrar sesión", onclick: cerrarSesion }, icono("salir"), el("span", { text: "Salir" })));
   $("acciones").hidden = false;
 }
 
@@ -122,6 +122,45 @@ function abrirMiCuenta() {
   dialogo.showModal();
 }
 
+// ---------- enlace para celulares (solo cuando el servidor corre en un computador con el tunel https encendido) ----------
+function dibujarQr(matriz) {
+  const SVG = "http://www.w3.org/2000/svg", borde = 3, lado = matriz.length + 2 * borde;
+  const dibujo = document.createElementNS(SVG, "svg");
+  dibujo.setAttribute("viewBox", "0 0 " + lado + " " + lado);
+  dibujo.setAttribute("class", "qr");
+  dibujo.setAttribute("role", "img");
+  dibujo.setAttribute("aria-label", "Código QR para abrir la app en el celular");
+  const fondo = document.createElementNS(SVG, "rect");
+  fondo.setAttribute("width", lado); fondo.setAttribute("height", lado); fondo.setAttribute("fill", "#fff");
+  dibujo.append(fondo);
+  let ruta = "";
+  matriz.forEach((fila, y) => fila.forEach((c, x) => { if (c) ruta += "M" + (x + borde) + " " + (y + borde) + "h1v1h-1z"; }));
+  const puntos = document.createElementNS(SVG, "path");
+  puntos.setAttribute("d", ruta); puntos.setAttribute("fill", "#0e2f33");
+  dibujo.append(puntos);
+  return dibujo;
+}
+
+async function botonCelulares() {
+  let r;
+  try { r = await api("/compartir"); } catch (e) { return null; }
+  if (!r || !r.url) return null;
+  return el("button", { type: "button", class: "boton-barra", title: "Abrir la app en un celular", onclick: () => {
+    const dialogo = $("dialogo");
+    const copiar = el("button", { type: "button", class: "boton boton-secundario", onclick: async () => {
+      try { await navigator.clipboard.writeText(r.url); aviso("Enlace copiado."); } catch (e) { window.prompt("Copia el enlace:", r.url); }
+    } }, icono("copiar"), "Copiar enlace");
+    dialogo.replaceChildren(el("div", { class: "dialogo-caja compartir" },
+      el("h2", { text: "Probar con celulares" }),
+      el("p", { class: "paso-ayuda", text: "Escanea el código con la cámara del celular. Abre la app del ciudadano con HTTPS, así el GPS funciona. Sirve mientras este computador y el túnel sigan encendidos." }),
+      dibujarQr(r.matriz),
+      el("code", { class: "enlace-publico", text: r.url }),
+      el("p", { class: "paso-ayuda nota", text: "El panel del equipo queda en la misma dirección con /panel/ al final." }),
+      el("div", { class: "acciones" }, copiar, el("button", { type: "button", class: "boton boton-primario", text: "Listo", onclick: () => dialogo.close() }))));
+    dialogo.showModal();
+  } }, icono("enlace"), el("span", { text: "Celulares" }));
+}
+
 async function entrar(perfil) {
   estado.perfil = perfil;
   if (perfil.debe_cambiar_clave) {
@@ -132,6 +171,7 @@ async function entrar(perfil) {
   }
   await cargarBase();
   dibujarBarra();
+  botonCelulares().then((b) => { if (b) $("acciones").prepend(b); });
   dibujarNavegacion();
   mostrar("app");
   irA(location.hash.slice(1));

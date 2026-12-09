@@ -20,4 +20,4 @@ Cámbiala de inmediato (en el `.env` local, en Render y en la base de datos de A
 
 ## Qué medidas tiene el sistema
 
-Están descritas en [`docs/SEGURIDAD.md`](docs/SEGURIDAD.md), probadas en [`docs/INFORME_SEGURIDAD_V5.md`](docs/INFORME_SEGURIDAD_V5.md) y se revisan en vivo desde el panel (administrador → Sistema → Seguridad). Cada Pull Request corre `pip-audit`, `bandit` y `gitleaks`.
+Están descritas en [`docs/tecnico/SEGURIDAD.md`](docs/tecnico/SEGURIDAD.md), probadas en [`docs/proyecto/historial/INFORME_SEGURIDAD_V5.md`](docs/proyecto/historial/INFORME_SEGURIDAD_V5.md) y se revisan en vivo desde el panel (administrador → Sistema → Seguridad). Cada Pull Request corre `pip-audit`, `bandit` y `gitleaks`.

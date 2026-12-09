@@ -9,7 +9,7 @@ El sistema ya está preparado para eso: es un solo contenedor Docker más una ba
 | Tema | En el piloto | Con el Municipio |
 |---|---|---|
 | Responsable de los datos (LOPDP) | La UTPL, para fines académicos | El Municipio, para atender problemas de la ciudad |
-| Consentimiento | Versión `v3`, estudio académico | Nueva versión del texto (subir a `v4` en `configuracion.json`) que nombre al Municipio como responsable y diga para qué usa los datos |
+| Consentimiento | Versión `v4`, estudio académico | Nueva versión del texto (subir a `v5` en `configuracion.json`) que nombre al Municipio como responsable y diga para qué usa los datos |
 | Servidor y base | Render gratis + Azure para Estudiantes | Servidor del Municipio o nube pagada a nombre del Municipio |
 | Dirección | `https://mcs-loja.onrender.com` (o la que se use) | Un dominio institucional, por ejemplo `reportes.loja.gob.ec` |
 | Cuentas del panel | Equipo del prácticum | Personal del Municipio (operadores y visualizadores) y su área de tecnología (administrador) |
@@ -42,7 +42,7 @@ Eso levanta cinco contenedores:
 | `cache` | Redis: los límites de envío y la caché se comparten entre los procesos |
 | `respaldo` | Un volcado diario de la base en `./respaldos`, guardando los últimos 14 días |
 
-Después se entra a `https://<dominio>/panel/` con la primera cuenta, se cambia la clave y se crean las cuentas del personal. La carpeta `respaldos/` debe copiarse a otro lugar (otro disco o el sistema de respaldos del Municipio); el procedimiento de restauración está en `docs/DESPLIEGUE_Y_BASE_DE_DATOS.md`.
+Después se entra a `https://<dominio>/panel/` con la primera cuenta, se cambia la clave y se crean las cuentas del personal. La carpeta `respaldos/` debe copiarse a otro lugar (otro disco o el sistema de respaldos del Municipio); el procedimiento de restauración está en `docs/guias/DESPLIEGUE_EN_LA_NUBE.md`.
 
 ### Opción B: nube administrada, pagada a nombre del Municipio
 
@@ -59,7 +59,7 @@ Otras nubes sirven igual, porque el sistema solo necesita un PostgreSQL con Post
 3. **Datos.** Dos caminos: empezar con la base vacía (recomendado: los datos del piloto son de un estudio académico con otro consentimiento) o, si las partes lo acuerdan, pasar solo los datos anonimizados con el paquete «publicable».
 4. **Consentimiento.** Redactar con el área legal el texto nuevo (responsable, finalidad, plazo de conservación, delegado de protección de datos) y subir la versión en `configuracion.json`.
 5. **Dominio y HTTPS.** Apuntar el dominio institucional al servidor (opción A) o al servicio en la nube (opción B).
-6. **Apps.** En GitHub del Municipio: variable `MCS_SERVIDOR` con el dominio nuevo, y los secretos `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_CLAVE` y `ANDROID_KEY_ALIAS` con una llave de firma del Municipio (guardarla en un lugar seguro: sin ella no se pueden publicar actualizaciones de la misma app). Publicar una versión genera el APK y el paquete de iOS (ver `docs/APPS_MOVILES.md`). Para publicar en Google Play o App Store se necesitan las cuentas de desarrollador del Municipio.
+6. **Apps.** En GitHub del Municipio: variable `MCS_SERVIDOR` con el dominio nuevo, y los secretos `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_CLAVE` y `ANDROID_KEY_ALIAS` con una llave de firma del Municipio (guardarla en un lugar seguro: sin ella no se pueden publicar actualizaciones de la misma app). Publicar una versión genera el APK y el paquete de iOS (ver `docs/guias/APPS_MOVILES.md`). Para publicar en Google Play o App Store se necesitan las cuentas de desarrollador del Municipio.
 7. **Zonas.** Subir los polígonos de las parroquias o barrios oficiales (GeoJSON) en Zonas: los reportes se asignan solos.
 8. **Cuentas y capacitación.** Crear una cuenta por persona: operadores para quienes atienden los problemas, visualizadores para quienes analizan y un administrador del área de tecnología. El manual de usuario trae una sección por rol.
 9. **Reglas de uso.** Ajustar en `configuracion.json` lo que dependa del Municipio: categorías, días de la bandeja, distancia para agrupar reportes del mismo problema y política de conservación.

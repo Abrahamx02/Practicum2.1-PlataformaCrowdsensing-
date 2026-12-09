@@ -1,6 +1,7 @@
-# Evaluacion de calidad de cada reporte: seis dimensiones, puntaje de 0 a 100 y estado (aceptar, revisar, descartar).
-# Corre dentro del servidor al llegar cada reporte, asi el panel muestra el puntaje enseguida.
-# Base: Wang y Strong (1996), Batini et al. (2009) e ISO 19157-1. Los umbrales y pesos se leen de configuracion.json.
+"""Evaluacion de calidad de cada reporte: seis dimensiones, puntaje de 0 a 100 y estado (aceptar, revisar, descartar).
+Corre dentro del servidor al llegar cada reporte, asi el panel muestra el puntaje enseguida.
+Base: Wang y Strong (1996), Batini et al. (2009) e ISO 19157-1. Los umbrales y pesos se leen de configuracion.json.
+"""
 import math
 from datetime import timedelta
 
@@ -14,7 +15,7 @@ DIMENSIONES = ("completitud", "validez", "exactitud", "consistencia", "unicidad"
 
 
 def distancia_m(lat1, lon1, lat2, lon2):
-    # haversine: distancia entre dos puntos en metros
+    """Haversine: distancia entre dos puntos en metros."""
     f1, f2 = math.radians(lat1), math.radians(lat2)
     a = math.sin((f2 - f1) / 2) ** 2 + math.cos(f1) * math.cos(f2) * math.sin(math.radians(lon2 - lon1) / 2) ** 2
     return 2 * 6371000 * math.asin(math.sqrt(a))
@@ -47,7 +48,7 @@ def senales(r, anterior=None, recientes=0):
 
 
 def evaluar(r, duplicado=False, anterior=None, recientes=0, confirma=None):
-    """r: dict con categoria, lat, lon, precision_m, fecha_dispositivo, recibido_en, descripcion, tiene_foto
+    """R: dict con categoria, lat, lon, precision_m, fecha_dispositivo, recibido_en, descripcion, tiene_foto
     (y, si los hay, ubicacion_ajustada y velocidad_ms).
     duplicado: la misma persona ya mando este reporte hace pocos minutos (doble envio): se descarta.
     confirma: "otra_persona" si otra persona ya habia reportado este problema y sigue abierto (es un dato valido que lo

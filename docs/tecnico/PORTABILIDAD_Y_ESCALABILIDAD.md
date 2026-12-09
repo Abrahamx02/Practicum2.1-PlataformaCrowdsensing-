@@ -2,14 +2,14 @@
 
 ## Portabilidad (versión móvil u otros clientes)
 
-El servidor no sabe nada del formulario: solo expone una **API versionada y documentada** (`/api/v1`, especificación en `docs/openapi.json`,
+El servidor no sabe nada del formulario: solo expone una **API versionada y documentada** (`/api/v1`, especificación en `docs/tecnico/openapi.json`,
 la versión viva se descarga en el panel: Sistema → API). Cualquier cliente puede usarla.
 
 | Camino | Esfuerzo | Cómo |
 |---|---|---|
 | Instalar el formulario como app (PWA) | Ya está | Safari: Compartir > Añadir a pantalla de inicio. Chrome: Instalar app |
-| Apps de Android e iOS | **Ya está (v5)** | `movil/` con **Capacitor**; GitHub Actions genera el APK y el IPA ([APPS_MOVILES.md](APPS_MOVILES.md)) |
-| App nativa o Flutter / React Native | Medio | Generar el cliente desde `docs/openapi.json`; la lógica de cola y de precisión (`js/cola.js`, `js/ubicacion.js`) está escrita para trasladarse |
+| Apps de Android e iOS | **Ya está (v5)** | `movil/` con **Capacitor**; GitHub Actions genera el APK y el IPA ([APPS_MOVILES.md](../guias/APPS_MOVILES.md)) |
+| App nativa o Flutter / React Native | Medio | Generar el cliente desde `docs/tecnico/openapi.json`; la lógica de cola y de precisión (`js/cola.js`, `js/ubicacion.js`) está escrita para trasladarse |
 | Otra ciudad | Bajo | Cambiar `zona` y `categorias` en `configuracion.json` |
 | Otro servidor | Bajo | `Dockerfile` y `render.yaml` incluidos; el servidor no guarda estado propio |
 

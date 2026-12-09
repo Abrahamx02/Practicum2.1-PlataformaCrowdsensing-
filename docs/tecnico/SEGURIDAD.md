@@ -5,7 +5,7 @@
 1. **Minimizar** (LOPDP, art. 10): del participante solo se guarda lo que el estudio necesita. Ni nombre, ni correo, ni teléfono, ni cédula, ni IP.
 2. **Seudonimizar**: el celular crea un código al azar (`p-…`) y una llave secreta; el equipo nunca ve el código real, sino un seudónimo
    con llave (`P-xxxxxxxx`, HMAC-SHA256) que no sirve para recuperar ni borrar nada.
-3. **Consentimiento primero**, versionado en cada reporte (v3: hasta 5 fotos y acceso del personal autorizado del municipio).
+3. **Consentimiento primero**: se acepta una vez al empezar (aviso v4) y su versión viaja en cada reporte; si el aviso cambia, la app lo vuelve a pedir antes de enviar nada.
 4. **Derecho a retirarse** desde la app, sin pedir permiso; borra en cascada reportes, fotos, historial y encuesta.
 5. **Mínimo privilegio y separación de funciones**: cuatro roles con permisos explícitos (`backend/permisos.py`); el administrador no ve datos.
 
@@ -60,4 +60,4 @@
 3. Si llegó a Git: cambiarlo igual (el historial lo conserva) y avisar a los integrantes.
 4. Revisar la auditoría (panel → Sistema → Auditoría).
 
-Resultados de las pruebas de seguridad de esta versión: [INFORME_SEGURIDAD_V5.md](INFORME_SEGURIDAD_V5.md).
+Resultados de las pruebas de seguridad de esta versión: [INFORME_SEGURIDAD_V5.md](../proyecto/historial/INFORME_SEGURIDAD_V5.md).

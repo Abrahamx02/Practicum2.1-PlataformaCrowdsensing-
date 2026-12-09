@@ -1,5 +1,6 @@
-# Mosaicos del mapa de fondo para el formulario y el panel. No piden clave (un <img> no puede enviar cabeceras):
-# la proteccion es que solo sirven la zona de Loja y tienen un limite por conexion.
+"""Mosaicos del mapa de fondo para el formulario y el panel. No piden clave (un <img> no puede enviar cabeceras):
+la proteccion es que solo sirven la zona de Loja y tienen un limite por conexion.
+"""
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Path, Query, Request, Response

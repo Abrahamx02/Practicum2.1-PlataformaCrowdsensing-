@@ -1,10 +1,11 @@
-# Que puede hacer cada rol. Cada ruta del equipo pide un permiso, no un rol: asi cambiar lo que hace un rol es tocar solo esta tabla.
-#
-#   visualizador  -> analiza: tablero, mapa, calidad, participacion y exportaciones (solo lectura)
-#   operador      -> municipio: bandeja de incidencias recientes, cambia su estado, decide la calidad y quita fotos con caras o placas
-#   administrador -> plataforma: cuentas, zonas, participantes, sistema, seguridad, auditoria, datos antiguos y respaldos.
-#                    A proposito NO ve el tablero ni el mapa de datos (separacion de funciones).
-#   participante  -> la app: no tiene cuenta; se identifica con la llave secreta de su celular (ver rutas_publicas.py)
+"""Que puede hacer cada rol. Cada ruta del equipo pide un permiso, no un rol: asi cambiar lo que hace un rol es tocar solo esta tabla.
+
+  visualizador  -> analiza: tablero, mapa, calidad, participacion y exportaciones (solo lectura)
+  operador      -> municipio: bandeja de incidencias recientes, cambia su estado, decide la calidad y quita fotos con caras o placas
+  administrador -> plataforma: cuentas, zonas, participantes, sistema, seguridad, auditoria, datos antiguos y respaldos.
+                   A proposito NO ve el tablero ni el mapa de datos (separacion de funciones).
+  participante  -> la app: no tiene cuenta; se identifica con la llave secreta de su celular (ver rutas_publicas.py)
+"""
 from typing import Optional
 
 from fastapi import Depends, Header, HTTPException, Request

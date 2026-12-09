@@ -28,8 +28,6 @@ def test_filtrar_por_zona(anonimo, operador, admin):
 
 
 def test_filtrar_por_tiempo_y_hora_del_dia(anonimo, visual):
-    with psycopg.connect(URL) as con:
-        pass
     nuevo = enviar(anonimo)
     ayer = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
     manana = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()

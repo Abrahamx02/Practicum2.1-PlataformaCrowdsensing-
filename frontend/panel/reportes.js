@@ -5,6 +5,8 @@ import { $, NOMBRE_ATENCION, NOMBRE_DIMENSION, NOMBRE_PRIORIDAD, aviso, colorDeN
          nombreCategoria, num, pildora, pildoraAtencion } from "./ui.js";
 
 export const ganchos = { irAlMapa: null, alCambiar: null };
+const NOMBRE_GRAVEDAD = { 1: "Molesta", 2: "Dificulta el paso", 3: "Es un peligro" };
+const CANAL = { web: "navegador", pwa: "app instalada desde el navegador", app: "app de Android/iOS" };
 const puede = (permiso) => estado.perfil && estado.perfil.permisos.includes(permiso);
 
 // ---------- lista ----------
@@ -16,7 +18,8 @@ export function crearLista({ modo = "calidad", extra = {} } = {}) {
 
   function fila(r) {
     const derecha = modo === "atencion"
-      ? el("span", { class: "pildoras-columna" }, pildoraAtencion(r.estado_atencion), r.prioridad === "alta" ? el("small", { class: "prioridad-alta", text: "Prioridad alta" }) : null)
+      ? el("span", { class: "pildoras-columna" }, pildoraAtencion(r.estado_atencion),
+          r.gravedad === 3 ? el("span", { class: "pildora peligro-pildora", text: "Peligro" }) : r.prioridad === "alta" ? el("small", { class: "prioridad-alta", text: "Prioridad alta" }) : null)
       : pildora(r.estado_calidad, r.puntaje_calidad);
     return el("button", { type: "button", class: "fila-reporte", onclick: () => abrirHoja(r.id) },
       el("span", { class: "ico-cat c-" + r.categoria }, icono(r.categoria)),
@@ -170,7 +173,8 @@ function pintarHoja(r) {
       fotosDelReporte(r),
       el("div", { class: "fila-pildoras" }, pildoraAtencion(r.estado_atencion), pildora(r.estado_calidad, r.puntaje_calidad),
         r.revisado ? el("span", { class: "etiqueta-chica", text: "Calidad decidida a mano" }) : null,
-        el("span", { class: "etiqueta-chica prioridad-" + r.prioridad, text: "Prioridad " + NOMBRE_PRIORIDAD[r.prioridad].toLowerCase() })),
+        el("span", { class: "etiqueta-chica prioridad-" + r.prioridad, text: "Prioridad " + NOMBRE_PRIORIDAD[r.prioridad].toLowerCase() }),
+        r.gravedad ? el("span", { class: "nivel-pildora nivel-" + r.gravedad, text: "Según quien reporta: " + NOMBRE_GRAVEDAD[r.gravedad].toLowerCase() }) : null),
       el("p", { class: "descripcion-reporte", text: r.descripcion || "Sin descripción." }),
       mismoProblema(r),
       controlesDeAtencion(r),
@@ -183,7 +187,10 @@ function pintarHoja(r) {
           ganchos.irAlMapa ? el("button", { type: "button", class: "boton-enlace", text: "Ver en el mapa", onclick: () => { hoja.close(); ganchos.irAlMapa(r.lat, r.lon); } }) : null)),
         dato("Capturado", fechaLarga(r.fecha_dispositivo)),
         dato("Llegó", fechaLarga(r.recibido_en) + (demora > 1 ? " (tardó " + demora + " min)" : "")),
-        dato("Celular", r.plataforma === "ios" ? "iPhone" : r.plataforma === "android" ? "Android" : "Otro"),
+        dato("Celular", (r.plataforma === "ios" ? "iPhone" : r.plataforma === "android" ? "Android" : "Otro") + (r.canal ? " · " + CANAL[r.canal] : "") +
+          (r.version_app ? " · app " + r.version_app : "")),
+        r.duracion_s != null ? dato("Tardó en reportar", r.duracion_s < 90 ? r.duracion_s + " s" : Math.round(r.duracion_s / 60) + " min") : null,
+        r.ubicacion_ajustada ? dato("Pin corregido", r.ajuste_m != null ? "Sí, " + Math.round(r.ajuste_m) + " m desde el GPS" : "Sí") : null,
         dato("Participante", el("code", { text: r.participante })),
         dato("Consentimiento", "Aceptado · " + r.consentimiento_version))),
     acciones));

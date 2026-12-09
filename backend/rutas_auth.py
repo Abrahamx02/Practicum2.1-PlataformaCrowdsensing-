@@ -1,4 +1,4 @@
-# Entrar, salir, quien soy y cambiar la contrasena (cuentas del equipo)
+"""Entrar, salir, quien soy y cambiar la contrasena (cuentas del equipo)"""
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
 from backend import cuentas, repositorio
@@ -13,8 +13,9 @@ MENSAJE_FALLO = "Usuario o contraseña incorrectos. Después de varios intentos 
 
 
 def _poner_cookie(respuesta: Response, request: Request, token, vence):
-    # HttpOnly: ningun script de la pagina puede leerla (si hubiera un XSS, no se roba la sesion).
-    # SameSite=Strict: el navegador no la manda desde otros sitios. Secure: solo por HTTPS (en tu computador, http://127.0.0.1 tambien).
+    """HttpOnly: ningun script de la pagina puede leerla (si hubiera un XSS, no se roba la sesion).
+    SameSite=Strict: el navegador no la manda desde otros sitios. Secure: solo por HTTPS (en tu computador, http://127.0.0.1 tambien).
+    """
     respuesta.set_cookie(cuentas.COOKIE, token, expires=vence, path="/api/v1", httponly=True, samesite="strict", secure=es_https(request))
 
 

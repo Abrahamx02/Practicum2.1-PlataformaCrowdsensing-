@@ -1,12 +1,18 @@
-# Contrato de datos (versión 4, plataforma 5.1)
+# Contrato de datos (versión 5, plataforma 5.2)
 
-El detalle campo por campo está en [diccionario_datos.md](diccionario_datos.md) y en el Documento de diseño (`docs/entregables/`).
+El detalle campo por campo está en [DICCIONARIO_DE_DATOS.md](DICCIONARIO_DE_DATOS.md) y en el Documento de diseño (`docs/entregables/`).
 Todo cambio lo aprueba el equipo completo y se registra con versión en el `CHANGELOG.md`.
 
 **Campos que envía la app (JSON):** `id_cliente`, `participante_id`, `token_participante`, `categoria`, `descripcion`, `lat`, `lon`,
-`precision_m`, `fecha_dispositivo`, `plataforma`, `navegador`, `consentimiento`, `consentimiento_version` (`v3`), `ubicacion_ajustada`,
-`velocidad_ms` y `fotos_base64` (lista de 0 a 5 JPEG; `foto_base64` suelto se acepta por compatibilidad). `fecha_dispositivo` es el
-momento en que la persona envía el reporte, con la hora de su celular.
+`precision_m`, `fecha_dispositivo`, `plataforma`, `navegador`, `consentimiento`, `consentimiento_version` (`v4`), `ubicacion_ajustada`,
+`velocidad_ms`, `gravedad` (1 molesta, 2 dificulta el paso, 3 es un peligro), `duracion_s`, `ajuste_m`, `canal` (web, pwa, app),
+`version_app` y `fotos_base64` (lista de 0 a 5 JPEG; `foto_base64` suelto se acepta por compatibilidad). `fecha_dispositivo` es el
+momento en que la persona envía el reporte, con la hora de su celular. Los cinco campos de la versión 5.2 son opcionales para la
+API (reportes viejos y CSV); la app siempre los envía y la gravedad es obligatoria en ella.
+
+**Obligatorios para que un reporte sirva para investigar:** tipo de problema, ubicación con su precisión, fecha del celular y de
+llegada, gravedad, consentimiento con su versión y el seudónimo del participante. Descripción y fotos son opcionales (en «Otro», una
+de las dos), porque pedirlas siempre baja la participación y la mayoría de problemas se entienden con el tipo y la foto del lugar.
 
 **Campos que pone el servidor:** `id`, `recibido_en`, `ubicacion` (punto PostGIS), `zona_id` (zona que contiene el punto), `num_fotos`
 y las fotos en la tabla `fotos` (`reporte_id`, `orden` 1 a 5).

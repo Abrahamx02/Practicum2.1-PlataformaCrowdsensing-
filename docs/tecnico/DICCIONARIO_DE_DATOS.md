@@ -6,7 +6,7 @@
 | participante | texto | automático | P- + 8 caracteres | Seudónimo del participante (no es su código ni su nombre; no sirve para recuperar nada) |
 | recibido_en | fecha-hora UTC | automático |  | Cuándo llegó al servidor |
 | fecha_dispositivo | fecha-hora UTC | sí | con zona horaria | Momento en que la persona envió el reporte desde su celular (hora del celular) |
-| categoria | texto | sí | bache, luminaria_danada, basura, otro | Tipo de problema urbano |
+| categoria | texto | sí | bache, luminaria_danada, basura, agua, veredas, transito, otro | Tipo de problema urbano (lista en configuracion.json) |
 | descripcion | texto | en «Otro» (o foto) | máximo 280 caracteres | Detalle escrito por el participante |
 | lat | decimal | sí | -90 a 90 | Latitud WGS84 |
 | lon | decimal | sí | -180 a 180 | Longitud WGS84 |
@@ -18,6 +18,11 @@
 | zona | texto | automático |  | Zona (sector o barrio) que contiene la ubicación; vacío si queda fuera de todas |
 | ubicacion_ajustada | verdadero/falso | no |  | El participante movió el pin en el mapa |
 | velocidad_ms | decimal | no | 0 a 400 | Velocidad del celular al capturar (m/s) |
+| gravedad | entero | sí en la app (no en CSV) | 1, 2 o 3 | Lo que percibe la persona: 1 molesta, 2 dificulta el paso o el uso, 3 es un peligro. Define la prioridad inicial |
+| duracion_s | entero | automático | 0 a 86 400 | Segundos entre elegir el tipo de problema y enviar (facilidad de uso) |
+| ajuste_m | decimal | automático | 0 o más | Metros que la persona movió el pin respecto del GPS (0 si no lo movió) |
+| canal | texto | automático | web, pwa, app | Desde dónde llegó: navegador, app instalada desde el navegador (PWA) o app de Android/iOS |
+| version_app | texto | automático |  | Versión de la app que envió el reporte |
 | puntaje_calidad | decimal | calculado | 0 a 100 | Puntaje global de calidad |
 | estado_calidad | texto | calculado | aceptar, revisar, descartar | Decisión del control de calidad (o del equipo) |
 | motivo_calidad | texto | calculado |  | Por qué no quedó en «aceptar» (vacío si todo está bien) |

@@ -1,4 +1,4 @@
-# Registro (logs) de cada pedido con un identificador para seguirlo, limite de tamano, cabeceras de seguridad y CORS de la app
+"""Registro (logs) de cada pedido con un identificador para seguirlo, limite de tamano, cabeceras de seguridad y CORS de la app."""
 import logging
 import re
 import time
@@ -64,7 +64,7 @@ def _cors(respuesta, origen):
 
 
 def instalar_middleware(app):
-    # el limite de tamano va PRIMERO (queda por dentro) para que su respuesta 413 tambien pase por el registro y las cabeceras
+    """El limite de tamano va PRIMERO (queda por dentro) para que su respuesta 413 tambien pase por el registro y las cabeceras."""
     app.add_middleware(LimiteCuerpo)
 
     @app.middleware("http")

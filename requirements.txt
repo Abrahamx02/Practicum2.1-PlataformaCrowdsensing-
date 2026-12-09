@@ -4,6 +4,7 @@ psycopg[binary,pool]==3.3.8
 psycopg-pool==3.3.3
 python-dotenv==1.2.4
 PyJWT==2.15.1
+segno==1.6.6          # codigo QR del enlace para celulares (solo en la instalacion local con tunel)
 # opcionales: solo se usan si se configuran REDIS_URL o ALMACEN_FOTOS=s3
 redis==8.2.0
 boto3==1.44.20

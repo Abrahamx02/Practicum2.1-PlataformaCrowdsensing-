@@ -1,5 +1,6 @@
-# Rutas del operador municipal: bandeja de incidencias, cambio de estado y prioridad (con historial), decision de calidad,
-# fotos con caras o placas y el informe de incidencias por zona y periodo.
+"""Rutas del operador municipal: bandeja de incidencias, cambio de estado y prioridad (con historial), decision de calidad,
+fotos con caras o placas y el informe de incidencias por zona y periodo.
+"""
 import csv
 import io
 from datetime import datetime, timedelta, timezone
@@ -21,8 +22,9 @@ ID = Annotated[int, Path(ge=1, le=2147483647)]
 
 
 def _periodo_por_defecto(f: Filtros):
-    # la bandeja muestra lo reciente (corto plazo): si no se elige fecha, los ultimos N dias. Y cuenta problemas, no
-    # reportes: las confirmaciones de un mismo bache van dentro de su reporte principal.
+    """La bandeja muestra lo reciente (corto plazo): si no se elige fecha, los ultimos N dias. Y cuenta problemas, no
+    reportes: las confirmaciones de un mismo bache van dentro de su reporte principal.
+    """
     f.solo_principales = True
     if not f.desde and not f.hasta:
         f.desde = datetime.now(timezone.utc) - timedelta(days=CONFIG["incidencias"]["dias_bandeja"])
@@ -55,7 +57,7 @@ def atender(reporte_id: ID, cambio: CambioDeAtencion, request: Request, usuario=
 
 @router.put("/reportes/{reporte_id}/decision")
 def decidir(reporte_id: ID, cuerpo: Decision, request: Request, usuario=Depends(requiere("decidir_calidad"))):
-    # el operador acepta, descarta o deja "por revisar" un reporte; "auto" devuelve el calculo automatico
+    """El operador acepta, descarta o deja "por revisar" un reporte; "auto" devuelve el calculo automatico."""
     with conexion() as con:
         fila = repositorio.decidir_reporte(con, reporte_id, cuerpo.decision)
         if fila is not None:
@@ -70,7 +72,7 @@ def decidir(reporte_id: ID, cuerpo: Decision, request: Request, usuario=Depends(
 
 @router.delete("/fotos/{foto_id}")
 def quitar_foto(foto_id: ID, request: Request, usuario=Depends(requiere("moderar_fotos"))):
-    # para fotos con caras, placas u otros datos personales: el reporte se queda, la foto se borra
+    """Para fotos con caras, placas u otros datos personales: el reporte se queda, la foto se borra."""
     with conexion() as con:
         reporte_id, clave = repositorio.borrar_foto(con, foto_id)
         if reporte_id is not None:

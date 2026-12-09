@@ -1,5 +1,6 @@
-# Cache y contadores compartidos. Con REDIS_URL se guardan en Redis (sirve para varios servidores detras de un balanceador);
-# sin el, en la memoria de este servidor (suficiente para un solo servidor, como el plan gratuito de Render).
+"""Cache y contadores compartidos. Con REDIS_URL se guardan en Redis (sirve para varios servidores detras de un balanceador);
+sin el, en la memoria de este servidor (suficiente para un solo servidor, como el plan gratuito de Render).
+"""
 import json
 import logging
 import threading
@@ -60,7 +61,7 @@ def guardar(clave, valor, segundos):
 
 
 def olvidar(prefijo):
-    # borra todas las claves que empiezan con el prefijo (por ejemplo al cambiar las zonas o decidir un reporte)
+    """Borra todas las claves que empiezan con el prefijo (por ejemplo al cambiar las zonas o decidir un reporte)"""
     if _redis is not None:
         try:
             for clave in _redis.scan_iter("mcs:c:" + prefijo + "*", count=200):
@@ -75,7 +76,7 @@ def olvidar(prefijo):
 
 # ---------- limitador de pedidos ----------
 class Limitador:
-    """maximo pedidos cada 'segundos' por clave (normalmente la IP). En Redis usa una ventana fija; en memoria, una deslizante."""
+    """Maximo pedidos cada 'segundos' por clave (normalmente la IP). En Redis usa una ventana fija; en memoria, una deslizante."""
 
     def __init__(self, nombre, maximo, segundos):
         self.nombre, self.maximo, self.segundos = nombre, maximo, segundos
@@ -86,7 +87,7 @@ class Limitador:
         return "mcs:l:" + self.nombre + ":" + clave + ":" + str(int(time.time() // self.segundos))
 
     def permitir(self, clave):
-        # devuelve True si todavia puede hacer un pedido y lo anota
+        """Devuelve True si todavia puede hacer un pedido y lo anota."""
         if _redis is not None:
             try:
                 k = self._clave_redis(clave)

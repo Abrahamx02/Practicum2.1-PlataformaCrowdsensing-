@@ -1,10 +1,10 @@
 // Service worker: guarda la pagina en el celular para que abra aunque no haya internet.
 // Con internet siempre trae la version nueva; sin internet usa la guardada.
 // IMPORTANTE: al cambiar archivos del formulario, subir el numero de NOMBRE_CACHE.
-const NOMBRE_CACHE = "mcs-v7";
+const NOMBRE_CACHE = "mcs-v8";
 const CACHE_MOSAICOS = "mcs-mosaicos-v1";   // fondo del mapa: se guarda para que el mini mapa aparezca al instante
 const MAXIMO_MOSAICOS = 400;
-const ARCHIVOS = ["/", "/index.html", "/css/estilo.css", "/iconos.svg", "/logo-marca.svg", "/fuentes/inter-latin-opsz-normal.woff2", "/icono-maskable-512.png", "/js/main.js", "/js/api.js", "/js/cola.js", "/js/foto.js",
+const ARCHIVOS = ["/", "/index.html", "/css/estilo.css", "/iconos.svg", "/logo-marca.svg", "/icono-maskable-512.png", "/js/main.js", "/js/api.js", "/js/cola.js", "/js/foto.js",
                   "/js/ubicacion.js", "/js/utilidades.js", "/js/tema.js", "/js/interfaz.js", "/js/geomapa.js", "/js/minimapa.js", "/js/participante.js", "/js/destino.js", "/js/teclado.js", "/manifest.json", "/icono-192.png", "/icono-512.png"];
 
 self.addEventListener("install", function (evento) {

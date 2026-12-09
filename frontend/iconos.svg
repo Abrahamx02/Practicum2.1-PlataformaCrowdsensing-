@@ -3,7 +3,7 @@
 <symbol id="i-bache" viewBox="0 0 24 24"><path d="M2.5 20.5l3.2-12h12.6l3.2 12z"/><path d="M12 8.5v2.5M12 13.8v1.6"/><path d="M8.6 17.6c0-1.1 1.4-1.8 3.4-1.8s3.4.7 3.4 1.8-1.4 1.6-3.4 1.6-3.4-.5-3.4-1.6z"/></symbol>
 <symbol id="i-luminaria_danada" viewBox="0 0 24 24"><path d="M6 21h7"/><path d="M9.5 21V8a4 4 0 0 1 4-4H17"/><path d="M15.5 7H20l-1.2 3.4h-2.6z"/><path d="M13 13l-1 2.2M17.5 13.4l.4 2.4"/></symbol>
 <symbol id="i-basura" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></symbol>
-<symbol id="i-otro" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h.01M12 12h.01M16 12h.01"/></symbol>
+<symbol id="i-agua" viewBox="0 0 24 24"><path d="M12 3.2c3.4 4.1 5.8 7.3 5.8 10.2a5.8 5.8 0 0 1-11.6 0c0-2.9 2.4-6.1 5.8-10.2z"/><path d="M9.3 14.2a2.8 2.8 0 0 0 2.6 2.6"/></symbol><symbol id="i-veredas" viewBox="0 0 24 24"><path d="M2.5 19.5h19"/><path d="M2.5 15.5h8l3-4h8"/><path d="M6 15.5v4M16.5 11.5v8"/><circle cx="18" cy="5.5" r="1.6"/></symbol><symbol id="i-transito" viewBox="0 0 24 24"><rect x="8" y="2.5" width="8" height="15" rx="3"/><circle cx="12" cy="6.5" r="1.2"/><circle cx="12" cy="10" r="1.2"/><circle cx="12" cy="13.5" r="1.2"/><path d="M12 17.5v4M9 21.5h6"/></symbol><symbol id="i-otro" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h.01M12 12h.01M16 12h.01"/></symbol>
 <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></symbol>
 <symbol id="i-camara" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
 <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>

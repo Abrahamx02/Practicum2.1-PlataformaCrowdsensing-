@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#f2f3f0">
+  <meta name="theme-color" content="#f5f3ec">
   <meta name="robots" content="noindex, nofollow">
-  <title>Panel del equipo · Observatorio urbano</title>
+  <title>Panel del equipo · Observatorio Loja</title>
   <link rel="icon" type="image/svg+xml" href="../logo-marca.svg">
   <link rel="stylesheet" href="../css/estilo.css">
   <link rel="stylesheet" href="../css/panel.css">
@@ -15,8 +15,12 @@
 <body class="panel">
   <header class="barra">
     <div class="barra-interior">
-      <img class="marca" src="../logo-marca.svg" alt="" width="44" height="44">
-      <div class="titulos"><strong>Observatorio urbano</strong><span>Panel del equipo · Loja</span></div>
+      <svg class="marca" viewBox="0 0 64 64" aria-hidden="true">
+        <path class="m-pin" d="M32 60C20 47 11 37 11 26.5a21 21 0 0 1 42 0C53 37 44 47 32 60Z"/>
+        <rect class="m-hueco" x="20.5" y="14.5" width="10" height="10" rx="2.2"/><rect class="m-hueco" x="33.5" y="14.5" width="10" height="10" rx="2.2"/>
+        <rect class="m-hueco" x="20.5" y="27.5" width="10" height="10" rx="2.2"/><circle class="m-punto" cx="38.5" cy="32.5" r="5.6"/>
+      </svg>
+      <div class="titulos"><strong>Observatorio Loja</strong><span>Panel del equipo</span></div>
       <div class="barra-acciones" id="acciones" hidden></div>
     </div>
   </header>
@@ -25,7 +29,11 @@
     <noscript><div class="tarjeta">El panel necesita JavaScript.</div></noscript>
 
     <section class="tarjeta acceso" id="acceso" aria-labelledby="titulo-acceso" hidden>
-      <div class="sello-login"><svg class="icono"><use href="/iconos.svg#i-escudo"/></svg></div>
+      <svg class="sello-login" viewBox="0 0 64 64" aria-hidden="true">
+        <path class="m-pin" d="M32 60C20 47 11 37 11 26.5a21 21 0 0 1 42 0C53 37 44 47 32 60Z"/>
+        <rect class="m-hueco" x="20.5" y="14.5" width="10" height="10" rx="2.2"/><rect class="m-hueco" x="33.5" y="14.5" width="10" height="10" rx="2.2"/>
+        <rect class="m-hueco" x="20.5" y="27.5" width="10" height="10" rx="2.2"/><circle class="m-punto" cx="38.5" cy="32.5" r="5.6"/>
+      </svg>
       <h1 class="paso-titulo" id="titulo-acceso">Panel del equipo</h1>
       <p class="paso-ayuda">Entra con tu usuario y tu contraseña.</p>
       <form id="formulario-acceso">

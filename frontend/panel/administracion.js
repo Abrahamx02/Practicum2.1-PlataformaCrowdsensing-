@@ -2,7 +2,7 @@
 // (importar, recalcular, datos antiguos y respaldo). A proposito no tiene tablero ni mapa de datos.
 import { api, bajar, enviarJson, estado, recargarZonas } from "./datos.js";
 import { crearMapa } from "./mapa.js";
-import { $, NOMBRE_ROL, aviso, bytes, conCarga, confirmar, el, encabezado, fechaLarga, hace, icono, num, tarjeta } from "./ui.js";
+import { $, NOMBRE_ROL, aviso, bytes, conCarga, confirmar, el, encabezado, fechaLarga, hace, icono, num, tarjeta, selectorArchivo } from "./ui.js";
 
 const error = (caja, e) => caja.replaceChildren(el("div", { class: "alerta error" }, icono("alerta"), el("p", { text: e.message })));
 const esqueleto = (caja) => caja.replaceChildren(el("div", { class: "esqueleto" }), el("div", { class: "esqueleto" }));
@@ -100,7 +100,7 @@ export async function pintarZonas() {
       tarjeta(null, mapaZonas.elemento),
       el("div", { class: "rejilla dos" },
         tarjeta("Subir zonas (GeoJSON)", el("p", { class: "sub-titulo", text: "Un archivo FeatureCollection con polígonos y una propiedad «nombre» por zona (barrio, parroquia o sector). Se pueden dibujar en geojson.io o exportar desde QGIS. Si una zona ya existe con ese nombre, se reemplaza. Cada reporte queda en la zona más pequeña que lo contiene." }),
-          el("div", { class: "archivo-fila" }, archivo, subir)),
+          el("div", { class: "archivo-fila" }, selectorArchivo(archivo, "Elegir GeoJSON"), subir)),
         tarjeta("Zonas actuales", lista))));
   requestAnimationFrame(() => mapaZonas.mostrar());
   lista.replaceChildren(...estado.zonas.map((z) => el("div", { class: "fila-reporte", style: "cursor:default" },
@@ -248,10 +248,10 @@ export async function pintarDatos() {
   raiz.replaceChildren(encabezado("Datos"),
     el("div", { class: "rejilla" },
       el("div", { class: "rejilla dos" },
-        tarjeta("Respaldo", el("p", { class: "sub-titulo", text: "Reportes (con seudónimo), todas las fotos, diccionario y manifiesto con la huella de cada archivo. Guárdalo fuera de la plataforma (unidad institucional cifrada). Además, la base de Azure guarda sus propios respaldos automáticos." }), respaldo),
+        tarjeta("Respaldo", el("p", { class: "sub-titulo", text: "Reportes (con seudónimo), todas las fotos, diccionario y manifiesto con la huella de cada archivo. Guárdalo fuera de la plataforma (unidad institucional cifrada). Si la base de datos está en un servicio en la nube, ese servicio guarda además sus propios respaldos; en la instalación propia del Municipio se hace un respaldo diario automático." }), respaldo),
         tarjeta("Recalcular la calidad", el("p", { class: "sub-titulo", text: "Vuelve a evaluar todos los reportes con las reglas actuales de configuracion.json. Respeta las decisiones tomadas a mano." }), recalcular)),
       tarjeta("Importar reportes (CSV)", el("p", { class: "sub-titulo", text: "Para cargar un CSV con las columnas del contrato de datos (por ejemplo, datos recogidos en papel). Cada fila se valida como si viniera del celular." }),
-        el("div", { class: "archivo-fila" }, archivo, subir), resultado),
+        el("div", { class: "archivo-fila" }, selectorArchivo(archivo, "Elegir CSV"), subir), resultado),
       tarjeta("Datos antiguos (retención)", retencion)));
   pintarRetencion(retencion);
 }

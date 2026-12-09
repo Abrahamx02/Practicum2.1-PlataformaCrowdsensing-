@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { crearCodigoParticipante, crearUuid, dentroDeZona, detectarPlataforma, formatearBytes, guardarJson,
+import { consentimientoVigente, crearCodigoParticipante, crearUuid, dentroDeZona, detectarCanal, detectarPlataforma, distanciaM, formatearBytes, guardarJson,
          leerJson, nivelDePrecision } from "../frontend/js/utilidades.js";
 import { ErrorApi, buscarSimilares, enviarReporte, obtenerConfiguracion } from "../frontend/js/api.js";
 import { agregarPendiente, borrarCola, enviarPendientes, iniciarCola, leerPendientes } from "../frontend/js/cola.js";
@@ -201,4 +201,25 @@ test("la cola pasa a la nueva forma los reportes guardados por la version 4", as
   assert.equal(cuantos >= 1, true);
   assert.equal(leerPendientes().some((x) => x.n === "viejo"), true);
   await borrarCola();
+});
+
+test("distanciaM mide en metros (100 m al norte = unos 100 m)", () => {
+  const d = distanciaM({ lat: -3.99412, lon: -79.20118 }, { lat: -3.99412 + 100 / 111195, lon: -79.20118 });
+  assert.ok(Math.abs(d - 100) < 0.5, String(d));
+  assert.equal(distanciaM({ lat: -4, lon: -79 }, { lat: -4, lon: -79 }), 0);
+});
+
+test("detectarCanal distingue app, app instalada desde el navegador y web", () => {
+  const base = { navigator: {}, matchMedia: () => ({ matches: false }) };
+  assert.equal(detectarCanal(base), "web");
+  assert.equal(detectarCanal({ ...base, matchMedia: () => ({ matches: true }) }), "pwa");
+  assert.equal(detectarCanal({ ...base, navigator: { standalone: true } }), "pwa");
+  assert.equal(detectarCanal({ ...base, Capacitor: { isNativePlatform: () => true } }), "app");
+});
+
+test("el consentimiento vale solo para la version del aviso que se acepto", () => {
+  assert.equal(consentimientoVigente({ version: "v4", fecha: "x" }, "v4"), true);
+  assert.equal(consentimientoVigente({ version: "v3" }, "v4"), false);
+  assert.equal(consentimientoVigente(null, "v4"), false);
+  assert.equal(consentimientoVigente("v4", "v4"), false);
 });

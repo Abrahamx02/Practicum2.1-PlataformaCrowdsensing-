@@ -82,3 +82,16 @@ export async function conCarga(boton, trabajo) {
 export function encabezado(titulo, ...extra) {
   return el("div", { class: "encabezado-vista" }, el("h2", { text: titulo }), ...extra);
 }
+
+// Selector de archivo con texto en espanol (el control del navegador sale en el idioma del sistema: "Choose File...")
+export function selectorArchivo(entrada, texto = "Elegir archivo") {
+  const nombre = el("span", { class: "archivo-nombre", text: "Ningún archivo elegido" });
+  entrada.addEventListener("change", () => { nombre.textContent = entrada.files[0] ? entrada.files[0].name : "Ningún archivo elegido"; });
+  return el("label", { class: "archivo" }, entrada, el("span", { class: "boton boton-secundario boton-chico" }, icono("archivo"), texto), nombre);
+}
+
+// 161 h se lee mejor como "6,7 días": horas hasta 48, despues dias con un decimal
+export function duracionLegible(horas) {
+  if (horas == null) return "—";
+  return horas < 48 ? Math.round(horas) + " h" : (horas / 24).toLocaleString("es-EC", { maximumFractionDigits: 1 }) + " días";
+}

@@ -1,5 +1,6 @@
-# Descargas de datos: CSV y GeoJSON (se envian por partes, sin cargar todo en memoria) y el paquete ZIP versionado
-# (dataset crudo y depurado, GeoJSON, diccionario y manifiesto con la huella SHA-256 de cada archivo).
+"""Descargas de datos: CSV y GeoJSON (se envian por partes, sin cargar todo en memoria) y el paquete ZIP versionado
+(dataset crudo y depurado, GeoJSON, diccionario y manifiesto con la huella SHA-256 de cada archivo).
+"""
 import csv
 import hashlib
 import io
@@ -18,7 +19,7 @@ TEXTOS_LIBRES = ("participante", "descripcion", "motivo_calidad", "zona")
 
 
 def neutralizar(valor):
-    # Excel ejecuta como formula los textos que empiezan con = + - @ ; se les antepone una comilla
+    """Excel ejecuta como formula los textos que empiezan con = + - @ ; se les antepone una comilla."""
     if isinstance(valor, str) and valor[:1] in ("=", "+", "-", "@", "\t", "\r"):
         return "'" + valor
     return valor
@@ -86,7 +87,7 @@ def _propiedades(fila):
 
 
 def geojson_por_partes(filas):
-    # en GeoJSON el orden es [longitud, latitud]
+    """En GeoJSON el orden es [longitud, latitud]."""
     yield '{"type": "FeatureCollection", "features": ['
     primera = True
     for fila in filas:

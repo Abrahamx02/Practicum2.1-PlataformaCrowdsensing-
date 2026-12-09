@@ -1,77 +1,92 @@
-# Observatorio urbano · Loja (MCS Loja)
+# Observatorio Loja
 
-![Pruebas](https://github.com/Abrahamx02/Practicum2.1-PlataformaCrowdsensing-/actions/workflows/ci.yml/badge.svg) ![Versión](https://img.shields.io/badge/versi%C3%B3n-5.1.0-blue) ![Python](https://img.shields.io/badge/python-3.12-blue)
+![Pruebas](https://github.com/Abrahamx02/Practicum2.1-PlataformaCrowdsensing-/actions/workflows/ci.yml/badge.svg) ![Versión](https://img.shields.io/badge/versi%C3%B3n-5.2.0-0e2f33) ![Python](https://img.shields.io/badge/python-3.12-0e2f33)
 
-Plataforma de **Mobile Crowdsensing** para analítica urbana (Prácticum 2.1, UTPL). Las personas reportan problemas de la ciudad
-desde el celular (ubicación y hasta 5 fotos); el sistema guarda los reportes en una base geoespacial, **evalúa su calidad con un
-puntaje de 0 a 100**, el municipio les da **seguimiento como incidencias** y el equipo los analiza por **zona y por tiempo**.
+Plataforma de *mobile crowdsensing* para la ciudad de Loja (Prácticum 2.1, UTPL). Una persona ve un bache, un foco apagado o
+basura acumulada, lo reporta desde el celular en menos de un minuto y el reporte llega con su ubicación GPS. El servidor
+**evalúa la calidad de cada dato** (puntaje de 0 a 100), **une los reportes del mismo problema**, el municipio les da
+**seguimiento como incidencias** y el equipo de investigación los analiza **por zona y por tiempo**.
 
 Equipo: Emilio Cueva, Abraham Ayala y Carlos Correa.
 
+## Probarlo en tu computador
+
+Necesitas [Docker Desktop](https://www.docker.com/products/docker-desktop/). Luego:
+
+| Sistema | Cómo |
+|---|---|
+| Windows | Doble clic en **`iniciar.cmd`** |
+| Mac o Linux | `./iniciar.sh` |
+
+La primera vez crea un archivo `.env` con claves nuevas para ese computador, descarga lo necesario (unos minutos), enciende
+todo y abre el panel. En la ventana aparecen la cuenta inicial del panel y un enlace `https://…trycloudflare.com` para
+abrir la app desde cualquier celular (con HTTPS, así el GPS funciona). Para apagar: `detener.cmd` o `./detener.sh`.
+
+Detalle, contraseñas, datos de prueba y problemas comunes: [docs/guias/INSTALAR_EN_LOCAL.md](docs/guias/INSTALAR_EN_LOCAL.md).
+
 ## Qué incluye
 
-| Pieza | Para quién | Dónde |
+| Pieza | Para quién | Dirección |
 |---|---|---|
-| **App del participante** (PWA): Reportar, Mis reportes y Ayuda; funciona sin internet; modo claro y oscuro | Ciudadanía | `/` |
-| **Apps de Android (APK) e iOS (IPA)** con la misma app, generadas por GitHub Actions | Ciudadanía | [Releases](../../releases) · [cómo se instalan](docs/APPS_MOVILES.md) |
-| **Panel del equipo** con cuenta y contraseña, según el rol | Visualizador, operador municipal, administrador | `/panel/` |
-| **API REST** versionada (`/api/v1`, especificación OpenAPI) | Otras aplicaciones | [docs/openapi.json](docs/openapi.json) |
+| **App del ciudadano** (PWA): reportar, ver el estado de sus reportes y ayuda. Funciona sin internet | Ciudadanía | `/` |
+| **Apps de Android e iOS** con la misma app, compiladas por GitHub Actions | Ciudadanía | [Releases](../../releases) |
+| **Panel del equipo**, con cuenta y contraseña y vistas según el rol | Investigación, municipio, administración | `/panel/` |
+| **API REST** (`/api/v1`) con especificación OpenAPI | Otras aplicaciones | [openapi.json](docs/tecnico/openapi.json) |
 
-## Los cuatro roles
-
-| Rol | Cómo entra | Qué hace |
+| Rol | Entra con | Hace |
 |---|---|---|
-| **Participante** | Sin cuenta: código al azar + llave secreta guardada en su celular; si el navegador la borra, se recupera sola | Envía reportes (hasta 5 fotos), ve cómo les fue y si el municipio los atendió, responde la encuesta y se retira cuando quiera |
-| **Visualizador de datos** | Usuario y contraseña | Resumen, mapa, reportes, calidad y exportaciones, con filtros por zona, periodo, hora del día y tipo. Solo lectura |
-| **Operador municipal** | Usuario y contraseña | Bandeja de incidencias recientes, cambia su estado (nuevo → en atención → resuelto / no procede) y su prioridad con historial, decide la calidad, quita fotos con caras o placas e imprime el informe de incidencias |
-| **Administrador** | Usuario y contraseña | Cuentas, zonas, participantes (retiro), datos (importar, respaldo, archivo de datos antiguos) y sistema (servidor, seguridad, auditoría, API). **No** ve el tablero ni el mapa de datos (separación de funciones) |
+| Participante | Nada: un código al azar y una llave guardados en su celular | Reporta (tipo, gravedad, ubicación, hasta 5 fotos), ve si lo atendieron, se retira cuando quiere |
+| Visualizador de datos | Usuario y contraseña | Resumen, mapa, reportes, calidad y descargas. Solo lectura |
+| Operador municipal | Usuario y contraseña | Bandeja de incidencias: estado, prioridad, historial, decide la calidad y quita fotos con caras o placas |
+| Administrador | Usuario y contraseña | Cuentas, zonas, participantes, datos y sistema. No ve los datos de los reportes |
 
-Las contraseñas se guardan como huella **scrypt**; nadie puede leerlas. El administrador crea cada cuenta con una clave temporal que
-el servidor inventa y muestra una sola vez; la persona elige la suya al entrar. Detalle en [docs/SEGURIDAD.md](docs/SEGURIDAD.md).
-
-## Empezar en tu computador (Docker)
+## Cómo está organizado
 
 ```
-powershell -ExecutionPolicy Bypass -File scripts\crear-env.ps1     (Windows: crea .env con el secreto y la primera cuenta)
-docker compose up --build
+backend/          API en Python (FastAPI) y toda la lógica: calidad, agrupación, cuentas, seguridad
+  migraciones/    cambios de la base de datos, numerados; se aplican solos al encender
+  tests/          pruebas del servidor (pytest, contra PostgreSQL + PostGIS)
+frontend/         lo que ve el navegador, sin compilación: app del ciudadano (/) y panel del equipo (/panel/)
+movil/            apps de Android e iOS (Capacitor) que envuelven la app del ciudadano
+pruebas_frontend/ pruebas del JavaScript de la app (node --test)
+despliegue/       instalación en un servidor propio del Municipio (HTTPS, respaldos)
+scripts/          herramientas: crear el .env, encender en local, datos de prueba, regenerar docs y logo
+docs/             guías, documentación técnica, documentos del proyecto y entregables en Word
+configuracion.json  reglas que se cambian sin tocar código: categorías, zona, calidad, límites
+docker-compose.yml  todo el sistema en un computador (lo usa iniciar.cmd)
+render.yaml         publicación en Render
 ```
 
-En Mac/Linux: `cp .env.example .env` y completa `SECRETO_APP`, `ADMIN_USUARIO` y `ADMIN_CLAVE_INICIAL`.
-Abre `http://127.0.0.1:8000/panel/` y entra con la primera cuenta (te pedirá cambiar la clave). La app del participante está en
-`http://127.0.0.1:8000/`. Para probar desde un celular (el GPS y la cámara exigen HTTPS): `cloudflared tunnel --url http://localhost:8000`.
+Quien vaya a trabajar en el código: empezar por la [guía del código](docs/tecnico/GUIA_DEL_CODIGO.md), que explica cada
+archivo, el recorrido de un reporte y cómo hacer los cambios más comunes.
 
-## Publicarlo gratis (siempre disponible)
+## Publicarlo
 
-| Pieza | Servicio | Por qué |
+| Opción | Para qué | Guía |
 |---|---|---|
-| Servidor (API, app y panel) | **Render** (plan gratuito) | Se despliega solo desde GitHub; se duerme sin uso y despierta en ~1 min |
-| Base de datos (PostgreSQL + PostGIS, **32 GB**) | **Azure Database for PostgreSQL** con *Azure for Students* (sin tarjeta, con correo UTPL) | Encendida siempre, respaldos automáticos, solo cambia `DATABASE_URL` |
-| Plan B permanente | Oracle Cloud Always Free (200 GB) o Neon gratis + fotos en Cloudflare R2/Backblaze B2 | Si se acaban los 12 meses de Azure |
+| Render + base PostgreSQL en la nube | Piloto, siempre en línea, sin servidor propio | [DESPLIEGUE_EN_LA_NUBE.md](docs/guias/DESPLIEGUE_EN_LA_NUBE.md) |
+| Servidor del Municipio con Docker | Uso real: datos en Ecuador, HTTPS y respaldo diario | [DESPLIEGUE_MUNICIPIO.md](docs/guias/DESPLIEGUE_MUNICIPIO.md) |
 
-Guía paso a paso: [docs/DESPLIEGUE_Y_BASE_DE_DATOS.md](docs/DESPLIEGUE_Y_BASE_DE_DATOS.md).
-
-## Llevarlo al Municipio
-
-El piloto usa cuentas gratuitas del equipo; el Municipio necesita las suyas. La carpeta [`despliegue/servidor-propio`](despliegue/servidor-propio)
-instala todo en un servidor del Municipio con un solo comando (HTTPS, base, caché y respaldo diario) y
-[docs/DESPLIEGUE_MUNICIPIO.md](docs/DESPLIEGUE_MUNICIPIO.md) explica el traspaso, las opciones en la nube y su costo.
-
-## Para desarrollar
+## Desarrollo
 
 ```
 python -m venv venv && venv\Scripts\activate          (Mac/Linux: source venv/bin/activate)
 pip install -r requirements-local.txt
-python -m pytest -q        (124 pruebas contra PostgreSQL + PostGIS; usa una base de desarrollo)
-npm test                   (20 pruebas del JavaScript de la app)
+python -m pytest -q        133 pruebas del servidor (necesita una base PostgreSQL + PostGIS de pruebas)
+npm test                   23 pruebas del JavaScript de la app
 ```
 
-Cada Pull Request corre las pruebas, `pip-audit`, `bandit` y `gitleaks` en GitHub Actions. Cómo trabajar con ramas: [CONTRIBUTING.md](CONTRIBUTING.md).
+Cada cambio que llega a GitHub corre las pruebas, `pip-audit`, `bandit` y `gitleaks`. Ramas, commits y versiones:
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Documentación
 
-- [Arquitectura](docs/ARQUITECTURA.md) · [Base de datos](docs/BASE_DE_DATOS.md) · [Seguridad](docs/SEGURIDAD.md) · [Informe de pruebas de seguridad](docs/INFORME_SEGURIDAD_V5.md)
-- [Despliegue y base de 32 GB](docs/DESPLIEGUE_Y_BASE_DE_DATOS.md) · [Entrega al Municipio](docs/DESPLIEGUE_MUNICIPIO.md) · [Apps móviles](docs/APPS_MOVILES.md) · [Escalabilidad](docs/PORTABILIDAD_Y_ESCALABILIDAD.md)
-- [Diccionario de datos](docs/diccionario_datos.md) · [Contrato de datos](docs/contrato_datos.md) · [Cumplimiento de las indicaciones](docs/CUMPLIMIENTO_INDICACIONES.md)
-- [Bitácora](docs/bitacora.md) · [Cambios entre versiones](CHANGELOG.md) · Entregables en Word: [docs/entregables](docs/entregables)
+Índice completo en [docs/README.md](docs/README.md). Lo más consultado:
+[arquitectura](docs/tecnico/ARQUITECTURA.md) ·
+[base de datos](docs/tecnico/BASE_DE_DATOS.md) ·
+[diccionario de datos](docs/tecnico/DICCIONARIO_DE_DATOS.md) ·
+[seguridad](docs/tecnico/SEGURIDAD.md) ·
+[decisiones](docs/tecnico/DECISIONES.md) ·
+[cambios por versión](CHANGELOG.md).
 
-Datos con fines académicos y de investigación. Participan personas de 18 años o más, con consentimiento informado (versión v3).
+Proyecto académico de investigación. Participan personas de 18 años o más, con consentimiento informado (aviso v4).

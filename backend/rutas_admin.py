@@ -1,5 +1,6 @@
-# Rutas del administrador: cuentas, zonas, participantes (retiro), sistema, seguridad, auditoria, importacion, datos antiguos
-# y respaldo. A proposito no incluye el tablero ni el mapa de datos (eso es del visualizador).
+"""Rutas del administrador: cuentas, zonas, participantes (retiro), sistema, seguridad, auditoria, importacion, datos antiguos
+y respaldo. A proposito no incluye el tablero ni el mapa de datos (eso es del visualizador).
+"""
 import csv
 import io
 import os
@@ -67,7 +68,7 @@ def cambiar_usuario(usuario_id: ID, datos: CambioDeUsuario, request: Request, us
 
 @router.post("/usuarios/{usuario_id}/restablecer")
 def restablecer_clave(usuario_id: ID, request: Request, usuario=Depends(requiere("gestionar_usuarios"))):
-    # para quien olvido su clave: se genera otra temporal (se muestra una vez) y se cierran sus sesiones
+    """Para quien olvido su clave: se genera otra temporal (se muestra una vez) y se cierran sus sesiones."""
     with conexion() as con:
         actual = cuentas.obtener_usuario(con, usuario_id)
         if actual is None:
@@ -194,7 +195,7 @@ def retirar_participante(participante_id: Annotated[str, Path(pattern=r"^[A-Za-z
 
 # ---------- importar y recalcular ----------
 def _fecha_original(texto):
-    # la importacion conserva "recibido_en" si el CSV lo trae; si no sirve, vale "ahora"
+    """La importacion conserva "recibido_en" si el CSV lo trae; si no sirve, vale "ahora"."""
     try:
         fecha = datetime.fromisoformat(str(texto).strip().replace("Z", "+00:00"))
     except ValueError:
@@ -258,7 +259,7 @@ def auditoria(usuario=Depends(requiere("ver_auditoria"))):
 
 @router.get("/capacidad")
 def capacidad(usuario=Depends(requiere("gestionar_sistema"))):
-    # cuanto espacio se usa de la base y cuantos reportes mas caben (estimado)
+    """Cuanto espacio se usa de la base y cuantos reportes mas caben (estimado)"""
     with conexion() as con:
         fila = repositorio.capacidad(con)
     limite = config.LIMITE_BYTES_BASE
@@ -294,7 +295,7 @@ def servidor(usuario=Depends(requiere("gestionar_sistema"))):
 
 @router.get("/seguridad")
 def revision_de_seguridad(request: Request, usuario=Depends(requiere("gestionar_sistema"))):
-    # chequeo en vivo: cada punto dice "ok", "aviso" o "alerta" y explica en palabras simples
+    """Chequeo en vivo: cada punto dice "ok", "aviso" o "alerta" y explica en palabras simples."""
     puntos = []
 
     def punto(nombre, nivel, detalle):
@@ -345,7 +346,7 @@ def revision_de_seguridad(request: Request, usuario=Depends(requiere("gestionar_
 
 @router.get("/mapa-estado")
 def estado_del_mapa(usuario=Depends(requiere("gestionar_sistema"))):
-    # prueba real: pide un mosaico a CARTO (y a OpenStreetMap) y cuenta cuanto tardo y por que falla
+    """Prueba real: pide un mosaico a CARTO (y a OpenStreetMap) y cuenta cuanto tardo y por que falla."""
     return mapa.diagnosticar()
 
 

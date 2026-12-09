@@ -10,13 +10,13 @@ Dirección probada: https://____________  ·  Versión: ____  ·  Fecha: ____  �
 | 3 | Negar el permiso de ubicación | Mensaje que explica cómo activarlo | | | |
 | 4 | Obtener ubicación al aire libre | Medidor en verde (±20 m o menos) | | | |
 | 5 | Obtener ubicación dentro de un edificio | Precisión baja avisada, se puede continuar | | | |
-| 6 | Enviar sin marcar el consentimiento | Mensaje claro y no se envía | | | |
-| 7 | Envío completo sin foto | «Reporte enviado» y número de reporte | | | |
+| 6 | Abrir la app por primera vez | Bienvenida con «Acepto y empiezo»; al volver a abrirla ya no aparece | | | |
+| 7 | Envío completo sin foto | «¡Gracias, ya llegó!» con el número de reporte | | | |
 | 8 | Envío con 5 fotos (cámara y galería) | Miniaturas con peso en KB; la 6.ª no se permite; envío correcto | | | |
 | 9 | Descripción de 280 letras | Se envía completa; el contador no pasa de 280 | | | |
 | 10 | Modo avión: abrir la página, reportar y reconectar | La página abre; «Guardado en tu celular»; llega solo al volver internet | | | |
 | 11 | Primer envío tras 20 min sin uso | Tarda hasta 1 min y no pierde datos | | | |
-| 12 | Reportar dos veces lo mismo en el mismo lugar | Aviso de «reporte similar» y, si se envía, la calidad lo marca como duplicado | | | |
+| 12 | Reportar dos veces lo mismo en el mismo lugar | Aviso de «ya está reportado» y, si se envía, la calidad lo marca como duplicado | | | |
 | 13 | Instalar como app (Compartir > Añadir a pantalla de inicio / Instalar app) | Abre a pantalla completa | | | |
 | 14 | Modo oscuro del teléfono | Colores legibles | | | |
 | 15 | Escribir la descripción con el teclado abierto | El botón «Continuar» sigue visible encima del teclado | | | |
@@ -27,3 +27,7 @@ Dirección probada: https://____________  ·  Versión: ____  ·  Fecha: ____  �
 | 20 | Elegir el tipo de problema, escribir unos segundos y pasar a «Dónde» (a cielo abierto) | La ubicación ya está lista y «Continuar» se puede tocar enseguida | | | |
 | 21 | Enviar un reporte, borrar los datos del sitio en el navegador y volver a abrir la app | «Mis reportes» muestra el mismo código y el reporte enviado | | | |
 | 22 | Dos personas reportan el mismo problema en el mismo lugar | El panel muestra un solo problema «Confirmado por 1 persona más»; la segunda persona ve que su reporte lo confirma | | | |
+| 23 | Elegir un tipo de problema y tocar «Continuar» sin indicar la gravedad | Aviso «Indica qué tan grave es» y se marca la sección | | | |
+| 24 | Reportar con gravedad «Es un peligro» | En la bandeja del operador aparece con la etiqueta «Peligro» y prioridad alta | | | |
+| 25 | Celular de gama baja (2 GB de RAM o menos) | Las pantallas cambian sin trabas; no hay animaciones | | | |
+| 26 | Abrir el enlace del QR del panel (instalación local con túnel) | Carga con HTTPS y la ubicación funciona | | | |

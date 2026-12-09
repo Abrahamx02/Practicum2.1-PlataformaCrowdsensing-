@@ -3,7 +3,7 @@
 .panel .barra-interior { max-width: 1180px; }
 .barra-acciones { display: flex; align-items: center; gap: 8px; }
 .vivo { display: inline-flex; align-items: center; gap: 7px; font-size: .78rem; color: var(--texto-suave); padding-right: 4px; }
-.vivo i { width: 8px; height: 8px; border-radius: 50%; background: #34d27f; animation: latido 2.4s ease-in-out infinite; }
+.vivo i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
 .vivo.viejo i { background: var(--ambar); animation: none; }
 .girando .icono { animation: girar .8s linear infinite; }
 .boton-icono[aria-pressed="true"] { background: var(--boton); color: var(--sobre-boton); }
@@ -11,8 +11,8 @@
 
 /* acceso */
 .acceso { max-width: 420px; margin: 9vh auto 0; text-align: center; }
-.acceso .sello-login { width: 72px; height: 72px; margin: 0 auto 14px; border-radius: 22px; display: grid; place-items: center; background: var(--boton); color: var(--sobre-boton); box-shadow: 0 16px 30px -14px var(--acento); animation: pop .6s var(--salto); }
-.acceso .sello-login .icono { width: 34px; height: 34px; }
+.acceso .sello-login { width: 76px; height: 76px; margin: 0 auto 14px; display: block; }
+.acceso .sello-login .m-pin { fill: var(--marca-pin); } .acceso .sello-login .m-hueco { fill: var(--marca-hueco); } .acceso .sello-login .m-punto { fill: var(--senal); }
 .acceso form { display: grid; gap: 12px; margin-top: 16px; text-align: left; }
 .panel main { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
 
@@ -47,7 +47,7 @@
 .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
 @media (min-width: 640px) { .kpis { grid-template-columns: repeat(3, 1fr); } }
 .kpi { background: var(--superficie); border-radius: 22px; padding: 16px 18px; box-shadow: var(--sombra); animation: entra .5s var(--suave) both; position: relative; overflow: hidden; }
-.kpi::before { content: ""; position: absolute; right: -18px; top: -18px; width: 70px; height: 70px; border-radius: 50%; background: color-mix(in srgb, var(--acento) 12%, transparent); }
+.kpi::before { content: ""; position: absolute; left: 0; top: 16px; bottom: 16px; width: 3px; border-radius: 0 3px 3px 0; background: var(--senal); }
 .kpi span { font-size: .82rem; color: var(--texto-suave); } .kpi strong { display: block; font-size: 2rem; letter-spacing: -.04em; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .kpi small { color: var(--texto-suave); font-size: .76rem; }
 .hero { display: grid; grid-template-columns: auto 1fr; gap: 22px; align-items: center; }
@@ -111,11 +111,11 @@
 .marcador.m-aceptar { background: #22b573; } .marcador.m-revisar { background: #f0a500; } .marcador.m-descartar { background: #e5483d; }
 .con-calor .marcador { width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-width: 1.5px; }
 .mapa-arriba { position: absolute; left: 12px; right: 12px; top: 12px; display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; pointer-events: none; }
-.mapa-arriba > * { pointer-events: auto; box-shadow: var(--sombra); } .segmentos-mapa { background: var(--vidrio); backdrop-filter: saturate(180%) blur(14px); }
-.interruptor { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 14px; background: var(--vidrio); backdrop-filter: saturate(180%) blur(14px); font-weight: 650; font-size: .86rem; cursor: pointer; }
+.mapa-arriba > * { pointer-events: auto; box-shadow: var(--sombra); } .segmentos-mapa { background: var(--vidrio); }
+.interruptor { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 14px; background: var(--vidrio); font-weight: 650; font-size: .86rem; cursor: pointer; }
 .interruptor input { accent-color: var(--acento); width: 18px; height: 18px; }
 .mapa-controles { position: absolute; right: 12px; bottom: 44px; display: grid; gap: 8px; }
-.mapa-pie { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; gap: 10px; padding: 6px 12px; font-size: .72rem; background: var(--vidrio); backdrop-filter: blur(10px); color: var(--texto-suave); }
+.mapa-pie { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; gap: 10px; padding: 6px 12px; font-size: .72rem; background: var(--vidrio); color: var(--texto-suave); }
 .leyenda-mapa { display: flex; gap: 12px; } .leyenda-mapa span { display: inline-flex; align-items: center; gap: 5px; } .leyenda-mapa i { width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
 .leyenda-mapa .m-aceptar { color: #22b573; } .leyenda-mapa .m-revisar { color: #f0a500; } .leyenda-mapa .m-descartar { color: #e5483d; }
 .leyenda-mapa span { color: var(--texto-suave); } .leyenda-mapa i { background: var(--c); }
@@ -199,7 +199,7 @@
 .zona-forma { fill: color-mix(in srgb, #5b8def 7%, transparent); stroke: #5b8def; stroke-width: 1.6; stroke-linejoin: round; }
 .zona-nombre { font-size: 12px; font-weight: 700; fill: #2f55a6; text-anchor: middle; paint-order: stroke; stroke: rgba(255, 255, 255, .85); stroke-width: 3px; }
 :root[data-tema="oscuro"] .zona-nombre { fill: #b9ccff; stroke: rgba(0, 0, 0, .7); }
-.mapa-arriba .mapa-cuenta { padding: 8px 12px; border-radius: 14px; background: var(--vidrio); backdrop-filter: saturate(180%) blur(14px); font-size: .82rem; font-weight: 650; }
+.mapa-arriba .mapa-cuenta { padding: 8px 12px; border-radius: 14px; background: var(--vidrio); font-size: .82rem; font-weight: 650; }
 .interruptores { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .grupo { position: absolute; left: 0; top: 0; border-radius: 50%; border: 3px solid rgba(255, 255, 255, .9); background: color-mix(in srgb, var(--acento) 82%, #000); color: #fff; font: inherit; font-weight: 800; font-size: .8rem;
   display: grid; place-items: center; cursor: zoom-in; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); animation: pop .35s var(--salto); }
@@ -212,7 +212,7 @@
 .hoja-fotos { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
 .hoja-fotos .hoja-foto { position: relative; margin: 0; aspect-ratio: 4 / 3; min-height: 0; }
 .hoja-fotos .hoja-foto img { height: 100%; max-height: none; }
-.hoja-fotos .quitar { position: absolute; top: 6px; right: 6px; width: 36px; height: 36px; border: 0; border-radius: 50%; background: var(--vidrio); color: var(--error); display: grid; place-items: center; cursor: pointer; backdrop-filter: blur(10px); }
+.hoja-fotos .quitar { position: absolute; top: 6px; right: 6px; width: 36px; height: 36px; border: 0; border-radius: 50%; background: var(--vidrio); color: var(--error); display: grid; place-items: center; cursor: pointer; }
 .seguimiento { display: grid; gap: 10px; padding: 14px; border-radius: 18px; background: var(--info-fondo); }
 .seguimiento h3 { margin: 0; }
 .segmentos-ancho { display: flex; width: 100%; } .segmentos-ancho button { flex: 1 1 auto; }
@@ -223,3 +223,16 @@
 /* reportes del mismo problema */
 .fila-reporte .confirmado { color: var(--acento-oscuro); font-weight: 600; }
 .lista-enlaces { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; }
+
+/* boton de texto con icono en la barra del panel (Salir) y selector de archivo propio (en espanol) */
+.boton-barra { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--superficie-2); color: var(--texto); font: inherit; font-size: .85rem; font-weight: 650; cursor: pointer; }
+.boton-barra:hover { background: color-mix(in srgb, var(--acento) 12%, var(--superficie-2)); }
+@media (max-width: 520px) { .boton-barra span { display: none; } }
+.archivo { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.archivo input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.archivo-nombre { color: var(--texto-suave); font-size: .88rem; }
+.peligro-pildora { background: var(--error-fondo); color: var(--error); }
+.compartir { text-align: center; justify-items: center; }
+.compartir .qr { width: min(240px, 70vw); height: auto; border-radius: 14px; box-shadow: 0 0 0 1px var(--borde); margin: 6px 0; }
+.enlace-publico { font-size: .82rem; padding: 6px 10px; border-radius: 10px; background: var(--superficie-2); word-break: break-all; }
+.dialogo:has(.compartir) { width: min(92vw, 440px); } .compartir .acciones .boton { white-space: nowrap; }

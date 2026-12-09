@@ -1,7 +1,8 @@
-# Revision de las fotos que llegan en base64.
-# No basta con mirar los primeros bytes: alguien podria mandar texto, un programa o un JPEG con datos pegados al final.
-# Por eso la foto se recorre por dentro: se exige la estructura de un JPEG real, se quitan los datos EXIF (GPS, modelo del celular),
-# los comentarios y cualquier cosa despues del final de la imagen.
+"""Revision de las fotos que llegan en base64.
+No basta con mirar los primeros bytes: alguien podria mandar texto, un programa o un JPEG con datos pegados al final.
+Por eso la foto se recorre por dentro: se exige la estructura de un JPEG real, se quitan los datos EXIF (GPS, modelo del celular),
+los comentarios y cualquier cosa despues del final de la imagen.
+"""
 import base64
 
 from fastapi import HTTPException
@@ -61,7 +62,7 @@ def limpiar_jpeg(datos):
 
 
 def revisar_foto(texto_base64):
-    # devuelve los bytes de la foto ya limpia, o None si no vino foto
+    """Devuelve los bytes de la foto ya limpia, o None si no vino foto."""
     if not texto_base64:
         return None
     try:

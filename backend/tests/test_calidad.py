@@ -137,3 +137,27 @@ def test_recalcular_da_lo_mismo_que_al_llegar(anonimo):
 
 def test_puntaje_y_pesos_suman_uno():
     assert abs(sum(calidad.PESOS.values()) - 1) < 1e-9
+
+
+def test_la_gravedad_define_la_prioridad_inicial_y_se_guarda_el_contexto(anonimo, visual):
+    peligro = leer(visual, enviar(anonimo, lat=-3.9890, lon=-79.2120, categoria="agua", gravedad=3, duracion_s=41, ajuste_m=6.5,
+                                  canal="pwa", version_app="5.2.0"))
+    assert peligro["prioridad"] == "alta" and peligro["gravedad"] == 3
+    assert peligro["duracion_s"] == 41 and peligro["canal"] == "pwa" and peligro["version_app"] == "5.2.0" and peligro["ajuste_m"] == 6.5
+    molesta = leer(visual, enviar(anonimo, lat=-3.9790, lon=-79.1920, categoria="veredas", gravedad=1, participante_id=PREFIJO + "g1"))
+    assert molesta["prioridad"] == "baja"
+    sin_dato = leer(visual, enviar(anonimo, lat=-3.9795, lon=-79.2195, categoria="transito", participante_id=PREFIJO + "g2"))
+    assert sin_dato["prioridad"] == "media" and sin_dato["gravedad"] is None
+
+
+def test_una_confirmacion_que_dice_peligro_sube_la_prioridad(anonimo, visual):
+    primero = enviar(anonimo, lat=-3.9805, lon=-79.2060, categoria="veredas", gravedad=1, fecha_dispositivo=(ahora() - timedelta(hours=1)).isoformat())
+    assert leer(visual, primero)["prioridad"] == "baja"
+    enviar(anonimo, lat=-3.98052, lon=-79.2060, categoria="veredas", gravedad=3, participante_id=PREFIJO + "peligro")
+    assert leer(visual, primero)["prioridad"] == "alta"
+
+
+def test_valores_de_contexto_fuera_de_rango_se_rechazan(anonimo):
+    from backend.tests.conftest import reporte
+    for malo in ({"gravedad": 4}, {"gravedad": 0}, {"canal": "telegrama"}, {"duracion_s": -1}, {"version_app": "<script>"}):
+        assert anonimo.post("/api/v1/reportes", json=reporte(**malo)).status_code == 422, malo

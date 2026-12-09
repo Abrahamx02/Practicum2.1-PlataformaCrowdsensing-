@@ -1,4 +1,4 @@
-# Conexion a la base de datos (con "pool") y migraciones
+"""Conexion a la base de datos (con "pool") y migraciones."""
 import os
 
 import psycopg
@@ -12,15 +12,16 @@ pool = None
 
 
 def _preparar(con):
-    # cada conexion nueva: ninguna consulta puede pasar del tiempo maximo, y la zona horaria es UTC (las fechas salen iguales siempre)
+    """Cada conexion nueva: ninguna consulta puede pasar del tiempo maximo, y la zona horaria es UTC (las fechas salen iguales siempre)"""
     con.execute("SET statement_timeout = " + str(int(TIEMPO_MAXIMO_CONSULTA_MS)))
     con.execute("SET TIME ZONE 'UTC'")
     con.commit()
 
 
 def abrir_pool():
-    # Un pool reutiliza conexiones abiertas: abrir una conexion nueva en cada pedido es lento.
-    # max_idle=240: cierra las conexiones quietas antes de que una base "serverless" (Neon) se suspenda.
+    """Un pool reutiliza conexiones abiertas: abrir una conexion nueva en cada pedido es lento.
+    max_idle=240: cierra las conexiones quietas antes de que una base "serverless" (Neon) se suspenda.
+    """
     global pool
     pool = ConnectionPool(DATABASE_URL, min_size=POOL_MIN, max_size=POOL_MAX, max_idle=240, timeout=15,
                           configure=_preparar, check=ConnectionPool.check_connection, open=False)
@@ -36,13 +37,14 @@ def cerrar_pool():
 
 
 def conexion():
-    # uso:  with conexion() as con: ...   (guarda al terminar bien, deshace si hay error)
+    """Uso:  with conexion() as con: ...   (guarda al terminar bien, deshace si hay error)"""
     return pool.connection()
 
 
 def aplicar_migraciones(url=None):
-    # Ejecuta, en orden, los archivos .sql de backend/migraciones que todavia no se aplicaron. Cada archivo va en una
-    # sola transaccion: si algo falla a la mitad, la base queda como estaba.
+    """Ejecuta, en orden, los archivos .sql de backend/migraciones que todavia no se aplicaron. Cada archivo va en una
+    sola transaccion: si algo falla a la mitad, la base queda como estaba.
+    """
     url = url or DATABASE_URL
     aplicadas = []
     with psycopg.connect(url) as con:

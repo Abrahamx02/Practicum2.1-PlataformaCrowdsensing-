@@ -4,7 +4,7 @@
 # Requisitos: un servidor Linux con Docker, un dominio (p. ej. reportes.loja.gob.ec) que apunte a su IP y los puertos
 # 80 y 443 abiertos. Pasos: copiar variables.ejemplo como .env, completarlo y ejecutar:
 #     docker compose up -d --build
-# Guia completa: docs/DESPLIEGUE_MUNICIPIO.md
+# Guia completa: docs/guias/DESPLIEGUE_MUNICIPIO.md
 name: observatorio-loja
 
 services:

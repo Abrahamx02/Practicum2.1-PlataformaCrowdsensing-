@@ -2,7 +2,7 @@
 import { api, bajar, cambiarFiltros, estado, filtros, parametros } from "./datos.js";
 import { barraDeFiltros } from "./filtros.js";
 import { crearLista } from "./reportes.js";
-import { $, NOMBRE_ATENCION, NOMBRE_PRIORIDAD, aviso, conCarga, el, encabezado, fechaLarga, icono, nombreCategoria, num, tarjeta } from "./ui.js";
+import { $, NOMBRE_ATENCION, NOMBRE_PRIORIDAD, aviso, conCarga, duracionLegible, el, encabezado, fechaLarga, icono, nombreCategoria, num, tarjeta } from "./ui.js";
 
 
 let lista = null;
@@ -25,8 +25,8 @@ export async function pintarBandeja() {
     resumen.replaceChildren(
       tarjetaNumero("Nuevos", r.nuevos, "sin atender todavía", "k-nuevo", () => cambiarFiltros({ atencion: "nuevo", prioridad: "" })),
       tarjetaNumero("En atención", r.en_atencion, "alguien los está viendo", "k-atencion", () => cambiarFiltros({ atencion: "en_atencion", prioridad: "" })),
-      tarjetaNumero("Prioridad alta", r.alta_abiertos, "abiertos con prioridad alta", "k-alta", () => cambiarFiltros({ atencion: "nuevo,en_atencion", prioridad: "alta" })),
-      tarjetaNumero("Resueltos", r.resueltos, r.horas_hasta_resolver != null ? "en " + Math.round(r.horas_hasta_resolver) + " h en promedio" : "en este periodo", "k-resuelto", () => cambiarFiltros({ atencion: "resuelto", prioridad: "" })),
+      tarjetaNumero("Prioridad alta", r.alta_abiertos, r.peligro_abiertos ? num(r.peligro_abiertos) + " marcados como peligro por vecinos" : "abiertos con prioridad alta", "k-alta", () => cambiarFiltros({ atencion: "nuevo,en_atencion", prioridad: "alta" })),
+      tarjetaNumero("Resueltos", r.resueltos, r.horas_hasta_resolver != null ? "en " + duracionLegible(r.horas_hasta_resolver) + " en promedio" : "en este periodo", "k-resuelto", () => cambiarFiltros({ atencion: "resuelto", prioridad: "" })),
       tarjetaNumero("Últimas 24 h", r.ultimas_24h, "reportes que llegaron", "", () => cambiarFiltros({ periodo: "hoy", atencion: "", prioridad: "" })),
       tarjetaNumero("Total", r.total, (r.confirmaciones ? num(r.confirmaciones) + " confirmaciones de vecinos" : "problemas con estos filtros"), "", () => cambiarFiltros({ atencion: "", prioridad: "" })));
   } catch (e) { resumen.replaceChildren(el("div", { class: "alerta error" }, el("p", { text: e.message }))); }
@@ -52,8 +52,8 @@ export async function pintarInforme() {
     el("p", { class: "sub-titulo", text: "Generado el " + fechaLarga(r.generado_en) + " por " + (estado.perfil.nombre || estado.perfil.usuario) + " · " + periodo + " · " + zona + "." }),
     el("div", { class: "kpis" },
       ...[["Problemas", r.total], ["Nuevos", r.nuevos], ["En atención", r.en_atencion], ["Resueltos", r.resueltos], ["No procede", r.no_procede],
-          ["Horas hasta resolver", r.horas_hasta_resolver != null ? Math.round(r.horas_hasta_resolver) : null]]
-        .map(([t, v]) => el("div", { class: "kpi" }, el("span", { text: t }), el("strong", { text: v == null ? "—" : num(v) })))),
+          ["Tiempo hasta resolver", r.horas_hasta_resolver != null ? duracionLegible(r.horas_hasta_resolver) : null]]
+        .map(([t, v]) => el("div", { class: "kpi" }, el("span", { text: t }), el("strong", { text: v == null ? "—" : typeof v === "string" ? v : num(v) })))),
     el("div", { class: "rejilla dos" },
       tarjeta("Por zona", el("table", { class: "tabla-simple" }, el("thead", {}, el("tr", {}, el("th", { text: "Zona" }), el("th", { text: "Total" }), el("th", { text: "Abiertos" }))),
         el("tbody", {}, ...r.por_zona.map((z) => el("tr", {}, el("td", { text: z.zona }), el("td", { text: num(z.total) }), el("td", { text: num(z.abiertos) })))))),
