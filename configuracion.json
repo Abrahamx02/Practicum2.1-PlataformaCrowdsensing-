@@ -1,47 +1,149 @@
 {
-  "version_api": "5.2.0",
+  "version_api": "5.3.0",
   "categorias": [
     {
       "id": "bache",
       "nombre": "Bache o vía dañada",
       "ayuda": "Huecos o asfalto roto",
       "color": "#E4572E",
-      "atiende": "Obras públicas"
+      "atiende": "Obras públicas",
+      "gravedad": [
+        {
+          "id": 1,
+          "nombre": "Pequeño",
+          "ayuda": "Se puede pasar sin problema"
+        },
+        {
+          "id": 2,
+          "nombre": "Grande",
+          "ayuda": "Hay que esquivarlo o frenar"
+        },
+        {
+          "id": 3,
+          "nombre": "Peligroso",
+          "ayuda": "Puede causar un accidente o dañar un vehículo"
+        }
+      ]
     },
     {
       "id": "luminaria_danada",
       "nombre": "Alumbrado público",
       "ayuda": "Foco apagado o que parpadea",
       "color": "#C98A00",
-      "atiende": "Empresa eléctrica"
+      "atiende": "Empresa eléctrica",
+      "gravedad": [
+        {
+          "id": 1,
+          "nombre": "Un foco",
+          "ayuda": "Un poste apagado o que parpadea"
+        },
+        {
+          "id": 2,
+          "nombre": "Un tramo oscuro",
+          "ayuda": "Varios focos apagados seguidos"
+        },
+        {
+          "id": 3,
+          "nombre": "Zona a oscuras",
+          "ayuda": "Se siente inseguro pasar de noche"
+        }
+      ]
     },
     {
       "id": "basura",
       "nombre": "Basura o escombros",
       "ayuda": "Acumulada en la calle",
       "color": "#2E9447",
-      "atiende": "Gestión ambiental"
+      "atiende": "Gestión ambiental",
+      "gravedad": [
+        {
+          "id": 1,
+          "nombre": "Poca",
+          "ayuda": "Unas fundas o escombros sueltos"
+        },
+        {
+          "id": 2,
+          "nombre": "Bastante",
+          "ayuda": "Ocupa la vereda o parte de la calle"
+        },
+        {
+          "id": 3,
+          "nombre": "Foco de infección",
+          "ayuda": "Mal olor, animales o tapa el paso"
+        }
+      ]
     },
     {
       "id": "agua",
       "nombre": "Agua y alcantarillado",
       "ayuda": "Fugas o alcantarillas sin tapa",
       "color": "#1F7AE0",
-      "atiende": "Agua potable y alcantarillado"
+      "atiende": "Agua potable y alcantarillado",
+      "gravedad": [
+        {
+          "id": 1,
+          "nombre": "Fuga pequeña",
+          "ayuda": "Gotea o deja un charco"
+        },
+        {
+          "id": 2,
+          "nombre": "Fuga grande",
+          "ayuda": "Corre agua o la calle se inunda"
+        },
+        {
+          "id": 3,
+          "nombre": "Peligro",
+          "ayuda": "Alcantarilla abierta o hundimiento"
+        }
+      ]
     },
     {
       "id": "veredas",
       "nombre": "Veredas y accesibilidad",
       "ayuda": "Aceras rotas u obstruidas",
       "color": "#8A5CF6",
-      "atiende": "Obras públicas"
+      "atiende": "Obras públicas",
+      "gravedad": [
+        {
+          "id": 1,
+          "nombre": "Desgastada",
+          "ayuda": "Incómoda, pero se puede pasar"
+        },
+        {
+          "id": 2,
+          "nombre": "Rota u obstruida",
+          "ayuda": "Hay que bajar a la calzada"
+        },
+        {
+          "id": 3,
+          "nombre": "Peligrosa",
+          "ayuda": "Riesgo de caída, sobre todo en silla de ruedas"
+        }
+      ]
     },
     {
       "id": "transito",
       "nombre": "Señales y semáforos",
       "ayuda": "Semáforo o señal dañada",
       "color": "#D6336C",
-      "atiende": "Movilidad y tránsito"
+      "atiende": "Movilidad y tránsito",
+      "gravedad": [
+        {
+          "id": 1,
+          "nombre": "Poco visible",
+          "ayuda": "Pintura o señal desgastada"
+        },
+        {
+          "id": 2,
+          "nombre": "Dañada",
+          "ayuda": "Señal caída o semáforo que falla a ratos"
+        },
+        {
+          "id": 3,
+          "nombre": "Peligro",
+          "ayuda": "Semáforo apagado o falta una señal importante"
+        }
+      ]
     },
     {
       "id": "otro",
@@ -71,7 +173,8 @@
     "espera_gps_s": 15,
     "foto_max_lado_px": 800,
     "foto_calidad": 0.7,
-    "max_fotos": 5
+    "max_fotos": 5,
+    "gravedad_obligatoria": true
   },
   "calidad": {
     "pesos": {
@@ -196,5 +299,13 @@
       "nombre": "Es un peligro",
       "ayuda": "Puede causar un accidente o una lesión"
     }
-  ]
+  ],
+  "prioridad": {
+    "radio_m": 150,
+    "dias": 14,
+    "media_desde": 3,
+    "alta_desde": 6,
+    "nota": "La prioridad automática sale de cuántos reportes abiertos (de cualquier tipo, sin contar los descartados) hay a menos de radio_m metros en una ventana de dias días alrededor del reporte: 1 o 2 → baja, desde media_desde → media, desde alta_desde → alta. Solo sube, nunca baja sola, y no toca los problemas cuya prioridad ya cambió una persona del municipio. Además, un problema confirmado por prioridad_alta_desde_confirmaciones personas sube a alta."
+  },
+  "nota_gravedad": "Cada tipo de problema puede tener sus propios textos de gravedad (campo gravedad dentro de la categoría); si no tiene, se usan los de esta lista. El valor guardado es 1, 2 o 3 en todos los tipos. La gravedad es un dato para investigar: no decide la prioridad."
 }

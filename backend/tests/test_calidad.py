@@ -139,22 +139,38 @@ def test_puntaje_y_pesos_suman_uno():
     assert abs(sum(calidad.PESOS.values()) - 1) < 1e-9
 
 
-def test_la_gravedad_define_la_prioridad_inicial_y_se_guarda_el_contexto(anonimo, visual):
-    peligro = leer(visual, enviar(anonimo, lat=-3.9890, lon=-79.2120, categoria="agua", gravedad=3, duracion_s=41, ajuste_m=6.5,
-                                  canal="pwa", version_app="5.2.0"))
-    assert peligro["prioridad"] == "alta" and peligro["gravedad"] == 3
-    assert peligro["duracion_s"] == 41 and peligro["canal"] == "pwa" and peligro["version_app"] == "5.2.0" and peligro["ajuste_m"] == 6.5
-    molesta = leer(visual, enviar(anonimo, lat=-3.9790, lon=-79.1920, categoria="veredas", gravedad=1, participante_id=PREFIJO + "g1"))
-    assert molesta["prioridad"] == "baja"
-    sin_dato = leer(visual, enviar(anonimo, lat=-3.9795, lon=-79.2195, categoria="transito", participante_id=PREFIJO + "g2"))
-    assert sin_dato["prioridad"] == "media" and sin_dato["gravedad"] is None
+def test_la_gravedad_se_guarda_pero_no_decide_la_prioridad(anonimo, visual):
+    fila = leer(visual, enviar(anonimo, lat=-3.9775, lon=-79.2140, categoria="agua", gravedad=3, duracion_s=41, ajuste_m=6.5,
+                               canal="pwa", version_app="5.2.0", participante_id=PREFIJO + "aislado"))
+    assert fila["gravedad"] == 3 and fila["prioridad"] == "baja" and fila["concentracion"] == 1
+    assert fila["duracion_s"] == 41 and fila["canal"] == "pwa" and fila["version_app"] == "5.2.0" and fila["ajuste_m"] == 6.5
 
 
-def test_una_confirmacion_que_dice_peligro_sube_la_prioridad(anonimo, visual):
-    primero = enviar(anonimo, lat=-3.9805, lon=-79.2060, categoria="veredas", gravedad=1, fecha_dispositivo=(ahora() - timedelta(hours=1)).isoformat())
+def test_la_prioridad_sube_cuando_se_concentran_reportes_en_la_zona(anonimo, visual, operador):
+    # seis problemas distintos (tipos distintos, personas distintas) a menos de 150 m entre si
+    tipos = ["bache", "basura", "agua", "veredas", "transito", "luminaria_danada"]
+    ids = []
+    for k, tipo in enumerate(tipos):
+        ids.append(enviar(anonimo, lat=-4.0080 + 0.0002 * k, lon=-79.1875, categoria=tipo, participante_id=PREFIJO + "foco" + str(k),
+                          fecha_dispositivo=(ahora() - timedelta(minutes=60 - k)).isoformat()))
+        if k == 1:
+            assert leer(visual, ids[0])["prioridad"] == "baja"
+        if k == 2:
+            assert leer(visual, ids[0])["prioridad"] == "media"
+    primero = leer(visual, ids[0])
+    assert primero["prioridad"] == "alta" and primero["concentracion"] >= 6
+    historial = operador.get("/api/v1/reportes/" + str(ids[0])).json()["historial"]
+    assert any("reportes abiertos a menos de 150 m" in (h["nota"] or "") for h in historial)
+
+
+def test_la_prioridad_que_pone_el_operador_no_la_cambia_la_concentracion(anonimo, visual, operador):
+    primero = enviar(anonimo, lat=-3.9820, lon=-79.1880, categoria="bache", participante_id=PREFIJO + "op0")
+    assert operador.patch("/api/v1/incidencias/" + str(primero), json={"prioridad": "baja", "nota": "Revisado en sitio"},
+                          headers={"x-mcs": "1"}).status_code == 200
+    for k, tipo in enumerate(["basura", "agua", "veredas", "transito", "luminaria_danada", "otro"]):
+        enviar(anonimo, lat=-3.9820 + 0.0002 * (k + 1), lon=-79.1880, categoria=tipo, descripcion="problema de prueba en la zona",
+               participante_id=PREFIJO + "op" + str(k + 1))
     assert leer(visual, primero)["prioridad"] == "baja"
-    enviar(anonimo, lat=-3.98052, lon=-79.2060, categoria="veredas", gravedad=3, participante_id=PREFIJO + "peligro")
-    assert leer(visual, primero)["prioridad"] == "alta"
 
 
 def test_valores_de_contexto_fuera_de_rango_se_rechazan(anonimo):

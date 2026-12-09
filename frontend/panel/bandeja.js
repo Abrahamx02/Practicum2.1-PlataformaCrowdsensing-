@@ -17,7 +17,7 @@ export async function pintarBandeja() {
   const resumen = el("div", { class: "kpis" }, el("div", { class: "esqueleto" }));
   lista = crearLista({ modo: "atencion", extra: { principales: "true" } });   // un renglon por problema
   raiz.replaceChildren(encabezado("Bandeja de incidencias"),
-    el("p", { class: "sub-titulo", text: "Lo más reciente primero, un renglón por problema: si varias personas reportaron el mismo, se ve una sola vez con sus confirmaciones. Toca un reporte para ver fotos, cambiar su estado o su prioridad. Si no eliges periodo, se muestran los últimos 30 días." }),
+    el("p", { class: "sub-titulo", text: "Lo más reciente primero, un renglón por problema: si varias personas reportaron el mismo, se ve una sola vez con sus confirmaciones. La prioridad sube sola donde se juntan varios reportes abiertos (de cualquier tipo) y en los problemas que confirman varias personas; si la cambias tú, el sistema ya no la toca. Toca un reporte para ver fotos, cambiar su estado o su prioridad. Si no eliges periodo, se muestran los últimos 30 días." }),
     resumen, barraDeFiltros(["texto", "periodo", "zona", "hora", "categoria", "atencion", "prioridad"]), lista.elemento);
   lista.cargar();
   try {
@@ -25,7 +25,7 @@ export async function pintarBandeja() {
     resumen.replaceChildren(
       tarjetaNumero("Nuevos", r.nuevos, "sin atender todavía", "k-nuevo", () => cambiarFiltros({ atencion: "nuevo", prioridad: "" })),
       tarjetaNumero("En atención", r.en_atencion, "alguien los está viendo", "k-atencion", () => cambiarFiltros({ atencion: "en_atencion", prioridad: "" })),
-      tarjetaNumero("Prioridad alta", r.alta_abiertos, r.peligro_abiertos ? num(r.peligro_abiertos) + " marcados como peligro por vecinos" : "abiertos con prioridad alta", "k-alta", () => cambiarFiltros({ atencion: "nuevo,en_atencion", prioridad: "alta" })),
+      tarjetaNumero("Prioridad alta", r.alta_abiertos, "zonas con muchos reportes o problemas muy confirmados", "k-alta", () => cambiarFiltros({ atencion: "nuevo,en_atencion", prioridad: "alta" })),
       tarjetaNumero("Resueltos", r.resueltos, r.horas_hasta_resolver != null ? "en " + duracionLegible(r.horas_hasta_resolver) + " en promedio" : "en este periodo", "k-resuelto", () => cambiarFiltros({ atencion: "resuelto", prioridad: "" })),
       tarjetaNumero("Últimas 24 h", r.ultimas_24h, "reportes que llegaron", "", () => cambiarFiltros({ periodo: "hoy", atencion: "", prioridad: "" })),
       tarjetaNumero("Total", r.total, (r.confirmaciones ? num(r.confirmaciones) + " confirmaciones de vecinos" : "problemas con estos filtros"), "", () => cambiarFiltros({ atencion: "", prioridad: "" })));

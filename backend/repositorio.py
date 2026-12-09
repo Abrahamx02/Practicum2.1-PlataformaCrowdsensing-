@@ -33,8 +33,24 @@ SELECT_EQUIPO = ("SELECT " + ", ".join("r." + c for c in COLUMNAS_EQUIPO) +
                  ", r.participante_id, z.nombre AS zona, " + CONFIRMACIONES + " AS confirmaciones "
                  "FROM reportes r LEFT JOIN zonas z ON z.id = r.zona_id")
 AGRUPAR = CONFIG["incidencias"]
-# prioridad con la que entra un problema nuevo segun lo que indico la persona (el operador la puede cambiar)
-PRIORIDAD_POR_GRAVEDAD = {1: "baja", 2: "media", 3: "alta"}
+# prioridad automatica por concentracion: cuantos reportes abiertos hay cerca (ver "prioridad" en configuracion.json)
+PRIORIDAD = CONFIG["prioridad"]
+ORDEN_PRIORIDAD = {"baja": 0, "media": 1, "alta": 2}
+SIN_CAMBIO_MANUAL = "NOT EXISTS (SELECT 1 FROM historial_atencion h WHERE h.reporte_id = p.id AND h.usuario_id IS NOT NULL)"
+# reportes abiertos y no descartados a menos de radio_m de p, en dias alrededor de su fecha (incluye al propio p)
+CONCENTRACION = ("(SELECT count(*) FROM reportes o WHERE ST_DWithin(o.ubicacion, p.ubicacion, %(radio)s) "
+                 "AND o.fecha_dispositivo BETWEEN p.fecha_dispositivo - make_interval(days => %(dias)s) "
+                 "AND p.fecha_dispositivo + make_interval(days => %(dias)s) "
+                 "AND o.estado_calidad IS DISTINCT FROM 'descartar' AND o.estado_atencion IN ('nuevo', 'en_atencion'))")
+
+
+def nivel_por_concentracion(n):
+    """Prioridad que corresponde a n reportes abiertos cerca: 1-2 baja, desde media_desde media, desde alta_desde alta."""
+    if n >= PRIORIDAD["alta_desde"]:
+        return "alta"
+    if n >= PRIORIDAD["media_desde"]:
+        return "media"
+    return "baja"
 
 
 # ---------- filtros (zona, tiempo, hora del dia, categoria, estados, area del mapa, texto) ----------
@@ -201,7 +217,7 @@ def guardar_reporte(con, datos, fotos_bytes, recibido_en=None, evaluar=True):
                datos.precision_m, datos.lon, datos.lat, datos.fecha_dispositivo, datos.plataforma,
                datos.navegador, datos.consentimiento, datos.consentimiento_version, recibido_en,
                datos.ubicacion_ajustada, datos.velocidad_ms, datos.gravedad, datos.duracion_s, datos.ajuste_m, datos.canal,
-               datos.version_app, PRIORIDAD_POR_GRAVEDAD.get(datos.gravedad, "media"))
+               datos.version_app, "baja")      # la prioridad la sube despues la concentracion de reportes (_priorizar_por_zona)
     fila = con.execute(sql, valores).fetchone()
     if fila is None:
         existente = con.execute("SELECT id FROM reportes WHERE id_cliente = %s", (datos.id_cliente,)).fetchone()
@@ -245,6 +261,8 @@ def obtener_reporte(con, reporte_id):
     fila["grupo"] = con.cursor(row_factory=dict_row).execute(
         "SELECT id, recibido_en, estado_calidad FROM reportes WHERE principal_id = %s ORDER BY fecha_dispositivo, id LIMIT 200",
         (reporte_id,)).fetchall()
+    fila["concentracion"] = concentracion(con, reporte_id)
+    fila["concentracion_radio_m"] = PRIORIDAD["radio_m"]
     return fila
 
 
@@ -407,23 +425,52 @@ def _sumar_al_principal(cur, reporte_id, principal):
                                   principal["atencion_actualizada_en"], reporte_id))
 
 
-def _subir_prioridad_si_corresponde(cur, principal_id, peligro=False):
-    """Sube a prioridad alta un problema abierto (y todo su grupo) cuando lo confirman varias personas o cuando quien lo
-    confirma indica que es un peligro. Deja una linea en el historial firmada por el sistema."""
+def _subir_prioridad_si_corresponde(cur, principal_id):
+    """Sube a prioridad alta un problema abierto (y todo su grupo) cuando lo confirman varias personas.
+    Deja una linea en el historial firmada por el sistema."""
     minimo = AGRUPAR.get("prioridad_alta_desde_confirmaciones") or 0
+    if not minimo:
+        return
     fila = cur.execute("SELECT r.prioridad, r.estado_atencion, " + CONFIRMACIONES + " AS n FROM reportes r WHERE r.id = %s",
                        (principal_id,)).fetchone()
-    if not fila or fila["prioridad"] == "alta" or fila["estado_atencion"] not in ("nuevo", "en_atencion"):
-        return
-    if minimo and fila["n"] >= minimo:
-        nota = "Automático: " + str(fila["n"]) + " personas más confirmaron el problema"
-    elif peligro:
-        nota = "Automático: una persona que lo confirmó indica que es un peligro"
-    else:
-        return
-    cur.execute("UPDATE reportes SET prioridad = 'alta' WHERE id = %s OR principal_id = %s", (principal_id, principal_id))
+    if fila and fila["n"] >= minimo and fila["prioridad"] != "alta" and fila["estado_atencion"] in ("nuevo", "en_atencion"):
+        _poner_prioridad(cur, principal_id, fila["estado_atencion"], "alta",
+                         "Automático: " + str(fila["n"]) + " personas más confirmaron el problema")
+
+
+def _poner_prioridad(cur, principal_id, estado_atencion, prioridad, nota):
+    cur.execute("UPDATE reportes SET prioridad = %s WHERE id = %s OR principal_id = %s", (prioridad, principal_id, principal_id))
     cur.execute("INSERT INTO historial_atencion (reporte_id, usuario_id, estado_anterior, estado_nuevo, prioridad, nota) "
-                "VALUES (%s, NULL, %s, %s, 'alta', %s)", (principal_id, fila["estado_atencion"], fila["estado_atencion"], nota))
+                "VALUES (%s, NULL, %s, %s, %s, %s)", (principal_id, estado_atencion, estado_atencion, prioridad, nota))
+
+
+def _priorizar_por_zona(cur, reporte_id=None):
+    """Prioridad por concentracion: un problema abierto sube de prioridad cuando a su alrededor (radio_m, dias) se juntan
+    varios reportes abiertos, sean del mismo tipo o de otros. Solo sube, nunca baja sola, y respeta la prioridad que haya
+    puesto una persona del municipio. Con reporte_id revisa los problemas cercanos a ese reporte; sin el, todos."""
+    parametros = {"radio": PRIORIDAD["radio_m"], "dias": PRIORIDAD["dias"], "id": reporte_id}
+    cerca = ("AND ST_DWithin(p.ubicacion, (SELECT ubicacion FROM reportes WHERE id = %(id)s), %(radio)s) " if reporte_id else "")
+    filas = cur.execute(
+        "SELECT p.id, p.prioridad, p.estado_atencion, " + CONCENTRACION + " AS n FROM reportes p "
+        "WHERE p.principal_id IS NULL AND p.estado_atencion IN ('nuevo', 'en_atencion') "
+        "AND p.estado_calidad IS DISTINCT FROM 'descartar' AND " + SIN_CAMBIO_MANUAL + " " + cerca, parametros).fetchall()
+    subidos = 0
+    for f in filas:
+        fila = f if isinstance(f, dict) else dict(zip(("id", "prioridad", "estado_atencion", "n"), f))
+        nuevo = nivel_por_concentracion(fila["n"])
+        if ORDEN_PRIORIDAD[nuevo] > ORDEN_PRIORIDAD[fila["prioridad"]]:
+            _poner_prioridad(cur, fila["id"], fila["estado_atencion"], nuevo,
+                             "Automático: " + str(fila["n"]) + " reportes abiertos a menos de " + str(PRIORIDAD["radio_m"]) +
+                             " m en " + str(PRIORIDAD["dias"]) + " días")
+            subidos += 1
+    return subidos
+
+
+def concentracion(con, reporte_id):
+    """Cuantos reportes abiertos hay alrededor de un reporte (lo que usa la prioridad automatica)."""
+    fila = con.execute("SELECT " + CONCENTRACION + " FROM reportes p WHERE p.id = %(id)s",
+                       {"radio": PRIORIDAD["radio_m"], "dias": PRIORIDAD["dias"], "id": reporte_id}).fetchone()
+    return fila[0] if fila else 0
 
 
 def _evaluar_uno(cur, reporte_id):
@@ -469,7 +516,9 @@ def _evaluar_uno(cur, reporte_id):
     if evaluacion["estado"] == "descartar" and principal is None and _tiene_confirmaciones(cur, reporte_id):
         promover_confirmacion(cur, reporte_id)    # un principal descartado cede el problema a su confirmacion valida
     if confirma == "otra_persona" and evaluacion["estado"] != "descartar":
-        _subir_prioridad_si_corresponde(cur, principal["id"], peligro=fila.get("gravedad") == 3)
+        _subir_prioridad_si_corresponde(cur, principal["id"])
+    if evaluacion["estado"] != "descartar":
+        _priorizar_por_zona(cur, reporte_id)
     return evaluacion
 
 
@@ -560,6 +609,7 @@ def recalcular_calidad(con, solo_pendientes=False):
                                           "atencion_actualizada_en")})
     # prioridad automatica para los problemas con muchas confirmaciones que nadie del municipio ha tocado todavia
     minimo = AGRUPAR.get("prioridad_alta_desde_confirmaciones") or 0
+    _priorizar_por_zona(con.cursor(row_factory=dict_row))    # y por concentracion de reportes en la zona
     if minimo:
         subidos = con.execute(
             "UPDATE reportes r SET prioridad = 'alta' WHERE r.principal_id IS NULL AND r.estado_atencion IN ('nuevo', 'en_atencion') "

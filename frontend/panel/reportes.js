@@ -6,6 +6,12 @@ import { $, NOMBRE_ATENCION, NOMBRE_DIMENSION, NOMBRE_PRIORIDAD, aviso, colorDeN
 
 export const ganchos = { irAlMapa: null, alCambiar: null };
 const NOMBRE_GRAVEDAD = { 1: "Molesta", 2: "Dificulta el paso", 3: "Es un peligro" };
+// los textos de gravedad pueden ser propios de cada tipo de problema (configuracion.json); el valor es siempre 1, 2 o 3
+function nombreGravedad(categoria, valor) {
+  const c = (estado.config.categorias || []).find((x) => x.id === categoria);
+  const n = ((c && c.gravedad) || estado.config.gravedad || []).find((g) => g.id === valor);
+  return n ? n.nombre : NOMBRE_GRAVEDAD[valor];
+}
 const CANAL = { web: "navegador", pwa: "app instalada desde el navegador", app: "app de Android/iOS" };
 const puede = (permiso) => estado.perfil && estado.perfil.permisos.includes(permiso);
 
@@ -174,8 +180,10 @@ function pintarHoja(r) {
       el("div", { class: "fila-pildoras" }, pildoraAtencion(r.estado_atencion), pildora(r.estado_calidad, r.puntaje_calidad),
         r.revisado ? el("span", { class: "etiqueta-chica", text: "Calidad decidida a mano" }) : null,
         el("span", { class: "etiqueta-chica prioridad-" + r.prioridad, text: "Prioridad " + NOMBRE_PRIORIDAD[r.prioridad].toLowerCase() }),
-        r.gravedad ? el("span", { class: "nivel-pildora nivel-" + r.gravedad, text: "Según quien reporta: " + NOMBRE_GRAVEDAD[r.gravedad].toLowerCase() }) : null),
+        r.gravedad ? el("span", { class: "nivel-pildora nivel-" + r.gravedad, text: "Según quien reporta: " + nombreGravedad(r.categoria, r.gravedad).toLowerCase() }) : null),
       el("p", { class: "descripcion-reporte", text: r.descripcion || "Sin descripción." }),
+      r.concentracion > 1 ? el("p", { class: "paso-ayuda nota", text: "En la zona: " + r.concentracion + " reportes abiertos a menos de " + r.concentracion_radio_m +
+        " m (de cualquier tipo). La prioridad automática sube cuando se concentran reportes." }) : null,
       mismoProblema(r),
       controlesDeAtencion(r),
       historial(r),

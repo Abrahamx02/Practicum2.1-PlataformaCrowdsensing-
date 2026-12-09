@@ -18,7 +18,7 @@
 | zona | texto | automático |  | Zona (sector o barrio) que contiene la ubicación; vacío si queda fuera de todas |
 | ubicacion_ajustada | verdadero/falso | no |  | El participante movió el pin en el mapa |
 | velocidad_ms | decimal | no | 0 a 400 | Velocidad del celular al capturar (m/s) |
-| gravedad | entero | sí en la app (no en CSV) | 1, 2 o 3 | Lo que percibe la persona: 1 molesta, 2 dificulta el paso o el uso, 3 es un peligro. Define la prioridad inicial |
+| gravedad | entero | sí en la app (no en CSV) | 1, 2 o 3 | Qué tan grave lo ve la persona, de 1 (leve) a 3 (peligro); los textos que ve cambian según el tipo de problema. Dato para investigar: no decide la prioridad |
 | duracion_s | entero | automático | 0 a 86 400 | Segundos entre elegir el tipo de problema y enviar (facilidad de uso) |
 | ajuste_m | decimal | automático | 0 o más | Metros que la persona movió el pin respecto del GPS (0 si no lo movió) |
 | canal | texto | automático | web, pwa, app | Desde dónde llegó: navegador, app instalada desde el navegador (PWA) o app de Android/iOS |
@@ -28,7 +28,7 @@
 | motivo_calidad | texto | calculado |  | Por qué no quedó en «aceptar» (vacío si todo está bien) |
 | revisado | verdadero/falso | calculado |  | Una persona del equipo decidió el estado a mano |
 | estado_atencion | texto | municipio | nuevo, en_atencion, resuelto, no_procede | Seguimiento de la incidencia por el operador municipal |
-| prioridad | texto | municipio | baja, media, alta | Prioridad de atención asignada por el operador |
+| prioridad | texto | municipio | baja, media, alta | Prioridad de atención. La pone el sistema según cuántos reportes abiertos hay cerca (y las confirmaciones) hasta que el operador la cambia |
 | atencion_actualizada_en | fecha-hora UTC | municipio |  | Último cambio de estado o prioridad |
 | principal_id | entero | automático | id de otro reporte o vacío | Si no está vacío, este reporte es del mismo problema que el reporte principal indicado (otra persona lo confirmó o la misma lo repitió). El dataset depurado trae solo los principales |
 | confirmaciones | entero | automático | 0 o más | Cuántas personas distintas, además de quien lo reportó primero, confirmaron el problema con un reporte válido (solo en los principales) |
