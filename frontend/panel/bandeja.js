@@ -36,7 +36,7 @@ export async function pintarBandeja() {
 export async function pintarInforme() {
   const raiz = $("vista-informe");
   const cuerpo = el("div", { class: "informe tarjeta" }, el("div", { class: "esqueleto" }));
-  const imprimir = el("button", { type: "button", class: "boton boton-primario", onclick: () => window.print() }, icono("imprimir"), "Imprimir o guardar PDF");
+  const imprimir = el("button", { type: "button", class: "boton boton-primario", onclick: () => window.print() }, icono("imprimir"), "Imprimir / PDF");
   const csv = el("button", { type: "button", class: "boton boton-secundario", onclick: () => conCarga(csv, async () => {
     try { await bajar("/incidencias/informe.csv?" + parametros({}, { texto: false }).toString(), "informe_incidencias.csv"); } catch (e) { aviso(e.message, "error"); }
   }) }, icono("descargar"), "Descargar CSV");

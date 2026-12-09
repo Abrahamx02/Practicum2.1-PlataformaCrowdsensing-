@@ -39,20 +39,56 @@ export function aviso(texto, tipo = "ok") {
   setTimeout(() => nota.remove(), 4300);
 }
 
-// pregunta de confirmacion con el mismo estilo del sistema; devuelve true o false
+// pregunta de confirmacion con el mismo estilo del sistema; devuelve true o false.
+// Se resuelve al cerrarse la ventana por cualquier camino (botones, X, Esc o tocar fuera): solo "Confirmar" da true.
 export function confirmar({ titulo, texto, boton = "Confirmar", peligro = false }) {
   let dialogo = $("dialogo");
   if (!dialogo) { dialogo = el("dialog", { class: "dialogo", id: "dialogo" }); document.body.append(dialogo); }
   return new Promise((resolver) => {
-    const cerrar = (valor) => { dialogo.close(); resolver(valor); };
+    dialogo.returnValue = "";
     dialogo.replaceChildren(el("div", { class: "dialogo-caja" },
       el("h2", { text: titulo }), el("p", { class: "paso-ayuda", text: texto }),
       el("div", { class: "acciones" },
-        el("button", { type: "button", class: "boton boton-secundario", text: "Cancelar", onclick: () => cerrar(false) }),
-        el("button", { type: "button", class: "boton " + (peligro ? "boton-peligro" : "boton-primario"), text: boton, onclick: () => cerrar(true) }))));
-    dialogo.addEventListener("cancel", () => resolver(false), { once: true });
+        el("button", { type: "button", class: "boton boton-secundario", text: "Cancelar", onclick: () => dialogo.close("no") }),
+        el("button", { type: "button", class: "boton " + (peligro ? "boton-peligro" : "boton-primario"), text: boton, onclick: () => dialogo.close("si") }))));
+    dialogo.addEventListener("close", () => resolver(dialogo.returnValue === "si"), { once: true });
     dialogo.showModal();
   });
+}
+
+// Todas las ventanas (dialog) se pueden cerrar igual en cualquier pantalla: con una X arriba a la derecha, con Esc y
+// tocando fuera. Se agrega aqui una sola vez para no depender de que cada ventana se acuerde. data-fija="" lo evita.
+if (typeof HTMLDialogElement !== "undefined" && !HTMLDialogElement.prototype.__urbanica) {
+  const abrir = HTMLDialogElement.prototype.showModal;
+  HTMLDialogElement.prototype.__urbanica = true;
+  const ponerX = (d) => {
+    if ("fija" in d.dataset) return;
+    const caja = d.querySelector(":scope > .dialogo-caja, :scope > .hoja-caja");
+    // si la ventana ya trae su propio boton de cerrar (por ejemplo la hoja del panel), no se agrega otro
+    if (caja && !caja.querySelector(':scope > .cerrar-dialogo') && !caja.querySelector('[aria-label="Cerrar"]')) {
+      caja.prepend(el("button", { type: "button", class: "cerrar-dialogo", "aria-label": "Cerrar", title: "Cerrar", onclick: () => d.close() }, icono("cerrar")));
+    }
+  };
+  HTMLDialogElement.prototype.showModal = function () {
+    if (!("fija" in this.dataset)) {
+      ponerX(this);
+      if (!this.__fuera) {
+        this.__fuera = true;
+        // si el contenido se redibuja con la ventana abierta (por ejemplo al cargar el detalle), la X vuelve a aparecer
+        new MutationObserver(() => { if (this.open) ponerX(this); }).observe(this, { childList: true });
+        // tocar el fondo oscuro cierra (el clic cae en el propio dialog, fuera de su caja)
+        this.addEventListener("click", (e) => {
+          if (e.target !== this || "fija" in this.dataset) return;
+          const r = this.getBoundingClientRect();
+          const dentro = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+          const caja2 = this.firstElementChild && this.firstElementChild.getBoundingClientRect();
+          const enCaja = caja2 && e.clientX >= caja2.left && e.clientX <= caja2.right && e.clientY >= caja2.top && e.clientY <= caja2.bottom;
+          if (!dentro || !enCaja) this.close();
+        });
+      }
+    }
+    return abrir.call(this);
+  };
 }
 
 // los numeros "suben" hasta su valor (da sensacion de panel vivo)
