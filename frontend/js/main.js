@@ -5,26 +5,35 @@ import { reducirFoto } from "./foto.js";
 import { ErrorUbicacion, crearSeguidor } from "./ubicacion.js";
 import { precargarMosaicos } from "./geomapa.js";
 import { crearMinimapa } from "./minimapa.js";
-import { botonTema, el, icono } from "./interfaz.js";
+import { el, icono } from "./interfaz.js";
 import { iniciarTeclado } from "./teclado.js";
 import { iniciarParticipante } from "./participante.js";
-import { crearCodigoParticipante, crearTokenParticipante, crearUuid, dentroDeZona, detectarPlataforma, errorDeContenido, formatearBytes, guardarJson,
-         leerJson, nivelDePrecision } from "./utilidades.js";
+import { VERSION_APP, consentimientoVigente, crearCodigoParticipante, crearTokenParticipante, crearUuid, dentroDeZona, detectarCanal,
+         detectarPlataforma, distanciaM, errorDeContenido, formatearBytes, guardarJson, leerJson, nivelDePrecision } from "./utilidades.js";
 
 const CONFIG_POR_DEFECTO = {
   version: "",
   categorias: [
-    { id: "bache", nombre: "Bache", ayuda: "Hueco o daño en la calzada" },
-    { id: "luminaria_danada", nombre: "Luminaria dañada", ayuda: "Poste o foco que no funciona" },
-    { id: "basura", nombre: "Basura acumulada", ayuda: "Residuos en la vía pública" },
-    { id: "otro", nombre: "Otro", ayuda: "Cualquier otro problema urbano" },
+    { id: "bache", nombre: "Bache o vía dañada", ayuda: "Huecos o asfalto roto" },
+    { id: "luminaria_danada", nombre: "Alumbrado público", ayuda: "Foco apagado o que parpadea" },
+    { id: "basura", nombre: "Basura o escombros", ayuda: "Acumulada en la calle" },
+    { id: "agua", nombre: "Agua y alcantarillado", ayuda: "Fugas o alcantarillas sin tapa" },
+    { id: "veredas", nombre: "Veredas y accesibilidad", ayuda: "Aceras rotas u obstruidas" },
+    { id: "transito", nombre: "Señales y semáforos", ayuda: "Semáforo o señal dañada" },
+    { id: "otro", nombre: "Otro", ayuda: "Cuéntanos qué pasa" },
+  ],
+  gravedad: [
+    { id: 1, nombre: "Molesta", ayuda: "Se puede pasar o usar, pero está mal" },
+    { id: 2, nombre: "Dificulta el paso", ayuda: "Obliga a desviarse o no deja usarlo" },
+    { id: 3, nombre: "Es un peligro", ayuda: "Puede causar un accidente o una lesión" },
   ],
   zona: { lat_min: -4.010, lat_max: -3.975, lon_min: -79.220, lon_max: -79.185 },
   captura: { max_descripcion: 280, min_descripcion_otro: 8, precision_objetivo_m: 20, precision_aceptable_m: 50, espera_gps_s: 15, foto_max_lado_px: 800, foto_calidad: 0.7, max_fotos: 5 },
-  consentimiento: { version: "v3" },
+  consentimiento: { version: "v4" },
 };
 
-const estado = { config: CONFIG_POR_DEFECTO, categoria: null, fotos: [], ubicacion: null, buscando: false, enviando: false, pasoActual: 1 };
+const estado = { config: CONFIG_POR_DEFECTO, categoria: null, gravedad: null, fotos: [], ubicacion: null, buscando: false, enviando: false, pasoActual: 1,
+                 inicio: null };
 const $ = (id) => document.getElementById(id);
 
 // ---------- configuracion (se guarda para poder abrir sin internet) ----------
@@ -74,11 +83,31 @@ function codigoDeParticipante() {
   return codigo;
 }
 
+// ---------- consentimiento: una vez por version del aviso ----------
+const versionAviso = () => estado.config.consentimiento.version;
+const hayConsentimiento = () => consentimientoVigente(leerJson("mcs.consentimiento", null), versionAviso());
+
+function mostrarBienvenida() {
+  const anterior = leerJson("mcs.consentimiento", null);
+  $("bienvenida-sobre").textContent = anterior ? "Actualizamos el aviso de privacidad" : "Proyecto de la UTPL para Loja";
+  $("bienvenida").hidden = false;
+  $("zona-formulario").hidden = true;
+  $("pantalla-exito").hidden = true;
+}
+
+function aceptarBienvenida() {
+  guardarJson("mcs.consentimiento", { version: versionAviso(), fecha: new Date().toISOString() });
+  $("bienvenida").hidden = true;
+  mostrarPaso(1);
+}
+
 // ---------- interfaz general ----------
 function mostrarPaso(numero) {
+  if (!hayConsentimiento()) { mostrarBienvenida(); return; }
   estado.pasoActual = numero;
   for (const n of [1, 2, 3]) $("paso-" + n).hidden = n !== numero;
   $("pantalla-exito").hidden = true;
+  $("bienvenida").hidden = true;
   $("zona-formulario").hidden = false;
   document.querySelectorAll("#progreso li").forEach((li, i) => {
     li.classList.toggle("actual", i + 1 === numero);
@@ -100,6 +129,7 @@ function actualizarRed() {
   const boton = $("estado-red");
   const pendientes = leerPendientes().length;
   const enLinea = navigator.onLine;
+  boton.hidden = enLinea && pendientes === 0;          // solo se muestra cuando hay algo que contar
   boton.classList.toggle("sin-red", !enLinea);
   boton.classList.toggle("pendientes", pendientes > 0);
   if (pendientes > 0) {
@@ -117,7 +147,7 @@ function dibujarCategorias() {
   contenedor.replaceChildren();
   for (const categoria of estado.config.categorias) {
     const etiqueta = document.createElement("label");
-    etiqueta.className = "categoria";
+    etiqueta.className = "categoria c-" + categoria.id + (categoria.id === "otro" ? " ancha" : "");
     const entrada = document.createElement("input");
     entrada.type = "radio";
     entrada.name = "categoria";
@@ -136,17 +166,40 @@ function dibujarCategorias() {
     ayuda.textContent = categoria.ayuda;
     contenido.append(icono, nombre, ayuda);
     entrada.addEventListener("change", () => {
+      const primeraVez = !estado.categoria;
       estado.categoria = categoria.id;
+      if (!estado.inicio) estado.inicio = Date.now();   // para medir cuanto tarda un reporte (facilidad de uso)
       mostrarAlerta("error-paso-1", "");
       if (navigator.vibrate) navigator.vibrate(8);
       actualizarNotasDeContenido();
       ubicacionEnSegundoPlano();   // el GPS empieza a afinar mientras la persona escribe o saca fotos
+      $("detalles").hidden = false;
+      if (primeraVez) requestAnimationFrame(() => $("titulo-gravedad").scrollIntoView({ behavior: "smooth", block: "center" }));
     });
     etiqueta.append(entrada, contenido);
     contenedor.append(etiqueta);
   }
   $("descripcion").maxLength = estado.config.captura.max_descripcion;
   $("contador-max").textContent = String(estado.config.captura.max_descripcion);
+  dibujarGravedad();
+}
+
+// ---------- gravedad: un toque (molesta / dificulta el paso / es un peligro) ----------
+function dibujarGravedad() {
+  const caja = $("gravedad");
+  const niveles = estado.config.gravedad || CONFIG_POR_DEFECTO.gravedad;
+  caja.replaceChildren(...niveles.map((g) => {
+    const entrada = el("input", { type: "radio", name: "gravedad", value: String(g.id), "aria-describedby": "g-ayuda-" + g.id });
+    entrada.checked = estado.gravedad === g.id;
+    entrada.addEventListener("change", () => {
+      estado.gravedad = g.id;
+      mostrarAlerta("error-paso-1", "");
+      $("gravedad").classList.remove("campo-error");
+      if (navigator.vibrate) navigator.vibrate(6);
+    });
+    return el("label", { class: "nivel nivel-" + g.id }, entrada,
+      el("span", { class: "nivel-contenido" }, el("i", { class: "nivel-marca" }), el("strong", { text: g.nombre }), el("small", { id: "g-ayuda-" + g.id, text: g.ayuda })));
+  }));
 }
 
 // ---------- fotos (hasta 5) ----------
@@ -214,6 +267,12 @@ function continuarPaso1() {
     mostrarAlerta("error-paso-1", "Elige el tipo de problema para continuar.");
     return;
   }
+  if (!estado.gravedad) {
+    mostrarAlerta("error-paso-1", "Indica qué tan grave es: ayuda a decidir qué se atiende primero.");
+    $("gravedad").classList.add("campo-error");
+    $("titulo-gravedad").scrollIntoView({ behavior: "smooth", block: "center" });
+    return;
+  }
   const faltaContenido = errorDeContenido(estado.categoria, $("descripcion").value, estado.fotos.length > 0, estado.config.captura.min_descripcion_otro || 8);
   $("descripcion").classList.toggle("campo-error", Boolean(faltaContenido));
   if (faltaContenido) {
@@ -251,13 +310,10 @@ function dibujarEtiquetasUbicacion() {
   const caja = $("etiquetas-ubicacion");
   caja.replaceChildren();
   const punto = estado.ubicacion;
-  if (!punto) { $("coordenadas").textContent = ""; return; }
+  if (!punto) return;
   const dentro = dentroDeZona(punto.lat, punto.lon, estado.config.zona);
-  const zona = document.createElement("span");
-  zona.className = "etiqueta-estado " + (dentro ? "ok" : "aviso");
-  zona.textContent = dentro ? "Dentro de la zona del estudio" : "Fuera de la zona del estudio";
-  caja.append(zona);
-  $("coordenadas").textContent = punto.lat.toFixed(5) + ", " + punto.lon.toFixed(5);
+  caja.append(el("span", { class: "etiqueta-estado " + (dentro ? "ok" : "aviso"), text: dentro ? "Dentro de la zona del estudio" : "Fuera de la zona del estudio" }));
+  if (punto.ajustada) caja.append(el("span", { class: "etiqueta-estado", text: "Punto corregido a mano" }));
 }
 
 function explicarErrorUbicacion(error) {
@@ -364,28 +420,23 @@ function nombreDeCategoria(id) {
   return c ? c.nombre : id;
 }
 
-function fila(titulo, valor) {
-  const dt = document.createElement("dt");
-  dt.textContent = titulo;
-  const dd = document.createElement("dd");
-  if (valor instanceof Node) dd.append(valor); else dd.textContent = valor;
-  return [dt, dd];
-}
-
 async function continuarPaso2() {
   if (!estado.ubicacion) return;
   obtenerSeguidor().detener();   // se usa el mejor punto hasta ahora y se apaga el GPS
   const descripcion = $("descripcion").value.trim();
-  const resumen = $("resumen");
-  resumen.replaceChildren();
-  resumen.append(...fila("Categoría", nombreDeCategoria(estado.categoria)));
-  resumen.append(...fila("Descripción", descripcion || "Sin descripción"));
-  resumen.append(...fila("Ubicación", estado.ubicacion.lat.toFixed(5) + ", " + estado.ubicacion.lon.toFixed(5) +
-                          " (±" + Math.round(estado.ubicacion.precision) + " m)" + (estado.ubicacion.ajustada ? " · corregida a mano" : "")));
-  if (estado.fotos.length) {
-    const tira = el("div", { class: "resumen-fotos" }, ...estado.fotos.map((f, i) => el("img", { src: f.urlVistaPrevia, alt: "Foto " + (i + 1) })));
-    resumen.append(...fila(estado.fotos.length === 1 ? "Foto" : estado.fotos.length + " fotos", tira));
-  }
+  const nivel = (estado.config.gravedad || CONFIG_POR_DEFECTO.gravedad).find((g) => g.id === estado.gravedad);
+  const u = estado.ubicacion;
+  const dentro = dentroDeZona(u.lat, u.lon, estado.config.zona);
+  $("resumen").replaceChildren(...[
+    el("div", { class: "resumen-problema" },
+      el("span", { class: "ico-cat grande c-" + estado.categoria }, icono(estado.categoria)),
+      el("div", {}, el("strong", { text: nombreDeCategoria(estado.categoria) }),
+        nivel ? el("span", { class: "nivel-pildora nivel-" + nivel.id, text: nivel.nombre }) : null)),
+    descripcion ? el("p", { class: "resumen-texto", text: "«" + descripcion + "»" }) : null,
+    el("p", { class: "resumen-lugar" }, icono("pin"), el("span", { text: (dentro ? "Ubicación lista" : "Fuera de la zona del estudio") + " · ±" +
+      Math.round(u.precision) + " m" + (u.ajustada ? " · corregida a mano" : "") })),
+    estado.fotos.length ? el("div", { class: "resumen-fotos" }, ...estado.fotos.map((f, i) => el("img", { src: f.urlVistaPrevia, alt: "Foto " + (i + 1) }))) : null,
+  ].filter(Boolean));     // replaceChildren escribiria "null" como texto
   mostrarAlerta("aviso-similar", "");
   mostrarAlerta("error-paso-3", "");
   mostrarPaso(3);
@@ -394,7 +445,8 @@ async function continuarPaso2() {
       const r = await buscarSimilares(estado.ubicacion.lat, estado.ubicacion.lon, estado.categoria);
       if (r.similares > 0) {
         const ya = r.confirmaciones > 0 ? " (" + (r.confirmaciones + 1) + " personas)" : "";
-        mostrarAlerta("aviso-similar", "Este problema ya está reportado a unos " + r.mas_cercano_m + " m de aquí" + ya +
+        const donde = r.mas_cercano_m < 5 ? "en este mismo punto" : "a unos " + r.mas_cercano_m + " m de aquí";
+        mostrarAlerta("aviso-similar", "Este problema ya está reportado " + donde + ya +
                       " y aún no se resuelve. Si es el mismo, envíalo igual: tu reporte lo confirma y ayuda a que se atienda antes.");
       }
     } catch (e) {
@@ -404,6 +456,8 @@ async function continuarPaso2() {
 }
 
 function armarReporte() {
+  const u = estado.ubicacion;
+  const ajuste = u.ajustada && u.gps ? distanciaM(u.gps, u) : 0;
   return {
     id_cliente: crearUuid(),
     participante_id: codigoDeParticipante(),
@@ -416,10 +470,15 @@ function armarReporte() {
     plataforma: detectarPlataforma(navigator.userAgent),
     navegador: navigator.userAgent.slice(0, 150),
     consentimiento: true,
-    consentimiento_version: estado.config.consentimiento.version,
+    consentimiento_version: (leerJson("mcs.consentimiento", null) || {}).version || versionAviso(),
     fotos_base64: estado.fotos.map((f) => f.base64),
     ubicacion_ajustada: Boolean(estado.ubicacion.ajustada),
     velocidad_ms: estado.ubicacion.velocidad ?? null,
+    gravedad: estado.gravedad,
+    duracion_s: estado.inicio ? Math.min(86400, Math.round((Date.now() - estado.inicio) / 1000)) : null,
+    ajuste_m: Math.round(ajuste * 10) / 10,
+    canal: detectarCanal(window),
+    version_app: VERSION_APP,
   };
 }
 
@@ -432,12 +491,11 @@ function mostrarExito(guardadoEnElCelular, id) {
   const pantalla = $("pantalla-exito");
   pantalla.hidden = false;
   pantalla.classList.toggle("guardado", guardadoEnElCelular);
-  $("titulo-exito").textContent = guardadoEnElCelular ? "Guardado en tu celular" : "¡Listo, enviado!";
+  $("titulo-exito").textContent = guardadoEnElCelular ? "Guardado en tu celular" : "¡Gracias, ya llegó!";
   $("exito-texto").textContent = guardadoEnElCelular
     ? "No hay internet ahora. Tu reporte queda guardado y se envía solo cuando vuelva."
-    : "Gracias por ayudar a Loja. Tu reporte es el número " + id + ".";
+    : "Tu reporte #" + id + " ya está en la plataforma. En «Mis reportes» verás cuando lo atiendan.";
   $("exito-icono").firstElementChild.setAttribute("href", guardadoEnElCelular ? "/iconos.svg#i-reloj" : "/iconos.svg#i-check");
-  $("exito-codigo").textContent = codigoDeParticipante();
   $("titulo-exito").focus({ preventScroll: true });
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -445,10 +503,7 @@ function mostrarExito(guardadoEnElCelular, id) {
 async function enviar() {
   if (estado.enviando) return;
   mostrarAlerta("error-paso-3", "");
-  if (!$("consentimiento").checked) {
-    mostrarAlerta("error-paso-3", "Debes aceptar el consentimiento para poder enviar el reporte.");
-    return;
-  }
+  if (!hayConsentimiento()) { mostrarBienvenida(); return; }
   estado.enviando = true;
   const boton = $("boton-enviar");
   boton.disabled = true;
@@ -482,6 +537,8 @@ async function enviar() {
 
 function reiniciarFormulario() {
   estado.categoria = null;
+  estado.gravedad = null;
+  estado.inicio = null;
   estado.ubicacion = null;
   quitarFotos();
   document.querySelectorAll('input[name="categoria"]').forEach((r) => { r.checked = false; });
@@ -489,7 +546,9 @@ function reiniciarFormulario() {
   $("descripcion").classList.remove("campo-error");
   $("contador").textContent = "0";
   actualizarNotasDeContenido();
-  $("consentimiento").checked = false;
+  document.querySelectorAll('input[name="gravedad"]').forEach((r) => { r.checked = false; });
+  $("gravedad").classList.remove("campo-error");
+  $("detalles").hidden = true;
   if (seguidor) seguidor.olvidar();
   minimapa.ocultar();
   dibujarMedidor(null, false);
@@ -514,7 +573,6 @@ const minimapa = crearMinimapa($("minimapa"), (c) => {
   Object.assign(estado.ubicacion, { lat: c.lat, lon: c.lon, ajustada: c.ajustada });
   if (c.ajustada && seguidor) seguidor.detener();   // la persona eligio el punto: el GPS ya no lo mueve
   dibujarEtiquetasUbicacion();
-  if (c.ajustada) $("coordenadas").textContent += " · corregida";
 });
 
 // ---------- pestañas: Reportar / Mis reportes / Ayuda ----------
@@ -532,11 +590,14 @@ let identidadLista = Promise.resolve();
 
 async function iniciar() {
   identidadLista = restaurarIdentidad();   // en paralelo: la pantalla no espera a la red
-  $("boton-tema").replaceWith(botonTema());
   participante = iniciarParticipante({
     config: () => estado.config, codigo: codigoDeParticipante, token: tokenDeParticipante, pendientes: () => leerPendientes().length, irA,
     restaurar: (codigo, token) => { guardarJson("mcs.participante", codigo); guardarJson("mcs.token", token); },
-    olvidarCodigo: () => { try { localStorage.removeItem("mcs.participante"); localStorage.removeItem("mcs.token"); } catch (e) { /* sin permiso */ } borrarCola(); },
+    olvidarCodigo: () => {
+      try { for (const k of ["mcs.participante", "mcs.token", "mcs.consentimiento"]) localStorage.removeItem(k); } catch (e) { /* sin permiso */ }
+      borrarCola();
+      mostrarBienvenida();
+    },
   });
   document.querySelectorAll(".pestanas button").forEach((b) => b.addEventListener("click", () => irA(b.dataset.vista)));
   $("ver-mis").addEventListener("click", () => irA("mis"));
@@ -560,6 +621,8 @@ async function iniciar() {
   $("atras-3").addEventListener("click", () => mostrarPaso(2));
   $("boton-enviar").addEventListener("click", enviar);
   $("otro-reporte").addEventListener("click", () => mostrarPaso(1));
+  $("aceptar-bienvenida").addEventListener("click", aceptarBienvenida);
+  $("ver-privacidad").addEventListener("click", () => { irA("ayuda"); setTimeout(() => { const p = $("caja-privacidad"); if (p) p.scrollIntoView({ behavior: "smooth" }); }, 80); });
   $("estado-red").addEventListener("click", vaciarPendientes);
   window.addEventListener("online", vaciarPendientes);
   // si el servidor estaba dormido o fallo un envio, se reintenta solo cada minuto y al volver a la app
@@ -577,9 +640,11 @@ async function iniciar() {
     navigator.serviceWorker.register("sw.js").catch(() => { /* la app funciona igual sin service worker */ });
   }
 
+  if (hayConsentimiento()) mostrarPaso(1); else mostrarBienvenida();
   await cargarConfiguracion();
   dibujarCategorias();
   dibujarFotos();
+  if (!hayConsentimiento() && !$("zona-formulario").hidden) mostrarBienvenida();   // cambio la version del aviso
   await identidadLista;
   await vaciarPendientes();
 }

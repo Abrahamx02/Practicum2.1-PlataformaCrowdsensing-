@@ -3,8 +3,15 @@
 import { pedir } from "./api.js";
 import { $, aviso, confirmar, el, icono, selectorTema } from "./interfaz.js";
 
-const NOMBRES_ESTADO = { recibido: "Recibido", aceptado: "Aceptado", en_revision: "En revisión", descartado: "Descartado" };
-const NOMBRES_ATENCION = { nuevo: "Pendiente", en_atencion: "En atención", resuelto: "Resuelto", no_procede: "No procede" };
+// Para la persona que reporta se muestra UN solo estado, en palabras simples: primero si el reporte se pudo usar y despues
+// en que va su atencion. (El detalle de calidad es para el equipo.)
+const NOMBRES_ATENCION = { nuevo: "Recibido", en_atencion: "En atención", resuelto: "Resuelto", no_procede: "No procede" };
+function estadoParaPersona(f) {
+  if (f.estado === "descartado") return { clase: "p-descartado", texto: "No se pudo usar" };
+  if (f.estado === "en_revision") return { clase: "p-en_revision", texto: "En revisión" };
+  const atencion = f.atencion || "nuevo";
+  return { clase: "a-" + atencion, texto: NOMBRES_ATENCION[atencion] || "Recibido" };
+}
 const PREGUNTAS = [
   "Me resultó fácil enviar un reporte.",
   "Tuve que pensar mucho para saber qué hacer.",
@@ -46,9 +53,7 @@ export function iniciarParticipante(ctx) {
           el("span", { class: "ico-cat c-" + f.categoria }, icono(f.categoria)),
           el("span", { class: "fila-texto" }, el("strong", { text: (c ? c.nombre : f.categoria) + " · #" + f.id }),
             el("small", { text: f.consejos.length ? f.consejos.join(" ") : hace(f.recibido_en) + (f.fotos ? " · " + f.fotos + (f.fotos === 1 ? " foto" : " fotos") : "") })),
-          el("span", { class: "pildoras-columna" },
-            el("span", { class: "pildora p-" + f.estado }, el("i"), NOMBRES_ESTADO[f.estado]),
-            f.atencion && f.atencion !== "nuevo" ? el("span", { class: "pildora a-" + f.atencion }, el("i"), NOMBRES_ATENCION[f.atencion]) : null)));
+          (() => { const e = estadoParaPersona(f); return el("span", { class: "pildora " + e.clase }, el("i"), e.texto); })()));
       }
     } catch (e) {
       const sinLlave = e.estado === 403;      // codigo de antes de la llave secreta: se activa con el siguiente reporte
@@ -82,9 +87,10 @@ export function iniciarParticipante(ctx) {
     $("vista-ayuda").replaceChildren(
       el("div", { class: "encabezado-vista" }, el("h2", { text: "Ayuda" })),
       el("section", { class: "tarjeta" }, el("h2", { text: "Cómo se reporta" }),
-        el("ol", { class: "pasos-ayuda" }, el("li", { text: "Elige qué problema ves y, si quieres, cuéntalo o agrega hasta 5 fotos." }),
+        el("ol", { class: "pasos-ayuda" }, el("li", { text: "Elige qué problema ves y qué tan grave es. Si quieres, agrega hasta 5 fotos o cuéntalo con tus palabras." }),
           el("li", { text: "La app busca tu ubicación sola desde que eliges el problema. Cuando el círculo se pone verde puedes seguir; si el pin no queda justo, mueve el mapa." }),
-          el("li", { text: "Revisa, acepta y envía. Si no hay internet, se guarda y se manda solo después." }))),
+          el("li", { text: "Revisa y envía. Si no hay internet, se guarda y se manda solo después." }),
+          el("li", { text: "En «Mis reportes» ves si lo recibieron, si lo están atendiendo o si ya se resolvió." }))),
       el("section", { class: "tarjeta" }, el("h2", { text: "Para que tu ubicación sea más exacta" }),
         el("ul", { class: "consejos" }, el("li", { text: "Sal a un lugar abierto: entre edificios y techos el GPS se confunde." }),
           el("li", { text: "Activa la ubicación «precisa» del celular y el GPS (no solo el Wi-Fi)." }),
@@ -94,10 +100,10 @@ export function iniciarParticipante(ctx) {
       el("section", { class: "tarjeta" }, el("h2", { text: "Apariencia" }), el("p", { class: "paso-ayuda", text: "Elige cómo se ve la app." }), selectorTema()),
       el("section", { class: "tarjeta" }, el("h2", { text: "Instalar en tu celular" }),
         el("p", { class: "paso-ayuda", text: "iPhone: toca Compartir y luego «Agregar a pantalla de inicio». Android: menú ⋮ y «Instalar app», o instala la app de Android que te comparta el equipo. Así abre como una app y también guarda tus reportes sin internet." })),
-      el("section", { class: "tarjeta" }, el("h2", { text: "Tu privacidad" }),
+      el("section", { class: "tarjeta", id: "caja-privacidad" }, el("h2", { text: "Tu privacidad" }),
         el("ul", { class: "consejos" },
           el("li", { text: "Para qué: este es un estudio académico de la UTPL sobre problemas urbanos en Loja." }),
-          el("li", { text: "Qué se guarda: tipo de problema, descripción, ubicación y su precisión, fecha y hora, tipo de celular, cómo te movías (velocidad), si moviste el pin, hasta 5 fotos (si las agregas) y un código al azar." }),
+          el("li", { text: "Qué se guarda: tipo de problema y qué tan grave es, descripción, ubicación y su precisión, fecha y hora, tipo de celular, cómo te movías (velocidad), si moviste el pin, cuánto tardaste en reportar, hasta 5 fotos (si las agregas) y un código al azar." }),
           el("li", { text: "Qué NO se guarda: tu nombre, correo, teléfono ni cédula. La ubicación solo se toma mientras haces un reporte, nunca en segundo plano ni con la app cerrada. Una cookie técnica recuerda tu código en este navegador; no hay cookies de publicidad." }),
           el("li", { text: "Quién lo ve: el equipo del proyecto y sus tutoras (para investigar) y el personal autorizado del municipio (para atender el problema), cada uno con su propia cuenta. Nadie ve tu código. Participan personas de 18 años o más." }),
           el("li", { text: "Puedes retirarte cuando quieras y se borra todo lo tuyo." })),

@@ -10,9 +10,14 @@
     raiz.dataset.tema = final;
     raiz.dataset.modo = modo;
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", final === "oscuro" ? "#08090a" : "#f2f3f0");
+    if (meta) meta.setAttribute("content", final === "oscuro" ? "#0b1517" : "#f5f3ec");
     document.dispatchEvent(new CustomEvent("mcs-tema"));
   }
+  // modo liviano en celulares con poca memoria o pocos nucleos: sin animaciones ni sombras (ver estilo.css)
+  try {
+    var memoria = navigator.deviceMemory, nucleos = navigator.hardwareConcurrency;
+    if ((memoria && memoria <= 2) || (nucleos && nucleos <= 2)) raiz.dataset.ligero = "";
+  } catch (e) { /* navegador viejo */ }
   window.MCS_TEMA = { modo: guardado, fijar: function (modo) { try { localStorage.setItem(clave, modo); } catch (e) { /* sin permiso */ } aplicar(); } };
   sistema.addEventListener("change", function () { if (guardado() === "auto") aplicar(); });
   aplicar();

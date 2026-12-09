@@ -89,3 +89,28 @@ export function errorDeContenido(categoria, descripcion, hayFoto, minimo) {
   if (categoria !== "otro" || hayFoto || (descripcion || "").trim().length >= minimo) return "";
   return "En «Otro» cuéntanos qué pasa (mínimo " + minimo + " letras) o agrega una foto.";
 }
+
+// Version de esta app (va en cada reporte para separar datos de versiones distintas). Se cambia al publicar una version.
+export const VERSION_APP = "5.2.0";
+
+// Distancia en metros entre dos puntos (haversine). Sirve para saber cuanto movio la persona el pin respecto del GPS.
+export function distanciaM(a, b) {
+  const rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad, dLon = (b.lon - a.lon) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+// Desde donde se usa la app: "app" (Android/iOS con Capacitor), "pwa" (instalada desde el navegador) o "web"
+export function detectarCanal(ventana) {
+  try {
+    if (ventana.Capacitor && ventana.Capacitor.isNativePlatform && ventana.Capacitor.isNativePlatform()) return "app";
+    if ((ventana.matchMedia && ventana.matchMedia("(display-mode: standalone)").matches) || ventana.navigator.standalone === true) return "pwa";
+  } catch (e) { /* navegador sin estas funciones */ }
+  return "web";
+}
+
+// El consentimiento se da una vez por version del aviso. Devuelve true si el guardado corresponde a la version vigente.
+export function consentimientoVigente(guardado, version) {
+  return Boolean(guardado && typeof guardado === "object" && guardado.version === version);
+}
