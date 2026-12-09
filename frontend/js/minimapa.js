@@ -12,7 +12,7 @@ export function crearMinimapa(contenedor, alCambiar) {
   const capaMosaicos = el("div", { class: "mini-mosaicos" });
   const circulo = el("div", { class: "mini-circulo" });
   const aviso = el("div", { class: "mini-aviso", text: "Mueve el mapa si el pin no está justo donde estás." });
-  const volver = el("button", { type: "button", class: "boton-vidrio", "aria-label": "Volver a mi ubicación GPS", hidden: true, onclick: () => { vista.lon = gps.lon; vista.lat = gps.lat; avisar(false); dibujar(); } }, icono("centrar"));
+  const volver = el("button", { type: "button", class: "boton-vidrio", "aria-label": "Volver a mi ubicación GPS", hidden: true, onclick: () => { vista.lon = gps.lon; vista.lat = gps.lat; avisar(false); dibujar(); alCambiar({ lat: gps.lat, lon: gps.lon, ajustada: false }); } }, icono("centrar"));
   contenedor.replaceChildren(capaMosaicos, el("div", { class: "mini-capa" }, circulo),
     el("div", { class: "mini-pin" }, icono("pin")),
     el("div", { class: "mini-controles" },

@@ -172,6 +172,7 @@ function dibujarCategorias() {
       mostrarAlerta("error-paso-1", "");
       if (navigator.vibrate) navigator.vibrate(8);
       actualizarNotasDeContenido();
+      dibujarGravedad();           // los textos de gravedad dependen del tipo de problema
       ubicacionEnSegundoPlano();   // el GPS empieza a afinar mientras la persona escribe o saca fotos
       $("detalles").hidden = false;
       if (primeraVez) requestAnimationFrame(() => $("titulo-gravedad").scrollIntoView({ behavior: "smooth", block: "center" }));
@@ -185,9 +186,18 @@ function dibujarCategorias() {
 }
 
 // ---------- gravedad: un toque (molesta / dificulta el paso / es un peligro) ----------
+// Los textos cambian segun el tipo de problema (un bache "grande" no es lo mismo que una calle "a oscuras"); el valor
+// guardado es siempre 1, 2 o 3, para poder comparar entre tipos.
+function nivelesDeGravedad(categoria) {
+  const c = estado.config.categorias.find((x) => x.id === categoria);
+  return (c && c.gravedad) || estado.config.gravedad || CONFIG_POR_DEFECTO.gravedad;
+}
+const gravedadObligatoria = () => estado.config.captura.gravedad_obligatoria !== false;
+
 function dibujarGravedad() {
   const caja = $("gravedad");
-  const niveles = estado.config.gravedad || CONFIG_POR_DEFECTO.gravedad;
+  const niveles = nivelesDeGravedad(estado.categoria);
+  $("gravedad-nota").textContent = gravedadObligatoria() ? "" : "(opcional)";
   caja.replaceChildren(...niveles.map((g) => {
     const entrada = el("input", { type: "radio", name: "gravedad", value: String(g.id), "aria-describedby": "g-ayuda-" + g.id });
     entrada.checked = estado.gravedad === g.id;
@@ -207,7 +217,7 @@ const maxFotos = () => estado.config.captura.max_fotos || 5;
 
 function dibujarFotos() {
   const caja = $("fotos");
-  const boton = $("boton-foto");
+  const boton = $("boton-camara");
   caja.querySelectorAll(".foto-mini").forEach((n) => n.remove());
   estado.fotos.forEach((foto, i) => {
     const mini = el("div", { class: "foto-mini" },
@@ -217,7 +227,10 @@ function dibujarFotos() {
     caja.insertBefore(mini, boton);
   });
   $("fotos-cuenta").textContent = estado.fotos.length + " de " + maxFotos();
-  boton.hidden = estado.fotos.length >= maxFotos();
+  const lleno = estado.fotos.length >= maxFotos();
+  $("boton-foto").hidden = lleno;
+  // la camara solo en pantallas tactiles: en un computador "capture" no hace nada y seria un boton repetido
+  boton.hidden = lleno || !(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
 }
 
 async function elegirFoto(evento) {
@@ -227,7 +240,7 @@ async function elegirFoto(evento) {
   mostrarAlerta("error-paso-1", "");
   const libres = maxFotos() - estado.fotos.length;
   if (archivos.length > libres) mostrarAlerta("error-paso-1", "Solo caben " + maxFotos() + " fotos por reporte; se agregaron las primeras " + libres + ".");
-  const boton = $("boton-foto");
+  const boton = evento.target.id === "camara-foto" ? $("boton-camara") : $("boton-foto");
   boton.classList.add("cargando");
   for (const archivo of archivos.slice(0, Math.max(0, libres))) {
     try {
@@ -267,8 +280,8 @@ function continuarPaso1() {
     mostrarAlerta("error-paso-1", "Elige el tipo de problema para continuar.");
     return;
   }
-  if (!estado.gravedad) {
-    mostrarAlerta("error-paso-1", "Indica qué tan grave es: ayuda a decidir qué se atiende primero.");
+  if (!estado.gravedad && gravedadObligatoria()) {
+    mostrarAlerta("error-paso-1", "Indica qué tan grave es: es un toque y ayuda a entender el problema.");
     $("gravedad").classList.add("campo-error");
     $("titulo-gravedad").scrollIntoView({ behavior: "smooth", block: "center" });
     return;
@@ -352,7 +365,10 @@ function ubicacionEnSegundoPlano() {
 function entrarAlPaso2() {
   const s = obtenerSeguidor(), e = s.estado();
   if (!estado.ubicacion || !estado.ubicacion.ajustada) {
-    if (!e.buscando && (!e.mejor || s.necesitaActualizar())) s.iniciar();
+    // si el GPS se detuvo con poca precision (por ejemplo, porque la persona estaba bajo techo al escribir), se le da otra
+    // oportunidad sola al llegar a este paso, sin que tenga que tocar nada; se conserva el mejor punto que ya habia
+    const pobre = e.mejor && e.mejor.precision > estado.config.captura.precision_objetivo_m;
+    if (!e.buscando && (!e.mejor || s.necesitaActualizar() || pobre)) s.iniciar();
   }
   pintarUbicacion(s.estado());
 }
@@ -366,12 +382,15 @@ function alCambiarUbicacion(e) {
   if (estado.pasoActual === 2 && !$("paso-2").hidden) pintarUbicacion(e);
 }
 
+// El boton de abajo del mapa solo aparece cuando sirve de algo: si el GPS fallo o si termino de buscar con una precision
+// peor que la objetivo (por ejemplo bajo techo). Mientras busca o si la ubicacion ya es buena, no se muestra.
 function pintarUbicacion(e) {
   const boton = $("boton-ubicacion");
-  const aceptable = estado.config.captura.precision_aceptable_m;
+  const { precision_objetivo_m: objetivo, precision_aceptable_m: aceptable } = estado.config.captura;
   const punto = estado.ubicacion;
-  boton.classList.toggle("cargando", e.buscando && !punto);
-  boton.disabled = e.buscando;
+  const textoBoton = (t) => { boton.lastChild.textContent = " " + t; };
+  boton.classList.remove("cargando");
+  boton.disabled = false;
   if (!punto) {
     minimapa.ocultar();
     dibujarMedidor(null, e.buscando);
@@ -380,10 +399,12 @@ function pintarUbicacion(e) {
     if (e.error) {
       $("mensaje-ubicacion").className = "alerta error";
       mostrarAlerta("mensaje-ubicacion", explicarErrorUbicacion(e.error));
-      boton.lastChild.textContent = " Intentar de nuevo";
+      textoBoton("Intentar de nuevo");
+      boton.hidden = false;
     } else {
       mostrarAlerta("mensaje-ubicacion", "");
-      boton.lastChild.textContent = e.buscando ? " Buscando tu ubicación…" : " Ver dónde estoy";
+      textoBoton("Buscar mi ubicación");
+      boton.hidden = e.buscando;
     }
     return;
   }
@@ -393,25 +414,34 @@ function pintarUbicacion(e) {
   // se puede seguir apenas la precision es aceptable, o cuando el GPS ya no puede dar mas
   $("siguiente-2").disabled = e.buscando && punto.precision > aceptable;
   if (e.buscando) {
-    mostrarAlerta("mensaje-ubicacion", punto.precision <= aceptable ? "" : "Afinando la ubicación… unos segundos.");
+    boton.hidden = true;
     $("mensaje-ubicacion").className = "alerta info";
-    boton.lastChild.textContent = " Afinando…";
+    mostrarAlerta("mensaje-ubicacion", punto.precision <= aceptable ? "" : "Afinando la ubicación… unos segundos.");
+    return;
+  }
+  const pobre = punto.precision > objetivo && !punto.ajustada;
+  boton.hidden = !pobre;
+  textoBoton("Buscar de nuevo");
+  if (pobre && punto.precision > aceptable) {
+    $("mensaje-ubicacion").className = "alerta aviso";
+    mostrarAlerta("mensaje-ubicacion", "La ubicación es poco precisa (±" + Math.round(punto.precision) + " m). Sal a un lugar abierto y toca «Buscar de nuevo», o mueve el mapa para poner el pin en su lugar.");
+  } else if (pobre) {
+    $("mensaje-ubicacion").className = "alerta info";
+    mostrarAlerta("mensaje-ubicacion", "Puedes continuar. Si estás bajo techo, sal a un lugar abierto y toca «Buscar de nuevo» para afinarla.");
   } else {
-    if (nivelDePrecision(punto.precision, estado.config.captura).nivel === "baja") {
-      $("mensaje-ubicacion").className = "alerta aviso";
-      mostrarAlerta("mensaje-ubicacion", "La precisión es baja. Puedes mejorarla saliendo a un lugar abierto y tocando “Mejorar precisión”, o continuar así.");
-    } else {
-      mostrarAlerta("mensaje-ubicacion", "");
-    }
-    boton.lastChild.textContent = " Mejorar precisión";
+    mostrarAlerta("mensaje-ubicacion", "");
   }
 }
 
 function buscarUbicacion() {
-  // "Mejorar precision" / "Intentar de nuevo": vuelve a encender el GPS y descarta el ajuste a mano
-  if (estado.ubicacion) estado.ubicacion.ajustada = false;
-  obtenerSeguidor().iniciar();
-  pintarUbicacion(obtenerSeguidor().estado());
+  // "Buscar de nuevo": empieza de cero. Se descarta el punto anterior (la persona pudo haberse movido a un lugar abierto)
+  // y la correccion a mano; si no, el GPS viejo seguiria ganando y el mapa mostraria un punto distinto del que se envia.
+  estado.ubicacion = null;
+  minimapa.ocultar();
+  const s = obtenerSeguidor();
+  s.detener();
+  s.iniciar({ reiniciar: true });
+  pintarUbicacion(s.estado());
 }
 
 // ---------- paso 3: revisar y enviar ----------
@@ -424,7 +454,7 @@ async function continuarPaso2() {
   if (!estado.ubicacion) return;
   obtenerSeguidor().detener();   // se usa el mejor punto hasta ahora y se apaga el GPS
   const descripcion = $("descripcion").value.trim();
-  const nivel = (estado.config.gravedad || CONFIG_POR_DEFECTO.gravedad).find((g) => g.id === estado.gravedad);
+  const nivel = nivelesDeGravedad(estado.categoria).find((g) => g.id === estado.gravedad);
   const u = estado.ubicacion;
   const dentro = dentroDeZona(u.lat, u.lon, estado.config.zona);
   $("resumen").replaceChildren(...[
@@ -554,7 +584,7 @@ function reiniciarFormulario() {
   dibujarMedidor(null, false);
   dibujarEtiquetasUbicacion();
   $("siguiente-2").disabled = true;
-  $("boton-ubicacion").lastChild.textContent = " Ver dónde estoy";
+  $("boton-ubicacion").hidden = true;
   mostrarAlerta("mensaje-ubicacion", "");
 }
 
@@ -613,7 +643,9 @@ async function iniciar() {
     if (e.target.classList.contains("campo-error")) { e.target.classList.remove("campo-error"); mostrarAlerta("error-paso-1", ""); }
   });
   $("boton-foto").addEventListener("click", () => $("archivo-foto").click());
+  $("boton-camara").addEventListener("click", () => $("camara-foto").click());
   $("archivo-foto").addEventListener("change", elegirFoto);
+  $("camara-foto").addEventListener("change", elegirFoto);
   $("siguiente-1").addEventListener("click", continuarPaso1);
   $("boton-ubicacion").addEventListener("click", buscarUbicacion);
   $("atras-2").addEventListener("click", () => mostrarPaso(1));

@@ -383,3 +383,5 @@ body.teclado-abierto main { padding-bottom: calc(var(--teclado) + 24px); }
 .pasos-intro strong { font-size: 1rem; } .pasos-intro span { color: var(--texto-suave); font-size: .86rem; }
 .garantias { list-style: none; margin: 0; padding: 14px; display: grid; gap: 8px; border-radius: 16px; background: var(--info-fondo); font-size: .9rem; }
 .garantias li { display: flex; gap: 10px; align-items: flex-start; } .garantias .icono { color: var(--acento-oscuro); margin-top: 2px; }
+
+#boton-ubicacion { margin-top: 10px; }

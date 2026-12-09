@@ -87,16 +87,21 @@
 
         <div id="detalles" hidden>
           <fieldset class="bloque">
-            <legend class="etiqueta" id="titulo-gravedad">¿Qué tan grave es?</legend>
+            <legend class="etiqueta" id="titulo-gravedad">¿Qué tan grave es? <small id="gravedad-nota"></small></legend>
             <div class="gravedad" id="gravedad"></div>
           </fieldset>
 
           <span class="etiqueta" id="titulo-fotos">Fotos <small id="foto-nota">(opcional, hasta 5)</small></span>
           <div class="fotos" id="fotos" role="group" aria-labelledby="titulo-fotos">
+            <button type="button" class="foto-agregar" id="boton-camara">
+              <svg class="icono"><use href="/iconos.svg#i-camara"/></svg><span>Tomar foto</span>
+            </button>
             <button type="button" class="foto-agregar" id="boton-foto">
-              <svg class="icono"><use href="/iconos.svg#i-foto-mas"/></svg><span>Añadir foto</span><small id="fotos-cuenta">0 de 5</small>
+              <svg class="icono"><use href="/iconos.svg#i-foto-mas"/></svg><span>Galería</span><small id="fotos-cuenta">0 de 5</small>
             </button>
           </div>
+          <!-- capture abre la cámara directamente (en Android 14 el selector de fotos ya no ofrece la cámara) -->
+          <input type="file" id="camara-foto" accept="image/*" capture="environment" hidden>
           <input type="file" id="archivo-foto" accept="image/*" multiple hidden>
           <p class="paso-ayuda nota">Sin caras ni placas de carros en la foto.</p>
 
@@ -122,9 +127,10 @@
           <div class="etiquetas" id="etiquetas-ubicacion"></div>
         </div>
 
-        <div class="minimapa" id="minimapa" hidden></div>
+        <!-- el aviso y el boton van antes del mapa: si la ubicacion es mala, es lo primero que hay que ver -->
         <div class="alerta" id="mensaje-ubicacion" role="status" hidden><svg class="icono"><use href="/iconos.svg#i-info"/></svg><p></p></div>
-        <button type="button" class="boton boton-secundario boton-ancho" id="boton-ubicacion"><svg class="icono"><use href="/iconos.svg#i-pin"/></svg> Ver dónde estoy</button>
+        <button type="button" class="boton boton-secundario boton-ancho" id="boton-ubicacion" hidden><svg class="icono"><use href="/iconos.svg#i-pin"/></svg> Buscar mi ubicación</button>
+        <div class="minimapa" id="minimapa" hidden></div>
 
         <div class="acciones fija">
           <button type="button" class="boton boton-secundario" id="atras-2" aria-label="Atrás"><svg class="icono"><use href="/iconos.svg#i-atras"/></svg></button>
