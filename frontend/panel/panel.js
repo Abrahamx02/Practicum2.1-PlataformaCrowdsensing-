@@ -206,6 +206,8 @@ iniciarTeclado();
 
 (async function inicio() {
   // si la cookie de sesion sigue viva (recargar la pagina), se entra directo
-  try { await entrar(await pedir("/auth/yo", { credentials: "same-origin" })); }
-  catch (e) { mostrarAcceso(); }
+  try {
+    const r = await pedir("/auth/estado", { credentials: "same-origin" });
+    if (r && r.sesion) await entrar(r); else mostrarAcceso();
+  } catch (e) { mostrarAcceso(); }
 })();

@@ -3,7 +3,7 @@
   "info": {
     "title": "Urbánica · API",
     "description": "\nAPI del prototipo de **Mobile Crowdsensing** para analítica urbana en Loja.\n\n- **Participante** (app): sin cuenta; se identifica con la llave secreta de su celular (`token_participante` / `X-Token-Participante`).\n- **Equipo**: cuenta con usuario y contraseña (`POST /api/v1/auth/ingresar`). La sesión viaja en una cookie HttpOnly;\n  los cambios piden además la cabecera `X-MCS: 1`. Roles: **visualizador**, **operador** (municipio) y **administrador**.\n",
-    "version": "6.0.1"
+    "version": "6.0.2"
   },
   "paths": {
     "/api/v1/salud": {
@@ -1075,6 +1075,26 @@
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/estado": {
+      "get": {
+        "tags": [
+          "Cuentas"
+        ],
+        "summary": "Estado De Sesion",
+        "description": "Para abrir el panel: dice si hay una sesion viva sin responder 401 (asi la consola del navegador queda limpia\ncuando todavia no se ha entrado). Usa la misma comprobacion que el resto del panel.",
+        "operationId": "estado_de_sesion_api_v1_auth_estado_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           }

@@ -55,6 +55,19 @@ def yo(usuario=Depends(usuario_actual)):
     return _perfil(usuario)
 
 
+@router.get("/estado")
+def estado_de_sesion(request: Request):
+    """Para abrir el panel: dice si hay una sesion viva sin responder 401 (asi la consola del navegador queda limpia
+    cuando todavia no se ha entrado). Usa la misma comprobacion que el resto del panel."""
+    try:
+        usuario = usuario_actual(request, request.headers.get("authorization"), request.headers.get("x-mcs"))
+    except HTTPException as e:
+        if e.status_code == 429:
+            raise
+        return {"sesion": False}
+    return {"sesion": True, **_perfil(usuario)}
+
+
 @router.post("/clave")
 def cambiar_clave(datos: CambioDeClave, request: Request, respuesta: Response, usuario=Depends(usuario_actual)):
     ip = ip_del_cliente(request)

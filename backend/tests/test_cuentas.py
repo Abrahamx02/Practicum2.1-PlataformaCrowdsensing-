@@ -70,6 +70,11 @@ def test_cambiar_la_clave_cierra_las_otras_sesiones(admin):
     a.post("/api/v1/auth/clave", json={"actual": temporal, "nueva": "Otra frase larga y segura 26"}, headers={"x-mcs": "1"})
     assert a.get("/api/v1/auth/yo").status_code == 200
     assert b.get("/api/v1/auth/yo").status_code == 401
+    # el panel pregunta por la sesion sin recibir 401: la consola del navegador queda limpia
+    assert a.get("/api/v1/auth/estado").json()["sesion"] is True
+    sin = b.get("/api/v1/auth/estado")
+    assert sin.status_code == 200 and sin.json() == {"sesion": False}
+    assert TestClient(app).get("/api/v1/auth/estado").json() == {"sesion": False}
 
 
 def test_salir_anula_la_sesion_aunque_se_guarde_la_cookie():
