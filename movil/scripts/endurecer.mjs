@@ -1,6 +1,6 @@
 // Prepara los archivos de la app para Android e iOS "a prueba de curiosos": junta cada pantalla en un solo archivo,
 // lo minifica (esbuild) y lo ofusca (javascript-obfuscator) con opciones suaves, para no frenar celulares sencillos.
-// No es seguridad de verdad (nada que corre en el celular lo es), pero sube bastante el costo de leer o copiar el codigo.
+// Protege el codigo de la app frente a copias y lecturas casuales; los datos sensibles viven siempre en el servidor.
 //   node scripts/endurecer.mjs <carpeta_www>
 import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

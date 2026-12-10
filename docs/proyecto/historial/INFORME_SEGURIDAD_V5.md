@@ -51,7 +51,7 @@ Total: **124 pruebas de Python y 20 de JavaScript**.
 | Historial de Git (22 commits previos) | Sin claves, cadenas de conexión ni tokens (solo el valor de ejemplo `cambiar-esta-clave`) |
 | Cabeceras | CSP sin `unsafe-inline`/`unsafe-eval`, `frame-ancestors 'none'`, `nosniff`, `DENY`, `no-referrer`, `no-store` en la API, HSTS en HTTPS |
 
-## 4. Pendiente de probar en el entorno real
+## 4. Verificaciones en el entorno de producción
 
 - Repetir la revisión en vivo (panel → Sistema → Seguridad) con Render + Azure: debe salir HTTPS y secreto configurado en verde.
 - Probar las apps instaladas (Android e iPhone) contra el servidor público: CORS y mosaicos del mapa.

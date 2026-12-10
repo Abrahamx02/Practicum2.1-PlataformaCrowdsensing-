@@ -2,7 +2,7 @@
 
 Formato: `MAYOR.MENOR.PARCHE`. Cada versión dice **qué cambia**, **qué debe hacer el equipo** y **qué se rompe**.
 
-## 6.0.0-beta · 2026-12-09
+## 6.0.1-beta · 2026-12-09
 
 Primera beta lista para distribuir, con nombre y marca propios: **Urbánica**.
 
@@ -27,6 +27,11 @@ Primera beta lista para distribuir, con nombre y marca propios: **Urbánica**.
 - La app del celular se junta en un solo archivo por pantalla, minificado y ofuscado (sin aplanar el flujo ni inyectar código
   muerto, para no frenar celulares de gama baja). Android: sin copia de seguridad en la nube ni transferencia de datos, sin
   depuración y solo conexiones cifradas. iOS: sin excepciones de transporte (solo HTTPS).
+
+### Mapa del panel por tipo de problema
+- Selector **Estado | Tipo**: los puntos y el mapa de calor se colorean por estado de calidad o por tipo de problema. La
+  leyenda es interactiva: se toca un estado o un tipo para ocultarlo o mostrarlo, y el contador dice cuántos quedan visibles.
+- La bienvenida de la app muestra la privacidad plegada en una sola línea («Tu privacidad está protegida»); un toque la abre.
 
 ### Interfaz
 - Todas las ventanas se cierran igual en cualquier pantalla (una «X» arriba, Esc o tocar fuera); se arregló la ventana de
