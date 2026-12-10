@@ -2,6 +2,18 @@
 
 Formato: `MAYOR.MENOR.PARCHE`. Cada versión dice **qué cambia**, **qué debe hacer el equipo** y **qué se rompe**.
 
+## 6.0.2-beta · 2026-12-10
+
+Revisión final antes de la entrega.
+
+- Revisión completa: 139 pruebas de Python y 23 de JavaScript; todas las pantallas de la app y del panel en celular, tableta
+  y computador, en modo claro y oscuro, sin desbordes ni errores de JavaScript; app compilada (minificada y ofuscada)
+  probada de punta a punta; pip-audit, bandit y npm audit sin hallazgos.
+- Al abrir el panel sin sesión ya no aparece un error 401 en la consola: la nueva ruta `GET /auth/estado` dice si hay
+  sesión sin rechazar el pedido.
+- La herramienta que genera los íconos de Android e iOS (`@capacitor/assets`) se ejecuta solo durante la compilación,
+  con versión fija, y deja de ser una dependencia del proyecto; así el proyecto queda sin avisos de seguridad en npm.
+
 ## 6.0.1-beta · 2026-12-09
 
 Primera beta lista para distribuir, con nombre y marca propios: **Urbánica**.
