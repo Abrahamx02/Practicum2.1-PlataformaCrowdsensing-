@@ -45,7 +45,7 @@ jobs:
       - name: Crear el proyecto Android
         run: |
           npx cap add android
-          npx --yes @capacitor/assets@4.0.0 generate --android --assetPath recursos --iconBackgroundColor '#0a7a58' --iconBackgroundColorDark '#0a7a58' --splashBackgroundColor '#f2f2f5' --splashBackgroundColorDark '#000000'
+          npx --yes @capacitor/assets@4.0.0 generate --android --assetPath recursos --iconBackgroundColor '#f2b705' --iconBackgroundColorDark '#f2b705' --splashBackgroundColor '#eceff1' --splashBackgroundColorDark '#12171b'
           node scripts/permisos.mjs
           npx cap sync android
       - name: Numero de version de la app
@@ -113,7 +113,7 @@ jobs:
       - name: Crear el proyecto iOS
         run: |
           npx cap add ios
-          npx --yes @capacitor/assets@4.0.0 generate --ios --assetPath recursos --iconBackgroundColor '#0a7a58' --splashBackgroundColor '#f2f2f5' --splashBackgroundColorDark '#000000'
+          npx --yes @capacitor/assets@4.0.0 generate --ios --assetPath recursos --iconBackgroundColor '#f2b705' --splashBackgroundColor '#eceff1' --splashBackgroundColorDark '#12171b'
           node scripts/permisos.mjs
           npx cap sync ios
       - name: Compilar (sin firma)

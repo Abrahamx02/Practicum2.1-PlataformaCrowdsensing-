@@ -9,6 +9,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response
 
 from backend import almacen, cache, paquete, repositorio
+from backend.fotos import revisar_foto
 from backend.base import conexion
 from backend.config import CONFIG
 from backend.esquemas import CambioDeAtencion, Decision
@@ -42,8 +43,15 @@ def resumen(f: Filtros = Depends(filtros_de_consulta), usuario=Depends(requiere(
 
 @router.patch("/incidencias/{reporte_id}")
 def atender(reporte_id: ID, cambio: CambioDeAtencion, request: Request, usuario=Depends(requiere("gestionar_incidencias"))):
+    foto = revisar_foto(cambio.foto_solucion_base64)  # 400/413 si no es un JPEG valido; quita los metadatos
+    if foto is not None and cambio.estado_atencion != "resuelto":
+        raise HTTPException(status_code=422, detail="La foto de la solución va con el estado «Resuelto»")
+    clave_vieja = None
     with conexion() as con:
         fila = repositorio.cambiar_atencion(con, reporte_id, usuario["id"], cambio.estado_atencion, cambio.prioridad, cambio.nota)
+        if fila is not None and foto is not None:
+            clave_vieja = almacen.guardar_solucion(con, fila.get("principal_id") or fila["id"], usuario["id"], foto)
+            fila["foto_solucion"] = True
         if fila is not None:
             repositorio.registrar_evento(con, usuario["rol"], "atender_incidencia",
                                          "reporte " + str(reporte_id) + ": " + fila["estado_atencion"] + ", prioridad " + fila["prioridad"],
@@ -51,8 +59,19 @@ def atender(reporte_id: ID, cambio: CambioDeAtencion, request: Request, usuario=
             fila["historial"] = repositorio.historial(con, reporte_id)
     if fila is None:
         raise HTTPException(status_code=404, detail="No existe ese reporte")
+    almacen.borrar_objetos([clave_vieja])
     cache.olvidar("estadisticas")
     return fila
+
+
+@router.get("/incidencias/{reporte_id}/foto-solucion")
+def foto_solucion(reporte_id: ID, usuario=Depends(requiere("ver_incidencias"))):
+    with conexion() as con:
+        fila = repositorio.foto_de_solucion(con, reporte_id)
+    if fila is None:
+        raise HTTPException(status_code=404, detail="Este problema no tiene foto de la solución")
+    return Response(content=almacen.leer(fila[0], fila[1]), media_type="image/jpeg", headers={
+        "Cache-Control": "private, no-store", "Content-Security-Policy": "default-src 'none'; sandbox"})
 
 
 @router.put("/reportes/{reporte_id}/decision")

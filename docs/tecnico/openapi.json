@@ -3,7 +3,7 @@
   "info": {
     "title": "Urbánica · API",
     "description": "\nAPI del prototipo de **Mobile Crowdsensing** para analítica urbana en Loja.\n\n- **Participante** (app): sin cuenta; se identifica con la llave secreta de su celular (`token_participante` / `X-Token-Participante`).\n- **Equipo**: cuenta con usuario y contraseña (`POST /api/v1/auth/ingresar`). La sesión viaja en una cookie HttpOnly;\n  los cambios piden además la cabecera `X-MCS: 1`. Roles: **visualizador**, **operador** (municipio) y **administrador**.\n",
-    "version": "6.0.2"
+    "version": "6.1.0"
   },
   "paths": {
     "/api/v1/salud": {
@@ -766,6 +766,76 @@
               "maximum": 2147483647,
               "minimum": 1,
               "title": "Foto Id"
+            }
+          },
+          {
+            "name": "participante_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{3,40}$",
+              "title": "Participante Id"
+            }
+          },
+          {
+            "name": "x-token-participante",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{16,128}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Token-Participante"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mis-reportes/{reporte_id}/foto-solucion": {
+      "get": {
+        "tags": [
+          "Participante"
+        ],
+        "summary": "Foto De La Solucion",
+        "description": "La foto que dejo el municipio al resolver el problema, solo para quien lo reporto.",
+        "operationId": "foto_de_la_solucion_api_v1_mis_reportes__reporte_id__foto_solucion_get",
+        "parameters": [
+          {
+            "name": "reporte_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Reporte Id"
             }
           },
           {
@@ -4248,6 +4318,80 @@
         }
       }
     },
+    "/api/v1/incidencias/{reporte_id}/foto-solucion": {
+      "get": {
+        "tags": [
+          "Operador municipal"
+        ],
+        "summary": "Foto Solucion",
+        "operationId": "foto_solucion_api_v1_incidencias__reporte_id__foto_solucion_get",
+        "parameters": [
+          {
+            "name": "reporte_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Reporte Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/reportes/{reporte_id}/decision": {
       "put": {
         "tags": [
@@ -6518,6 +6662,18 @@
             "maxLength": 500,
             "title": "Nota",
             "default": ""
+          },
+          "foto_solucion_base64": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 666766
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Foto Solucion Base64"
           }
         },
         "type": "object",

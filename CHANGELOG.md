@@ -2,6 +2,23 @@
 
 Formato: `MAYOR.MENOR.PARCHE`. Cada versión dice **qué cambia**, **qué debe hacer el equipo** y **qué se rompe**.
 
+## 6.1.0-beta · 2026-12-10
+
+Identidad visual propia y seguimiento completo de cada problema.
+
+- **Nueva identidad visual**, tomada de la señalética vial de la ciudad: amarillo de señal, asfalto y hormigón, sin
+  degradados. La letra es Overpass (licencia OFL), heredera de las letras de las señales de tránsito, alojada en el
+  propio servidor: no se pide nada a terceros. Logo, íconos de Android e iOS y pantallas de inicio regenerados.
+  Las etiquetas pasan de mayúsculas a texto normal.
+- **Resuelto con foto**: al marcar un problema como «Resuelto», el operador puede adjuntar una foto del arreglo. Cada
+  persona que lo reportó la ve en «Mis reportes», dentro de la línea de tiempo: Recibido, En proceso, Resuelto.
+  Rutas nuevas: `GET /incidencias/{id}/foto-solucion` (equipo) y `GET /mis-reportes/{id}/foto-solucion` (solo quien
+  lo reportó, con la llave de su celular). La foto se revisa y se limpia de metadatos igual que las de los reportes.
+- **Apoyar en vez de repetir**: si el problema ya está reportado cerca, la app lo dice («Alguien ya reportó esto…
+  ¿Quieres apoyarlo?») y el botón pasa a «Apoyar este reporte».
+- Qué debe hacer el equipo: nada; la migración `012_foto_de_solucion.sql` se aplica sola al iniciar.
+- Qué se rompe: nada.
+
 ## 6.0.2-beta · 2026-12-10
 
 Revisión final antes de la entrega.

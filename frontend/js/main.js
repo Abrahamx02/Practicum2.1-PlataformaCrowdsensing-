@@ -461,15 +461,17 @@ async function continuarPaso2() {
   mostrarAlerta("aviso-similar", "");
   mostrarAlerta("aviso-zona", "");
   mostrarAlerta("error-paso-3", "");
+  $("boton-enviar").textContent = "Enviar reporte";
   mostrarPaso(3);
   if (navigator.onLine) {
     try {
       const r = await buscarSimilares(estado.ubicacion.lat, estado.ubicacion.lon, estado.categoria);
       if (r.similares > 0) {
-        const ya = r.confirmaciones > 0 ? " (" + (r.confirmaciones + 1) + " personas)" : "";
+        const ya = r.confirmaciones > 0 ? " y ya lo apoyan " + (r.confirmaciones + 1) + " personas" : "";
         const donde = r.mas_cercano_m < 5 ? "en este mismo punto" : "a unos " + r.mas_cercano_m + " m de aquí";
-        mostrarAlerta("aviso-similar", "Este problema ya está reportado " + donde + ya +
-                      " y aún no se resuelve. Si es el mismo, envíalo igual: tu reporte lo confirma y ayuda a que se atienda antes.");
+        mostrarAlerta("aviso-similar", "Alguien ya reportó esto " + donde + ya + ". ¿Quieres apoyarlo? Si es el mismo problema, " +
+                      "tu reporte se suma como apoyo y ayuda a que se atienda antes.");
+        $("boton-enviar").textContent = "Apoyar este reporte";
       } else if (r.zona && r.zona.concurrida) {
         // los umbrales los decide el servidor segun la etapa (piloto o despliegue): la app es la misma
         mostrarAlerta("aviso-zona", "Ya hay muchos reportes en esta zona: " + r.zona.personas + " personas a menos de " + r.zona.radio_m +

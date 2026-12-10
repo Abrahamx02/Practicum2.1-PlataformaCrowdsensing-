@@ -393,6 +393,8 @@ def purgar(pedido: PedidoPurga, request: Request, usuario=Depends(requiere("gest
             raise HTTPException(status_code=409, detail="Primero descarga el archivo de esos datos (debe cubrir hasta esa fecha)")
         claves = [c[0] for c in con.execute("SELECT f.clave_objeto FROM fotos f JOIN reportes r ON r.id = f.reporte_id "
                                             "WHERE r.recibido_en < %s AND f.clave_objeto IS NOT NULL", (pedido.antes_de,)).fetchall()]
+        claves += [c[0] for c in con.execute("SELECT s.clave_objeto FROM fotos_solucion s JOIN reportes r ON r.id = s.reporte_id "
+                                             "WHERE r.recibido_en < %s AND s.clave_objeto IS NOT NULL", (pedido.antes_de,)).fetchall()]
         borrados = con.execute("DELETE FROM reportes WHERE recibido_en < %s", (pedido.antes_de,)).rowcount
         con.execute("DELETE FROM participantes p WHERE NOT EXISTS (SELECT 1 FROM reportes r WHERE r.participante_id = p.id) "
                     "AND NOT EXISTS (SELECT 1 FROM encuestas e WHERE e.participante_id = p.id) AND p.creado_en < %s", (pedido.antes_de,))

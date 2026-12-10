@@ -132,3 +132,29 @@ def test_mapa_devuelve_puntos_o_grupos(anonimo, visual):
     with psycopg.connect(URL) as con:
         grupos = repositorio.mapa(con, repositorio.Filtros(), 12, maximo_puntos=2)
     assert grupos["tipo"] == "grupos" and sum(g["n"] for g in grupos["grupos"]) == grupos["total"]
+
+
+def test_foto_de_la_solucion_la_ven_quienes_reportaron(anonimo, operador, visual):
+    from backend.tests.conftest import PREFIJO, token_de
+    autor, vecino, ajeno = PREFIJO + "sol-a", PREFIJO + "sol-b", PREFIJO + "sol-c"
+    principal = enviar(anonimo, participante_id=autor, lat=-3.99405, lon=-79.20105)
+    confirma = enviar(anonimo, participante_id=vecino, lat=-3.99406, lon=-79.20105)
+    url = "/api/v1/incidencias/" + str(confirma)
+    # la foto solo acompaña al estado resuelto, y tiene que ser un JPEG de verdad
+    assert operador.patch(url, json={"estado_atencion": "en_atencion", "foto_solucion_base64": JPEG_B64}).status_code == 422
+    assert operador.patch(url, json={"estado_atencion": "resuelto", "foto_solucion_base64": "bm8gZXMgdW5hIGZvdG8="}).status_code == 400
+    assert visual.patch(url, json={"estado_atencion": "resuelto", "foto_solucion_base64": JPEG_B64}).status_code == 403
+    r = operador.patch(url, json={"estado_atencion": "resuelto", "nota": "Bacheado", "foto_solucion_base64": JPEG_B64})
+    assert r.status_code == 200 and r.json()["foto_solucion"] is True
+    assert operador.get("/api/v1/incidencias/" + str(principal) + "/foto-solucion").content.startswith(b"\xff\xd8")
+    for codigo, rid in ((autor, principal), (vecino, confirma)):
+        cab = {"x-token-participante": token_de(codigo)}
+        fila = next(f for f in anonimo.get("/api/v1/mis-reportes", params={"participante_id": codigo}, headers=cab).json() if f["id"] == rid)
+        assert fila["atencion"] == "resuelto" and fila["foto_solucion"] is True
+        foto = anonimo.get("/api/v1/mis-reportes/" + str(rid) + "/foto-solucion", params={"participante_id": codigo}, headers=cab)
+        assert foto.status_code == 200 and foto.content.startswith(b"\xff\xd8")
+    # nadie mas la ve: ni otra persona con su propia llave, ni sin llave
+    otra = anonimo.get("/api/v1/mis-reportes/" + str(principal) + "/foto-solucion", params={"participante_id": ajeno},
+                       headers={"x-token-participante": token_de(ajeno)})
+    sin_llave = anonimo.get("/api/v1/mis-reportes/" + str(principal) + "/foto-solucion", params={"participante_id": autor})
+    assert otra.status_code in (403, 404) and sin_llave.status_code == 403

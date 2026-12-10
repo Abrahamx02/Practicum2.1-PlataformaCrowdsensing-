@@ -163,6 +163,11 @@ def retirar_participante(con, participante_id):
     """Borra el participante: en cascada se van sus reportes, fotos, historial y encuesta. Devuelve (reportes, claves_s3)."""
     claves = [f[0] for f in con.execute("SELECT f.clave_objeto FROM fotos f JOIN reportes r ON r.id = f.reporte_id "
                                         "WHERE r.participante_id = %s AND f.clave_objeto IS NOT NULL", (participante_id,)).fetchall()]
+    # la foto de la solucion se pasa al nuevo principal si lo hay (promover_confirmacion); si no, se borra con el reporte
+    claves += [f[0] for f in con.execute("SELECT s.clave_objeto FROM fotos_solucion s JOIN reportes r ON r.id = s.reporte_id "
+                                         "WHERE r.participante_id = %s AND s.clave_objeto IS NOT NULL AND NOT EXISTS "
+                                         "(SELECT 1 FROM reportes c WHERE c.principal_id = r.id AND c.participante_id <> %s)",
+                                         (participante_id, participante_id)).fetchall()]
     n = con.execute("SELECT count(*) FROM reportes WHERE participante_id = %s", (participante_id,)).fetchone()[0]
     # sus problemas que otras personas confirmaron no desaparecen: la confirmacion mas antigua pasa a ser el principal
     for (principal_id,) in con.execute("SELECT DISTINCT r.id FROM reportes r JOIN reportes c ON c.principal_id = r.id "
@@ -258,6 +263,8 @@ def obtener_reporte(con, reporte_id):
     fila = _para_equipo(fila)
     fila["fotos"] = con.cursor(row_factory=dict_row).execute(
         "SELECT id, orden, bytes FROM fotos WHERE reporte_id = %s ORDER BY orden", (reporte_id,)).fetchall()
+    fila["foto_solucion"] = con.execute("SELECT 1 FROM fotos_solucion WHERE reporte_id = coalesce(%s, %s)",
+                                        (fila.get("principal_id"), reporte_id)).fetchone() is not None
     # los reportes que se sumaron a este problema (confirmaciones de otras personas o repetidos)
     fila["grupo"] = con.cursor(row_factory=dict_row).execute(
         "SELECT id, recibido_en, estado_calidad FROM reportes WHERE principal_id = %s ORDER BY fecha_dispositivo, id LIMIT 200",
@@ -726,6 +733,7 @@ def promover_confirmacion(con, principal_id, enlazar_viejo=True):
     cur.execute("UPDATE reportes SET principal_id = NULL WHERE id = %s", (nuevo["id"],))
     cur.execute("UPDATE reportes SET principal_id = %s WHERE principal_id = %s", (nuevo["id"], principal_id))
     cur.execute("UPDATE historial_atencion SET reporte_id = %s WHERE reporte_id = %s", (nuevo["id"], principal_id))
+    cur.execute("UPDATE fotos_solucion SET reporte_id = %s WHERE reporte_id = %s", (nuevo["id"], principal_id))
     if enlazar_viejo:                   # el viejo sigue siendo del mismo problema, ahora como reporte descartado del grupo
         cur.execute("UPDATE reportes SET principal_id = %s WHERE id = %s", (nuevo["id"], principal_id))
     _evaluar_uno(cur, nuevo["id"])     # ya no "confirma otro reporte": se le vuelve a calcular la calidad
@@ -808,9 +816,16 @@ def mis_reportes(con, participante_id, limite=50):
         "SELECT r.id, r.categoria, r.recibido_en, r.fecha_dispositivo, r.estado_calidad, r.motivo_calidad, r.estado_atencion, "
         "r.atencion_actualizada_en, r.num_fotos, r.principal_id, r.descripcion, r.lat, r.lon, r.precision_m, r.ubicacion_ajustada, "
         "coalesce((SELECT array_agg(f.id ORDER BY f.orden) FROM fotos f WHERE f.reporte_id = r.id), '{}') AS fotos_ids, "
+        "EXISTS (SELECT 1 FROM fotos_solucion s WHERE s.reporte_id = coalesce(r.principal_id, r.id)) AS foto_solucion, "
         "(SELECT count(*) FROM reportes o WHERE coalesce(o.principal_id, o.id) = coalesce(r.principal_id, r.id) "
         " AND o.participante_id <> r.participante_id AND o.estado_calidad IS DISTINCT FROM 'descartar')::int AS otras_personas "
         "FROM reportes r WHERE r.participante_id = %s ORDER BY r.id DESC LIMIT %s", (participante_id, limite)).fetchall()
+
+
+def foto_de_solucion(con, reporte_id):
+    """La foto de la solucion del problema al que pertenece ese reporte (vive en el principal)."""
+    return con.execute("SELECT s.datos, s.clave_objeto FROM fotos_solucion s JOIN reportes r ON s.reporte_id = coalesce(r.principal_id, r.id) "
+                       "WHERE r.id = %s", (reporte_id,)).fetchone()
 
 
 def foto_de_participante(con, foto_id, participante_id):

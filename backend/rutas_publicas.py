@@ -202,7 +202,8 @@ def mis_reportes(request: Request, respuesta: Response, participante_id: str = Q
                        "consejos": consejos, "descripcion": f["descripcion"], "fecha": f["fecha_dispositivo"],
                        "atencion_actualizada_en": f["atencion_actualizada_en"], "lat": f["lat"], "lon": f["lon"],
                        "precision_m": f["precision_m"], "ajustada": f["ubicacion_ajustada"], "fotos_ids": f["fotos_ids"],
-                       "otras_personas": f["otras_personas"], "confirma": f["principal_id"] is not None})
+                       "otras_personas": f["otras_personas"], "confirma": f["principal_id"] is not None,
+                       "foto_solucion": f["foto_solucion"]})
     return salida
 
 
@@ -217,6 +218,22 @@ def mi_foto(request: Request, foto_id: int = Path(ge=1, le=2147483647), particip
         fila = repositorio.foto_de_participante(con, foto_id, participante_id)
     if fila is None:
         raise HTTPException(status_code=404, detail="No existe esa foto")
+    return Response(content=almacen.leer(fila[0], fila[1]), media_type="image/jpeg", headers={
+        "Cache-Control": "private, no-store", "Content-Security-Policy": "default-src 'none'; sandbox"})
+
+
+@router.get("/mis-reportes/{reporte_id}/foto-solucion", tags=["Participante"])
+def foto_de_la_solucion(request: Request, reporte_id: int = Path(ge=1, le=2147483647), participante_id: str = Query(pattern=PATRON_CODIGO),
+                        x_token_participante: Optional[str] = Header(default=None, pattern=PATRON_TOKEN)):
+    """La foto que dejo el municipio al resolver el problema, solo para quien lo reporto."""
+    if not limite_consultas.permitir(ip_del_cliente(request)):
+        raise HTTPException(status_code=429, detail="Demasiadas consultas seguidas. Espera un minuto.")
+    with conexion() as con:
+        _exigir_dueno(con, participante_id, x_token_participante)
+        es_suyo = con.execute("SELECT 1 FROM reportes WHERE id = %s AND participante_id = %s", (reporte_id, participante_id)).fetchone()
+        fila = repositorio.foto_de_solucion(con, reporte_id) if es_suyo else None
+    if fila is None:
+        raise HTTPException(status_code=404, detail="No hay foto de la solución")
     return Response(content=almacen.leer(fila[0], fila[1]), media_type="image/jpeg", headers={
         "Cache-Control": "private, no-store", "Content-Security-Policy": "default-src 'none'; sandbox"})
 

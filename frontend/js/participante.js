@@ -93,18 +93,29 @@ export function iniciarParticipante(ctx) {
     return url;
   }
 
+  // la foto que dejo el Municipio al resolverlo (si la dejo)
+  function fotoDeSolucion(f) {
+    const caja = el("figure", { class: "foto-resuelta", text: "Cargando la foto…" });
+    fetch(BASE + "/mis-reportes/" + f.id + "/foto-solucion?participante_id=" + encodeURIComponent(ctx.codigo()), cabecera())
+      .then((r) => { if (!r.ok) throw new Error("foto " + r.status); return r.blob(); })
+      .then((b) => { const url = URL.createObjectURL(b); const img = el("img", { src: url, alt: "Foto del arreglo que dejó el Municipio" });
+        img.onload = () => URL.revokeObjectURL(url); caja.replaceChildren(img, el("figcaption", { text: "Así quedó" })); })
+      .catch(() => { caja.textContent = "No se pudo ver la foto del arreglo."; });
+    return caja;
+  }
+
   function lineaDeTiempo(f) {
     const pasos = [];
-    pasos.push({ hecho: true, titulo: "Lo enviaste", detalle: fechaCompleta(f.recibido_en) });
+    pasos.push({ hecho: true, titulo: "Recibido", detalle: fechaCompleta(f.recibido_en) });
     if (f.estado === "descartado") {
       pasos.push({ hecho: true, titulo: "No se pudo usar", detalle: "" });
       return pasos;
     }
     const a = f.atencion || "nuevo";
     const cuando = f.atencion_actualizada_en ? fechaCompleta(f.atencion_actualizada_en) : "";
-    pasos.push({ hecho: a !== "nuevo", titulo: "El Municipio lo está atendiendo", detalle: a === "en_atencion" ? cuando : "" });
+    pasos.push({ hecho: a !== "nuevo", titulo: "En proceso", detalle: a === "en_atencion" ? "El Municipio lo está atendiendo. " + cuando : "" });
     if (a === "no_procede") pasos.push({ hecho: true, titulo: "No procede", detalle: cuando });
-    else pasos.push({ hecho: a === "resuelto", titulo: "Resuelto", detalle: a === "resuelto" ? cuando : "" });
+    else pasos.push({ hecho: a === "resuelto", titulo: "Resuelto", detalle: a === "resuelto" ? cuando : "", foto: a === "resuelto" && f.foto_solucion });
     return pasos;
   }
 
@@ -133,7 +144,7 @@ export function iniciarParticipante(ctx) {
         tieneLugar ? el("p", { class: "paso-ayuda nota", text: "Precisión del GPS: ±" + Math.round(f.precision_m) + " m" + (f.ajustada ? " · corregiste el punto a mano" : "") }) : null,
         el("h3", { text: "Cómo va" }),
         el("ol", { class: "linea-tiempo" }, ...lineaDeTiempo(f).map((p) => el("li", { class: p.hecho ? "hecho" : "" },
-          el("div", {}, el("strong", { text: p.titulo }), p.detalle ? el("small", { text: p.detalle }) : null)))),
+          el("div", {}, el("strong", { text: p.titulo }), p.detalle ? el("small", { text: p.detalle }) : null, p.foto ? fotoDeSolucion(f) : null)))),
         f.otras_personas > 0 && !f.confirma ? el("div", { class: "alerta ok" }, icono("check"), el("p", { text: (f.otras_personas === 1 ? "Otra persona también lo reportó." : "Otras " + f.otras_personas + " personas también lo reportaron.") + " Eso ayuda a que se atienda antes." })) : null,
         f.consejos.length ? el("div", { class: "alerta" }, icono("alerta"), el("p", { text: f.consejos.join(" ") })) : null),
       el("div", { class: "hoja-acciones" }, el("button", { type: "button", class: "boton boton-primario", text: "Cerrar", onclick: () => hoja.close() }))));

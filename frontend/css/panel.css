@@ -71,13 +71,13 @@
 .resumen-grafico { font-size: .82rem; color: var(--texto-suave); margin-bottom: 10px; }
 .dias { display: flex; align-items: flex-end; gap: 3px; height: 130px; }
 .dia { flex: 1; height: 100%; display: flex; align-items: flex-end; min-width: 4px; }
-.dia i { display: block; width: 100%; border-radius: 5px 5px 2px 2px; background: linear-gradient(180deg, var(--acento-2), var(--acento)); transform-origin: bottom; animation: crece .8s var(--suave) both; }
+.dia i { display: block; width: 100%; border-radius: 5px 5px 2px 2px; background: var(--acento); transform-origin: bottom; animation: crece .8s var(--suave) both; }
 .dia.cero i { height: 3px; background: var(--superficie-2); animation: none; }
 @keyframes crece { from { transform: scaleY(0); } }
 .dias-eje { display: flex; justify-content: space-between; font-size: .74rem; color: var(--texto-suave); margin-top: 6px; }
 .fila-barra { display: grid; grid-template-columns: 7.5rem 1fr 5.5rem; align-items: center; gap: 10px; margin: 9px 0; font-size: .9rem; }
 .fila-barra .pista { height: 10px; background: var(--superficie-2); border-radius: 6px; overflow: hidden; }
-.fila-barra .pista i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, var(--acento), var(--acento-2)); animation: ancho 1s var(--suave) both; }
+.fila-barra .pista i { display: block; height: 100%; border-radius: 6px; background: var(--acento); animation: ancho 1s var(--suave) both; }
 @keyframes ancho { from { width: 0 !important; } }
 .fila-barra .valor { text-align: right; color: var(--texto-suave); font-variant-numeric: tabular-nums; font-size: .82rem; }
 .fila-barra.mini { grid-template-columns: 6.5rem 1fr 3rem; margin: 6px 0; font-size: .84rem; }
@@ -124,7 +124,7 @@
 .chequeo.aviso .marca-chequeo { background: var(--aviso-fondo); color: var(--aviso); } .chequeo.alerta .marca-chequeo, .chequeo.mal .marca-chequeo { background: var(--error-fondo); color: var(--error); }
 .chequeo > div { flex: 1; display: grid; line-height: 1.35; } .chequeo small { color: var(--texto-suave); } .chequeo .ms { color: var(--texto-suave); font-size: .74rem; font-variant-numeric: tabular-nums; }
 .resultado-prueba { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
-.grupo-titulo { font-size: .8rem; text-transform: uppercase; letter-spacing: .07em; color: var(--texto-suave); margin: 14px 0 4px; }
+.grupo-titulo { font-size: .86rem; font-weight: 700; color: var(--texto-suave); margin: 14px 0 4px; }
 .entregable { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 13px 0; border-bottom: 1px solid var(--borde); } .entregable:last-child { border: 0; }
 .entregable strong { font-size: .96rem; } .entregable p { grid-column: 1; color: var(--texto-suave); font-size: .86rem; } .entregable .acciones-fila { grid-column: 2; grid-row: 1 / span 2; display: grid; gap: 6px; justify-items: end; align-content: center; }
 .etiqueta-tipo { font-size: .72rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; white-space: nowrap; } .t-app { background: var(--ok-fondo); color: var(--ok); } .t-mixto { background: var(--info-fondo); color: var(--acento-oscuro); } .t-doc, .t-campo { background: var(--aviso-fondo); color: var(--aviso); }
@@ -170,7 +170,7 @@
 .fila-cuenta-equipo.inactiva { opacity: .55; }
 .columnas { display: flex; align-items: flex-end; gap: 3px; height: 120px; }
 .columnas .col { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; font-size: .62rem; color: var(--texto-suave); }
-.columnas .col i { width: 100%; border-radius: 4px 4px 2px 2px; background: linear-gradient(180deg, var(--acento-2), var(--acento)); animation: crece .7s var(--suave) both; transform-origin: bottom; }
+.columnas .col i { width: 100%; border-radius: 4px 4px 2px 2px; background: var(--acento); animation: crece .7s var(--suave) both; transform-origin: bottom; }
 .columnas .col.cero i { background: var(--superficie-2); }
 .comentario { font-size: .9rem; color: var(--texto-suave); margin-top: 6px; }
 

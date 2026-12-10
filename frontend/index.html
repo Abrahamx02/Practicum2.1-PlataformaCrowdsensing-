@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#f2f2f5">
+  <meta name="theme-color" content="#eceff1">
   <meta name="color-scheme" content="light dark">
   <meta name="description" content="Reporta problemas de la ciudad de Loja desde tu celular: baches, alumbrado, basura y más. Proyecto de investigación de la UTPL.">
   <title>Urbánica · Reporta lo que ves en Loja</title>
@@ -11,6 +11,7 @@
   <link rel="icon" type="image/svg+xml" href="logo-marca.svg">
   <link rel="icon" type="image/png" href="icono-192.png">
   <link rel="apple-touch-icon" href="icono-192.png">
+  <link rel="preload" href="/fuentes/overpass.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/estilo.css">
   <script src="js/tema.js"></script>
   <script type="module" src="js/main.js"></script>
@@ -19,13 +20,12 @@
   <header class="barra">
     <div class="barra-interior">
       <svg class="marca" viewBox="0 0 64 64" aria-hidden="true">
-        <defs><linearGradient id="ug-marca" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1db882"/><stop offset="1" stop-color="#0a7a58"/></linearGradient></defs>
-        <rect width="64" height="64" rx="14.3" fill="url(#ug-marca)"/>
-        <path fill="#fff" d="M15 9.5H25V36.5A7 7 0 0 0 39 36.5V23.5H49V36.5A17 17 0 0 1 15 36.5Z"/><circle class="m-punto" cx="32" cy="19.5" r="4.6" fill="#ffc21a"/>
+        <rect width="64" height="64" rx="14.3" fill="#f2b705"/>
+        <path fill="#1a2229" d="M15 9.5H25V36.5A7 7 0 0 0 39 36.5V23.5H49V36.5A17 17 0 0 1 15 36.5Z"/><circle class="m-punto" cx="32" cy="19.5" r="4.6" fill="#1a2229"/>
       </svg>
       <div class="titulos">
         <strong>Urbánica</strong>
-        <span>Loja · reportes ciudadanos</span>
+        <span>Reportes ciudadanos de Loja</span>
       </div>
       <button type="button" id="estado-red" class="estado-red" aria-live="polite" hidden>
         <span class="punto"></span><span id="estado-red-texto">Sin conexión</span>
@@ -50,7 +50,7 @@
       </ol>
       <!-- La privacidad va plegada para que la primera pantalla se vea limpia; un toque la abre completa -->
       <details class="privacidad-plegable">
-        <summary><svg class="icono"><use href="/iconos.svg#i-escudo"/></svg><span><strong>Tu privacidad está protegida</strong><small>Sin nombre, correo ni teléfono · Ver detalles</small></span></summary>
+        <summary><svg class="icono"><use href="/iconos.svg#i-escudo"/></svg><span><strong>Tu privacidad está protegida</strong><small>Sin nombre, correo ni teléfono. Toca para ver más.</small></span></summary>
         <ul class="garantias">
           <li><svg class="icono"><use href="/iconos.svg#i-escudo"/></svg>Sin tu nombre, correo ni teléfono.</li>
           <li><svg class="icono"><use href="/iconos.svg#i-pin"/></svg>La ubicación solo se toma mientras haces un reporte.</li>

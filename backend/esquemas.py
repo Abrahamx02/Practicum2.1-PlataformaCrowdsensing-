@@ -150,6 +150,8 @@ class CambioDeAtencion(BaseModel):
     estado_atencion: Optional[Literal["nuevo", "en_atencion", "resuelto", "no_procede"]] = None
     prioridad: Optional[Literal["baja", "media", "alta"]] = None
     nota: str = Field(default="", max_length=500)
+    # foto del trabajo terminado (JPEG en base64); solo se acepta si el problema queda resuelto
+    foto_solucion_base64: Optional[str] = Field(default=None, max_length=LARGO_FOTO_B64)
 
     @field_validator("nota")
     @classmethod

@@ -70,6 +70,12 @@ export async function urlDeFoto(id) {
   }
   return fotos.get(id);
 }
+// la foto del trabajo terminado (una por problema); no se guarda en memoria para ver siempre la ultima
+export async function urlDeFotoSolucion(reporteId) {
+  const r = await fetch(BASE + "/incidencias/" + reporteId + "/foto-solucion", { credentials: "same-origin" });
+  if (!r.ok) throw new ErrorApi("No se pudo abrir la foto", r.status, "foto");
+  return URL.createObjectURL(await r.blob());
+}
 export function olvidarFoto(id) { if (fotos.has(id)) URL.revokeObjectURL(fotos.get(id)); fotos.delete(id); }
 
 export function limpiarDatos() {

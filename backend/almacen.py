@@ -45,6 +45,20 @@ def guardar(con, reporte_id, orden, datos):
     return fila[0]
 
 
+def guardar_solucion(con, reporte_id, usuario_id, datos):
+    """Guarda (o reemplaza) la foto de la solucion de un problema. Devuelve la clave externa anterior, para borrarla."""
+    clave = None
+    if usa_s3():
+        clave = "soluciones/" + uuid.uuid4().hex + ".jpg"
+        _s3().put_object(Bucket=config.S3_BUCKET, Key=clave, Body=datos, ContentType="image/jpeg")
+    anterior = con.execute("SELECT clave_objeto FROM fotos_solucion WHERE reporte_id = %s", (reporte_id,)).fetchone()
+    con.execute("INSERT INTO fotos_solucion (reporte_id, usuario_id, bytes, datos, clave_objeto) VALUES (%s, %s, %s, %s, %s) "
+                "ON CONFLICT (reporte_id) DO UPDATE SET usuario_id = EXCLUDED.usuario_id, bytes = EXCLUDED.bytes, "
+                "datos = EXCLUDED.datos, clave_objeto = EXCLUDED.clave_objeto, creada_en = now()",
+                (reporte_id, usuario_id, len(datos), None if clave else datos, clave))
+    return anterior[0] if anterior else None
+
+
 def leer(datos, clave_objeto):
     if datos is not None:
         return bytes(datos)
