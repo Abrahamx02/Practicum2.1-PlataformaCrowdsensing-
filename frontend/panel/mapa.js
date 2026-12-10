@@ -13,5 +13,6 @@ export function crearMapa(opciones = {}) {
     pedir: (bbox, zoom) => api("/mapa-datos?" + parametros({ bbox, zoom, ...(modo === "atencion" ? { principales: "true" } : {}) }).toString()),
     nombres: modo === "atencion" ? NOMBRE_ATENCION : NOMBRE_ESTADO,
     nombreCategoria: (id) => nombreCategoria(estado.config, id),
+    colorPorTipo: true,
   });
 }

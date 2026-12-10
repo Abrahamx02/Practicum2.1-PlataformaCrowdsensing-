@@ -469,3 +469,32 @@ body.teclado-abierto main { padding-bottom: calc(var(--teclado) + 24px); }
 .lista-privacidad { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 10px; }
 .lista-privacidad li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; color: var(--texto-suave); font-size: .9rem; }
 .lista-privacidad .icono { color: var(--acento); margin-top: 2px; }
+
+/* ---- leyenda del mapa: cada elemento se toca para mostrar u ocultar; puntos por tipo de problema ---- */
+.marcador.por-tipo { background: var(--c); }
+.mapa-pie { align-items: center; }
+.mapa-pie .leyenda-mapa { min-width: 0; overflow-x: auto; scrollbar-width: none; gap: 4px; flex-wrap: nowrap; }
+.mapa-pie .leyenda-mapa::-webkit-scrollbar { display: none; }
+.item-leyenda { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 10px; border: 0; border-radius: 999px;
+  background: transparent; color: var(--texto); font: inherit; font-size: .74rem; font-weight: 600; cursor: pointer; white-space: nowrap; transition: opacity .2s, background .2s; }
+.item-leyenda:hover { background: var(--superficie-2); }
+.item-leyenda i { width: 10px; height: 10px; border-radius: 50%; background: var(--c, var(--gris)); }
+.item-leyenda[aria-pressed="false"] { opacity: .42; text-decoration: line-through; }
+.item-leyenda:focus-visible { outline: 3px solid var(--foco); outline-offset: 1px; }
+.segmentos-mapa button { min-height: 34px; padding: 0 12px; font-size: .82rem; }
+
+/* ---- bienvenida: privacidad plegada (una linea limpia; un toque la abre) ---- */
+.privacidad-plegable { border-radius: 18px; background: var(--superficie-2); margin: 4px 0 2px; }
+.privacidad-plegable > summary { color: var(--texto); font-weight: 400; list-style: none; display: flex; align-items: center; gap: 12px; padding: 14px 16px; cursor: pointer; min-height: 56px; }
+.privacidad-plegable > summary::-webkit-details-marker { display: none; }
+.privacidad-plegable > summary::after { content: ""; margin-left: auto; width: 9px; height: 9px; border-right: 2px solid var(--texto-suave); border-bottom: 2px solid var(--texto-suave); transform: rotate(45deg); transition: transform .25s var(--suave); flex: none; }
+.privacidad-plegable[open] > summary::after { transform: rotate(-135deg); }
+.privacidad-plegable > summary > .icono { color: var(--acento); width: 22px; height: 22px; flex: none; }
+.privacidad-plegable > summary span { display: grid; gap: 1px; } .privacidad-plegable > summary small { color: var(--texto-suave); font-size: .8rem; }
+.privacidad-plegable > summary:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; border-radius: 18px; }
+.privacidad-plegable[open] { padding-bottom: 12px; }
+.privacidad-plegable .garantias { margin: 0 12px 10px; background: var(--superficie); }
+.privacidad-plegable .aviso-completo { margin: 0 16px; padding-left: 18px; display: grid; gap: 8px; font-size: .86rem; color: var(--texto-suave); }
+.privacidad-plegable > .nota { margin: 10px 16px 0; }
+@media (min-width: 900px) { .mapa-pie .leyenda-mapa { flex-wrap: wrap; } .mapa-pie .atribucion { flex: none; } .mapa-controles { bottom: 76px; } }
+@media (max-width: 899px) { .mapa-pie .leyenda-mapa { -webkit-mask-image: linear-gradient(to right, #000 82%, transparent); mask-image: linear-gradient(to right, #000 82%, transparent); padding-right: 24px; } }

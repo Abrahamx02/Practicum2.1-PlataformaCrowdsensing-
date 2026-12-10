@@ -20,6 +20,13 @@ export function crearMapaBase(opciones = {}) {
   const vista = { z: 14, lon: -79.2, lat: -3.99, w: 0, h: 0 };
   const mosaicos = new Map(), marcas = new Map(), punteros = new Map();
   let activo = false, ajustado = false, calor = false, verZonas = true, datos = { tipo: "puntos", puntos: [], total: 0 };
+  // Colorear puntos y calor por estado (calidad o atencion) o por tipo de problema; cada elemento de la leyenda se toca
+  // para mostrarlo u ocultarlo (tambien en el calor). Asi cualquiera controla el mapa sin menus ni filtros escondidos.
+  const porTipoPosible = opciones.colorPorTipo === true && opciones.datos !== false;
+  let colorPor = "estado";
+  const ocultos = new Set();
+  const categorias = () => (ctx().config && ctx().config.categorias) || [];
+  const rgbDe = (hex) => { const h = (hex || "#ff5e30").replace("#", ""); return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)).join(", "); };
   let arrastrado = false, distanciaInicial = 0, ultimaRueda = 0, reloj = null, pedido = 0;
 
   const capaMosaicos = el("div", { class: "capa-mosaicos" });
@@ -31,9 +38,18 @@ export function crearMapaBase(opciones = {}) {
   const cuenta = el("span", { class: "mapa-cuenta" });
   const leyendaEstados = modo === "atencion" ? ["nuevo", "en_atencion", "resuelto", "no_procede"] : ["aceptar", "revisar", "descartar"];
   const nombres = opciones.nombres || {};
+  const leyenda = el("div", { class: "leyenda-mapa", role: "group", "aria-label": "Mostrar u ocultar en el mapa" });
+  const selectorColor = porTipoPosible ? el("div", { class: "segmentos segmentos-mapa", role: "group", "aria-label": "Colorear por" },
+    ...[["estado", "Estado"], ["tipo", "Tipo"]].map(([v, t]) => el("button", { type: "button", "data-color": v, "aria-pressed": String(v === colorPor), text: t,
+      onclick: () => {
+        if (colorPor === v) return;
+        colorPor = v; ocultos.clear();
+        selectorColor.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.color === v)));
+        limpiarMarcas(); pintarLeyenda(); dibujar();
+      } }))) : null;
   const caja = el("div", { class: "mapa" }, capaMosaicos, capaZonas, lienzo, capaMarcas,
     el("div", { class: "mapa-arriba" }, cuenta,
-      el("div", { class: "interruptores" },
+      el("div", { class: "interruptores" }, selectorColor,
         opciones.datos !== false && verCalor ? el("label", { class: "interruptor" }, el("input", { type: "checkbox", onchange: (e) => { calor = e.target.checked; caja.classList.toggle("con-calor", calor); dibujar(); } }), el("span", { text: "Calor" })) : null,
         !opciones.interruptores || opciones.interruptores.zonas !== false ? el("label", { class: "interruptor" }, el("input", { type: "checkbox", checked: true, onchange: (e) => { verZonas = e.target.checked; dibujar(); } }), el("span", { text: "Zonas" })) : null)),
     el("div", { class: "mapa-controles" },
@@ -41,7 +57,7 @@ export function crearMapaBase(opciones = {}) {
       el("button", { type: "button", class: "boton-vidrio", "aria-label": "Alejar", onclick: () => zoomEn(-1, vista.w / 2, vista.h / 2) }, icono("menos")),
       el("button", { type: "button", class: "boton-vidrio", "aria-label": "Centrar en la zona del piloto", onclick: () => { ajustar(); cambio(); } }, icono("centrar"))),
     el("div", { class: "mapa-pie" },
-      opciones.datos !== false ? el("span", { class: "leyenda-mapa" }, ...leyendaEstados.map((e) => el("span", { class: "m-" + e }, el("i"), nombres[e]))) : el("span"),
+      opciones.datos !== false ? leyenda : el("span"),
       el("span", { class: "atribucion", text: "© OpenStreetMap · © CARTO" })));
 
   // ---------- gestos: arrastrar, pellizcar, rueda, doble toque ----------
@@ -150,6 +166,18 @@ export function crearMapaBase(opciones = {}) {
 
   function limpiarMarcas() { for (const m of marcas.values()) m.remove(); marcas.clear(); }
 
+  function pintarLeyenda() {
+    if (opciones.datos === false) return;
+    const items = colorPor === "tipo" ? categorias().map((c) => [c.id, c.nombre, "c-" + c.id]) : leyendaEstados.map((e) => [e, nombres[e] || e, "m-" + e]);
+    leyenda.replaceChildren(...items.map(([clave, texto, clase]) => el("button", { type: "button", class: "item-leyenda " + clase,
+      "aria-pressed": String(!ocultos.has(clave)), title: "Mostrar u ocultar «" + texto + "»",
+      onclick: (e) => {
+        if (ocultos.has(clave)) ocultos.delete(clave); else ocultos.add(clave);
+        e.currentTarget.setAttribute("aria-pressed", String(!ocultos.has(clave)));
+        dibujar();
+      } }, el("i"), texto)));
+  }
+
   function dibujarZonas(ox, oy) {
     capaZonas.setAttribute("width", vista.w); capaZonas.setAttribute("height", vista.h);
     const piezas = [];
@@ -211,25 +239,35 @@ export function crearMapaBase(opciones = {}) {
       cuenta.textContent = num(datos.total) + " " + (datos.total === 1 ? uno : varios) + " en esta área";
       for (const r of datos.puntos) {
         const [x, y] = aMundo(r.lon, r.lat, vista.z), px = x - ox, py = y - oy;
+        const clase = modo === "atencion" ? r.estado_atencion : (r.estado_calidad || "sin_calcular");
+        const clave = colorPor === "tipo" ? r.categoria : clase;
         let marca = marcas.get(r.id);
+        if (ocultos.has(clave)) { if (marca) marca.hidden = true; continue; }
         if (!marca) {
-          const clase = modo === "atencion" ? r.estado_atencion : (r.estado_calidad || "sin_calcular");
-          marca = el("button", { type: "button", "data-id": r.id, class: "marcador m-" + clase + (r.prioridad === "alta" && modo === "atencion" ? " alta" : ""),
+          const color = colorPor === "tipo" ? "por-tipo c-" + r.categoria : "m-" + clase;
+          marca = el("button", { type: "button", "data-id": r.id, class: "marcador " + color + (r.prioridad === "alta" && modo === "atencion" ? " alta" : ""),
             "aria-label": uno[0].toUpperCase() + uno.slice(1) + " " + r.id + ", " + nombreCategoria(r.categoria) + ", " + (nombres[clase] || clase) });
           marcas.set(r.id, marca); capaMarcas.append(marca);
         }
+        marca.hidden = false;
         marca.style.transform = "translate(" + px.toFixed(1) + "px," + py.toFixed(1) + "px)";
-        centros.push([px, py, 1]);
+        const cat = colorPor === "tipo" ? categorias().find((c) => c.id === r.categoria) : null;
+        centros.push([px, py, 1, cat ? rgbDe(cat.color) : null]);
       }
+    }
+    if (ocultos.size && datos.tipo === "puntos") {
+      const visibles = centros.length;
+      cuenta.textContent = num(visibles) + " de " + num(datos.total) + " " + varios + " visibles";
     }
     if (opciones.alCambiarCuenta) opciones.alCambiarCuenta(cuenta.textContent);
     lienzo.width = calor ? vista.w : 0; lienzo.height = calor ? vista.h : 0;
     if (calor) {
       const c = lienzo.getContext("2d");
-      for (const [px, py, n] of centros) {
+      for (const [px, py, n, rgb] of centros) {
         const radio = 40 + Math.min(40, Math.log2(n) * 6);
+        const tono = rgb || "255, 94, 48";        // por tipo: cada mancha toma el color de su tipo de problema
         const g = c.createRadialGradient(px, py, 0, px, py, radio);
-        g.addColorStop(0, "rgba(255, 94, 48, " + Math.min(0.7, 0.35 + Math.log2(n) * 0.05) + ")"); g.addColorStop(1, "rgba(255, 94, 48, 0)");
+        g.addColorStop(0, "rgba(" + tono + ", " + Math.min(0.7, 0.35 + Math.log2(n) * 0.05) + ")"); g.addColorStop(1, "rgba(" + tono + ", 0)");
         c.fillStyle = g; c.fillRect(px - radio, py - radio, radio * 2, radio * 2);
       }
     }
@@ -237,7 +275,7 @@ export function crearMapaBase(opciones = {}) {
 
   return {
     elemento: caja,
-    mostrar() { activo = true; medir(); if (!ajustado && vista.w) { ajustar(); ajustado = true; } dibujar(); cambio(); },
+    mostrar() { activo = true; if (!leyenda.childElementCount) pintarLeyenda(); medir(); if (!ajustado && vista.w) { ajustar(); ajustado = true; } dibujar(); cambio(); },
     ocultar() { activo = false; },
     recargar() { cambio(); },
     redibujar() { dibujar(); },

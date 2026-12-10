@@ -48,14 +48,15 @@
         <li><strong>Confirma dónde está</strong><span>el GPS lo encuentra solo</span></li>
         <li><strong>Envía</strong><span>en menos de un minuto</span></li>
       </ol>
-      <ul class="garantias">
-        <li><svg class="icono"><use href="/iconos.svg#i-escudo"/></svg>Sin tu nombre, correo ni teléfono.</li>
-        <li><svg class="icono"><use href="/iconos.svg#i-pin"/></svg>La ubicación solo se toma mientras haces un reporte.</li>
-        <li><svg class="icono"><use href="/iconos.svg#i-cerrar"/></svg>Te puedes retirar cuando quieras y se borra todo lo tuyo.</li>
-      </ul>
-      <details>
-        <summary>Leer el aviso de privacidad completo</summary>
-        <ul>
+      <!-- La privacidad va plegada para que la primera pantalla se vea limpia; un toque la abre completa -->
+      <details class="privacidad-plegable">
+        <summary><svg class="icono"><use href="/iconos.svg#i-escudo"/></svg><span><strong>Tu privacidad está protegida</strong><small>Sin nombre, correo ni teléfono · Ver detalles</small></span></summary>
+        <ul class="garantias">
+          <li><svg class="icono"><use href="/iconos.svg#i-escudo"/></svg>Sin tu nombre, correo ni teléfono.</li>
+          <li><svg class="icono"><use href="/iconos.svg#i-pin"/></svg>La ubicación solo se toma mientras haces un reporte.</li>
+          <li><svg class="icono"><use href="/iconos.svg#i-cerrar"/></svg>Te puedes retirar cuando quieras y se borra todo lo tuyo.</li>
+        </ul>
+        <ul class="aviso-completo">
           <li>Para qué: estudio académico de la UTPL sobre problemas urbanos de Loja, y para que el personal autorizado del Municipio pueda atender cada problema.</li>
           <li>Se guarda: tipo de problema, descripción, ubicación y su precisión, fecha y hora, tipo de celular (iOS o Android), velocidad, si moviste el pin, cuánto tardaste en reportar, hasta 5 fotos si las agregas y un código al azar.</li>
           <li>No se guarda tu nombre, correo, teléfono ni cédula. El permiso de ubicación se pide una vez, al empezar; la ubicación se toma solo mientras usas la app para reportar, nunca en segundo plano ni con la app cerrada.</li>
@@ -64,8 +65,9 @@
           <li>Evita fotografiar rostros y placas de vehículos: esas fotos se quitan.</li>
           <li>Pueden participar personas de 18 años o más.</li>
         </ul>
+        <p class="paso-ayuda nota">Después de aceptar, tu celular te pedirá permiso para usar tu ubicación: acéptalo para que tus reportes queden en el lugar correcto.</p>
       </details>
-      <p class="paso-ayuda nota">Al tocar «Acepto y empiezo» confirmas que tienes 18 años o más y aceptas que tus reportes se guarden así. Luego tu celular te pedirá permiso para usar tu ubicación: acéptalo para que tus reportes queden en el lugar correcto.</p>
+      <p class="paso-ayuda nota">Al tocar «Acepto y empiezo» aceptas el aviso de privacidad y confirmas que tienes 18 años o más.</p>
       <div class="acciones fija"><button type="button" class="boton boton-primario" id="aceptar-bienvenida">Acepto y empiezo <svg class="icono"><use href="/iconos.svg#i-siguiente"/></svg></button></div>
     </section>
 
