@@ -64,7 +64,7 @@ def configuracion():
             "gravedad": CONFIG["gravedad"], "etapa": CONFIG["etapa"],
             "mapa_publico": {k: CONFIG["mapa_publico"][k] for k in ("activo", "dias", "dias_opciones", "redondeo_m")},
             # que mapa de fondo usa la pagina (solo el nombre: las llaves nunca salen del servidor)
-            "mapa_fondo": mapa.fondo_configurado()}
+            "mapa_fondo": mapa.fuente_principal()}
 
 
 @router.post("/reportes", status_code=201, tags=["Participante"])

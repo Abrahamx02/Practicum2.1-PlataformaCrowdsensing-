@@ -18,10 +18,10 @@ export const metrosPorPixel = (lat, z) => 156543.03392 * Math.cos(lat * Math.PI 
 
 export const temaMapa = () => (document.documentElement.dataset.tema === "oscuro" ? "oscuro" : "claro");
 
-// Los mosaicos se piden a ESTE servidor (/api/v1/mapa/...), que los trae de Google Maps (si hay llave y queda cuota del mes),
-// de CARTO o de OpenStreetMap, en ese orden. El navegador nunca ve las llaves. Si no llega ninguno, se avisa una sola vez.
+// Los mosaicos se piden a ESTE servidor (/api/v1/mapa/...), que los trae de CARTO, Stadia Maps u OpenStreetMap, en ese orden
+// (y si nada responde, un fondo liso). El navegador nunca ve las llaves. Si no llega ninguno, se avisa una sola vez.
 // "fondo" es el proveedor que el servidor dice estar usando; va en la direccion del mosaico para que, si cambia (por ejemplo,
-// se acabo la cuota de Google), el mapa se vuelva a pedir entero al nuevo proveedor y no quede mezclado.
+// CARTO se cayo), el mapa se vuelva a pedir entero al nuevo proveedor y no quede mezclado.
 let avisoDado = false, fallos = 0, fondo = "auto";
 const capas = new Map();             // capa -> { mosaicos, vista } (para redibujar si cambia el proveedor)
 function mosaicoFallo() {
@@ -43,14 +43,13 @@ export function crearMosaico(tx, ty, z) {
 }
 
 function sufijoMosaico() {
-  return "?p=" + (fondo === "auto" ? "google" : fondo) + (typeof window !== "undefined" && window.devicePixelRatio > 1 ? "&r=2" : "");
+  return "?p=" + fondo + (typeof window !== "undefined" && window.devicePixelRatio > 1 ? "&r=2" : "");
 }
 
-function cambiarFondo(nuevo) {
+function cambiarFondo(nuevo, principal) {
   if (!nuevo || nuevo === fondo) return;
-  const antes = fondo;
+  if (fondo === "auto" && nuevo === principal) return;     // "auto" ya trae el principal: no hace falta pedir todo de nuevo
   fondo = nuevo;
-  if (antes === "auto" && nuevo === "google") return;      // ya se habian pedido a Google
   for (const [capa, { mosaicos, vista }] of capas) {
     if (!capa.isConnected) { capas.delete(capa); continue; }
     limpiarMosaicos(mosaicos);
@@ -58,29 +57,20 @@ function cambiarFondo(nuevo) {
   }
 }
 
-// Atribucion del mapa visible: Google pide su nombre y su texto de derechos segun el area; CARTO y OpenStreetMap, su credito.
-// Se pregunta al servidor cuando la vista se queda quieta un momento.
+// Credito del mapa visible (y que proveedor se usa). Se pregunta al servidor cuando la vista se queda quieta un momento.
 const esperas = new WeakMap();
 function atribuir(capa, vista) {
   const caja = capa.parentElement && capa.parentElement.querySelector(".atribucion, .mini-atribucion");
   if (!caja || !vista.w) return;
   clearTimeout(esperas.get(caja));
   esperas.set(caja, setTimeout(async () => {
-    const [cx, cy] = aMundo(vista.lon, vista.lat, vista.z);
-    const [oeste, norte] = aGeo(cx - vista.w / 2, cy - vista.h / 2, vista.z), [este, sur] = aGeo(cx + vista.w / 2, cy + vista.h / 2, vista.z);
-    const q = new URLSearchParams({ z: vista.z, oeste: oeste.toFixed(5), sur: sur.toFixed(5), este: este.toFixed(5), norte: norte.toFixed(5) });
     try {
-      const r = await fetch(SERVIDOR + "/api/v1/mapa/atribucion?" + q, { credentials: "omit" });
+      const r = await fetch(SERVIDOR + "/api/v1/mapa/atribucion", { credentials: "omit" });
       if (!r.ok) return;
       const d = await r.json();
-      const marca = document.createElement("span");
-      marca.className = "marca-mapa";
-      marca.textContent = d.proveedor === "google" ? "Google Maps" : "";
-      const texto = document.createElement("span");
-      texto.textContent = d.texto || "";
-      caja.replaceChildren(...(d.proveedor === "google" ? [marca, texto] : [texto]));
+      caja.textContent = d.texto || "";
       caja.dataset.proveedor = d.proveedor;
-      cambiarFondo(d.proveedor);
+      cambiarFondo(d.proveedor, d.principal);
     } catch (e) { /* sin red: queda el credito anterior */ }
   }, 700));
 }

@@ -169,10 +169,10 @@ async function servidor(caja) {
       try {
         const d = await api("/mapa-estado", {}, 30000);
         const linea = (nombre, r, falta) => el("tr", {}, el("td", { text: nombre }), el("td", { text: r ? (r.ok ? "Funciona" : "Falla") + " · " + r.detalle + " · " + r.ms + " ms" : falta }));
-        salidaMapa.replaceChildren(el("table", { class: "tabla-simple" }, el("tbody", {}, linea("Google Maps (principal)", d.google, "Sin llave: falta GOOGLE_MAPS_API_KEY"),
-          el("tr", {}, el("td", { text: "Google este mes" }), el("td", { text: num(d.google_uso_mes || 0) + " de " + num(d.google_tope_mes || 0) + " mosaicos (al llegar al tope pasa solo a CARTO)" })),
-          el("tr", {}, el("td", { text: "Se usa ahora" }), el("td", { text: { google: "Google Maps", carto: "CARTO", osm: "OpenStreetMap" }[d.proveedor] || d.proveedor })),
-          linea("CARTO (respaldo)", d.carto, "Sin llave: falta CARTO_API_KEY"), linea("OpenStreetMap (último respaldo)", d.osm, "Apagado"),
+        salidaMapa.replaceChildren(el("table", { class: "tabla-simple" }, el("tbody", {}, el("tr", {}, el("td", { text: "Se usa ahora" }), el("td", { text: { carto: "CARTO", stadia: "Stadia Maps", osm: "OpenStreetMap", liso: "Fondo liso (ninguna fuente responde)" }[d.proveedor] || d.proveedor })),
+          linea("1. CARTO", d.carto, "Sin llave: falta CARTO_API_KEY (gratis, ver la guía del mapa)"),
+          linea("2. Stadia Maps", d.stadia, "Sin llave: falta STADIA_API_KEY (gratis, ver la guía del mapa)"),
+          linea("3. OpenStreetMap", d.osm, "Apagado"),
           el("tr", {}, el("td", { text: "Mosaicos en memoria" }), el("td", { text: num(d.mosaicos_en_memoria) + " (" + bytes(d.bytes_en_memoria) + ")" })))));
       } catch (e) { aviso(e.message, "error"); }
     }) }, icono("refrescar"), "Probar el mapa ahora");
@@ -188,7 +188,7 @@ async function servidor(caja) {
           fila("Fotos en almacén externo", bytes(c.bytes_fotos_externas)), fila("Caben aproximadamente", num(c.reportes_restantes_estimados) + " reportes más"),
           fila("Reporte más antiguo", c.reporte_mas_antiguo ? fechaLarga(c.reporte_mas_antiguo) : "—"))),
         el("p", { class: "paso-ayuda nota", text: c.nota })),
-      tarjeta("Mapa de fondo", el("p", { class: "sub-titulo", text: "El servidor trae los mosaicos de Google Maps con la llave guardada en sus variables (el navegador no la ve), hasta un tope por mes. Si Google falla o llega al tope, usa CARTO, y si CARTO falla, usa OpenStreetMap." }), probar, salidaMapa)));
+      tarjeta("Mapa de fondo", el("p", { class: "sub-titulo", text: "El servidor trae los mosaicos de CARTO con llaves gratuitas guardadas en sus variables (el navegador no las ve). Si CARTO falla, usa Stadia Maps; después OpenStreetMap; después lo último guardado, y si nada responde, un fondo liso con los puntos encima." }), probar, salidaMapa)));
   } catch (e) { error(caja, e); }
 }
 

@@ -2,6 +2,22 @@
 
 Formato: `MAYOR.MENOR.PARCHE`. Cada versión dice **qué cambia**, **qué debe hacer el equipo** y **qué se rompe**.
 
+## 6.3.1-beta · 2026-12-14
+
+Mapa de fondo gratis, sin tarjeta y con dos proveedores.
+
+- **CARTO es el mapa principal.** Su llave es gratuita, sin cuenta ni tarjeta. En claro pasa al estilo **Voyager** (calles y nombres
+  más legibles, con color); en oscuro sigue Dark Matter (`mapa.estilo_claro = "positron"` vuelve al claro apagado).
+- **Segundo mapa: Stadia Maps** (`STADIA_API_KEY`, gratis y sin tarjeta), de otra empresa y otros servidores, por si CARTO cae.
+- **El mapa nunca queda en blanco:** CARTO → Stadia Maps → OpenStreetMap → lo último guardado → un fondo liso con los puntos encima.
+  El servidor ya no responde error por falta de mapa. Si cambia de fuente, la página vuelve a pedir el mapa entero y ajusta el crédito.
+- **Se quita Google Maps** (la 6.3.0 lo traía como opción): exige tarjeta en Google Cloud. Se quita también su migración `014`, que
+  no llegó a publicarse en Render.
+- Guía nueva: `docs/guias/MAPA_DE_FONDO.md`, con el paso a paso de las dos llaves.
+- Qué debe hacer el equipo: pedir las dos llaves gratis y ponerlas en Render (`CARTO_API_KEY`, `STADIA_API_KEY`). Sin ellas, el mapa
+  sigue funcionando con OpenStreetMap.
+- Qué se rompe: nada.
+
 ## 6.3.0-beta · 2026-12-14
 
 Google Maps como mapa principal, con un respaldo que no deja el mapa en blanco.
@@ -16,7 +32,7 @@ Google Maps como mapa principal, con un respaldo que no deja el mapa en blanco.
 - **Reglas de Google:** sus mosaicos no se guardan en el servidor ni en el celular, y abajo del mapa se muestra «Google Maps» con
   el texto de derechos del área visible (`GET /api/v1/mapa/atribucion`).
 - Panel: Sistema → Servidor muestra qué mapa se usa y cuántos mosaicos de Google van en el mes.
-- Guía nueva: `docs/guias/MAPA_GOOGLE.md` (crear la llave, frenos de gasto en Google Cloud, llave gratis de CARTO, Render).
+- Guía nueva: `docs/guias/MAPA_DE_FONDO.md` (crear la llave, frenos de gasto en Google Cloud, llave gratis de CARTO, Render).
 - Qué debe hacer el equipo: crear las llaves y ponerlas en Render (`GOOGLE_MAPS_API_KEY`, `CARTO_API_KEY`). Sin ellas, todo
   sigue como antes. La migración `014_uso_del_mapa.sql` se aplica sola.
 - Qué se rompe: nada.

@@ -1,5 +1,5 @@
 {
-  "version_api": "6.3.0",
+  "version_api": "6.3.1",
   "categorias": [
     {
       "id": "bache",
@@ -62,7 +62,7 @@
     "zoom_min": 11,
     "zoom_max": 19,
     "margen_grados": 0.3,
-    "google_tope_mensual": 90000
+    "estilo_claro": "voyager"
   },
   "captura": {
     "max_descripcion": 280,

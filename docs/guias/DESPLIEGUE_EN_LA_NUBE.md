@@ -47,7 +47,7 @@ pg_restore --no-owner --no-acl -d "CADENA_DE_AZURE" respaldo.dump
 
 1. <https://dashboard.render.com> → **New → Blueprint** → elegir este repositorio (usa `render.yaml`).
 2. En **Environment** escribir: `DATABASE_URL` (la de Azure), `ADMIN_USUARIO` (por ejemplo `carlos`), `ADMIN_CLAVE_INICIAL`
-   (12+ caracteres; al entrar la cambias), `GOOGLE_MAPS_API_KEY` (mapa principal, ver [MAPA_GOOGLE.md](MAPA_GOOGLE.md)) y `CARTO_API_KEY` (respaldo). `SECRETO_APP` lo genera Render solo.
+   (12+ caracteres; al entrar la cambias), `CARTO_API_KEY` (mapa de fondo) y `STADIA_API_KEY` (segundo mapa), ambas gratis y sin tarjeta: ver [MAPA_DE_FONDO.md](MAPA_DE_FONDO.md). `SECRETO_APP` lo genera Render solo.
 3. Al terminar, abrir `https://NOMBRE.onrender.com/panel/`, entrar con la primera cuenta y cambiar la clave. Después se puede borrar
    `ADMIN_CLAVE_INICIAL` de Render. Si algún día se pierde la clave del administrador, ver [RECUPERAR_ADMIN.md](RECUPERAR_ADMIN.md).
 4. En GitHub: **Settings → Secrets and variables → Actions → Variables → New**: `MCS_SERVIDOR` = `https://NOMBRE.onrender.com`.
@@ -63,8 +63,7 @@ guarda el reporte en el celular y lo reenvía después. La base de Azure **no** 
 | Contraseñas del equipo | Tabla `usuarios`, solo su huella scrypt | Nadie (ni el administrador) |
 | Contraseña de la base de Azure | Variable `DATABASE_URL` en Render + gestor de contraseñas del equipo | Quien administra Render/Azure |
 | `SECRETO_APP` | Variable en Render (generada al azar) | Nadie necesita verla |
-| Llave de Google Maps | Variable `GOOGLE_MAPS_API_KEY` en Render | Solo el servidor |
-| Llave de CARTO | Variable `CARTO_API_KEY` en Render | Solo el servidor |
+| Llaves del mapa | Variables `CARTO_API_KEY` y `STADIA_API_KEY` en Render | Solo el servidor |
 | Llave de firma de Android (opcional) | Secretos de GitHub Actions | Solo GitHub Actions |
 | Llave de cada celular | En el celular; el servidor guarda su huella | El participante |
 

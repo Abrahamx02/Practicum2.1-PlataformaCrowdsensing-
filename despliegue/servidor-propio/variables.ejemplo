@@ -9,11 +9,10 @@ SECRETO_APP=
 ADMIN_USUARIO=admin.municipio
 ADMIN_CLAVE_INICIAL=
 # Llave gratuita del mapa de fondo (opcional): https://carto.com/basemaps
-# Mapa principal de Google (opcional; guía docs/guias/MAPA_GOOGLE.md). Sin llave se usa CARTO u OpenStreetMap.
-GOOGLE_MAPS_API_KEY=
-# Mosaicos de Google por mes antes de pasar solo a CARTO (vacío = 90000)
-GOOGLE_MAPS_TOPE_MENSUAL=
+# Mapa de fondo: llave gratis de CARTO, sin tarjeta (docs/guias/MAPA_DE_FONDO.md). Vacía: OpenStreetMap.
 CARTO_API_KEY=
+# Segundo mapa por si CARTO falla: llave gratis de Stadia Maps, sin tarjeta. Vacía: OpenStreetMap.
+STADIA_API_KEY=
 # Espacio que se reserva para la base (para los avisos del panel), en bytes
 LIMITE_BYTES_BASE=100000000000
 # Procesos del servidor (1 por cada nucleo disponible es una buena regla) y conexiones a la base por proceso

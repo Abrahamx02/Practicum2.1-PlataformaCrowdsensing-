@@ -336,15 +336,13 @@ def revision_de_seguridad(request: Request, usuario=Depends(requiere("gestionar_
     punto("Identificar a cada visitante", "aviso" if detras and not seguridad.CONFIAR_EN_PROXY else "ok",
           "Llegan cabeceras de proxy pero no se confía en ellas: todos comparten el mismo límite. Si hay un proxy tuyo delante (Render, Cloudflare), "
           "pon CONFIAR_EN_PROXY=1." if detras and not seguridad.CONFIAR_EN_PROXY else "Cada visitante se cuenta por separado.")
-    respaldo = "CARTO" if config.CARTO_API_KEY else "OpenStreetMap (falta CARTO_API_KEY, que es gratis)"
-    if config.GOOGLE_MAPS_API_KEY:
-        punto("Mapa de fondo", "ok" if config.CARTO_API_KEY else "aviso",
-              "Google Maps: " + str(mapa.uso_google()) + " de " + str(mapa.TOPE_GOOGLE) + " mosaicos este mes; al llegar al tope o si "
-              "falla, pasa solo a " + respaldo + ". Las llaves viven en el servidor (el navegador no las ve).")
-    else:
-        punto("Mapa de fondo", "ok" if config.CARTO_API_KEY else "aviso",
-              "Llave de CARTO configurada en el servidor (el navegador no la ve)." if config.CARTO_API_KEY else
-              "Falta CARTO_API_KEY: el mapa usa OpenStreetMap de respaldo.")
+    fuentes = [n for n, activa in (("CARTO", config.CARTO_API_KEY), ("Stadia Maps", config.STADIA_API_KEY),
+                                     ("OpenStreetMap", config.MAPA_RESPALDO_OSM)) if activa]
+    punto("Mapa de fondo", "ok" if config.CARTO_API_KEY and config.STADIA_API_KEY else "aviso",
+          "Se prueba en orden: " + ", ".join(fuentes + ["lo último guardado", "un fondo liso"]) + ". " +
+          ("" if config.CARTO_API_KEY else "Falta CARTO_API_KEY (gratis, sin tarjeta). ") +
+          ("" if config.STADIA_API_KEY else "Falta STADIA_API_KEY, el segundo mapa (gratis, sin tarjeta). ") +
+          "Las llaves viven en el servidor (el navegador no las ve).")
     punto("Almacén de fotos", "ok" if almacen.configurado() else "alerta",
           ("S3 configurado." if almacen.usa_s3() else "Las fotos viven en la base de datos.") if almacen.configurado() else
           "ALMACEN_FOTOS=s3 pero faltan S3_BUCKET, S3_ACCESS_KEY o S3_SECRET_KEY: las fotos no se podrán guardar.")
