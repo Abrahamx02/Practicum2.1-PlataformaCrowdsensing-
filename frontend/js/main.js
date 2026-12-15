@@ -5,7 +5,7 @@ import { reducirFoto } from "./foto.js";
 import { ErrorUbicacion, crearSeguidor } from "./ubicacion.js";
 import { precargarMosaicos } from "./geomapa.js";
 import { crearMinimapa } from "./minimapa.js";
-import { el, icono } from "./interfaz.js";
+import { aviso, el, icono } from "./interfaz.js";
 import { iniciarTeclado } from "./teclado.js";
 import { iniciarParticipante } from "./participante.js";
 import { VERSION_APP, consentimientoVigente, crearCodigoParticipante, crearTokenParticipante, crearUuid, dentroDeZona, detectarCanal,
@@ -25,6 +25,8 @@ const CONFIG_POR_DEFECTO = {
   zona: { lat_min: -4.010, lat_max: -3.975, lon_min: -79.220, lon_max: -79.185 },
   captura: { max_descripcion: 280, min_descripcion_otro: 8, precision_objetivo_m: 20, precision_aceptable_m: 50, espera_gps_s: 15, foto_max_lado_px: 800, foto_calidad: 0.7, max_fotos: 5 },
   consentimiento: { version: "v4" },
+  // el mapa publico viene encendido de fabrica: la pestana «Ciudad» se ve aunque el servidor todavia no responda
+  mapa_publico: { activo: true, dias: 90, dias_opciones: [30, 90, 365], redondeo_m: 50 },
 };
 
 const estado = { config: CONFIG_POR_DEFECTO, categoria: null, fotos: [], ubicacion: null, buscando: false, enviando: false, pasoActual: 1,
@@ -33,8 +35,6 @@ const $ = (id) => document.getElementById(id);
 
 // ---------- configuracion (se guarda para poder abrir sin internet) ----------
 async function cargarConfiguracion() {
-  const guardada = leerJson("mcs.config", null);
-  if (guardada) estado.config = guardada;
   try {
     estado.config = await obtenerConfiguracion();
     guardarJson("mcs.config", estado.config);
@@ -732,10 +732,17 @@ async function iniciar() {
     navigator.serviceWorker.register("sw.js").catch(() => { /* la app funciona igual sin service worker */ });
   }
 
-  if (hayConsentimiento()) mostrarPaso(1); else mostrarBienvenida();
-  await cargarConfiguracion();
+  // primero con la configuracion guardada (o la de fabrica): la app se usa al instante aunque el servidor este dormido
+  const guardada = leerJson("mcs.config", null);
+  if (guardada) estado.config = { ...CONFIG_POR_DEFECTO, ...guardada };    // una copia vieja puede no traer todo
+  addEventListener("servidor-despertando", () => aviso("Conectando con el servidor. La primera vez del día puede tardar hasta un minuto.", "info"));
   pestanaCiudad();
   dibujarCategorias();
+  if (hayConsentimiento()) mostrarPaso(1); else mostrarBienvenida();
+  const antes = JSON.stringify(estado.config.categorias);
+  await cargarConfiguracion();
+  pestanaCiudad();
+  if (JSON.stringify(estado.config.categorias) !== antes) dibujarCategorias();
   dibujarFotos();
   if (!hayConsentimiento() && !$("zona-formulario").hidden) mostrarBienvenida();   // cambio la version del aviso
   await identidadLista;

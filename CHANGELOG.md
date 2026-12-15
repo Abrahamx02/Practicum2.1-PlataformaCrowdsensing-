@@ -2,6 +2,21 @@
 
 Formato: `MAYOR.MENOR.PARCHE`. Cada versión dice **qué cambia**, **qué debe hacer el equipo** y **qué se rompe**.
 
+## 6.3.2-beta · 2026-12-14
+
+Arreglos de la app instalada (APK) frente a un servidor que se duerme.
+
+- **La pestaña «Ciudad» no aparecía en el APK.** La app esperaba la configuración solo 8 s; Render gratis tarda hasta un minuto en
+  despertar y la app se quedaba con la configuración de fábrica, que no traía el mapa público, sin volver a intentarlo. Ahora la
+  configuración de fábrica lo trae, la app abre al instante con lo guardado y la del servidor se aplica cuando llega.
+- **Servidor dormido:** si una consulta no responde, la app avisa «Conectando con el servidor…», le da hasta 75 s para despertar
+  (una sola espera para todas las consultas) y reintenta sola. Vale para «Mis reportes», «Ciudad» y la configuración. Los envíos
+  no se repiten: tienen su propia cola. Sin internet, falla al instante como antes.
+- En las apps ya no se intenta recuperar el código con la cookie de la página web (entre dominios distintos no puede funcionar).
+- Firma fija de Android: la guía de apps explica cómo poner la llave en GitHub para que cada versión se instale encima de la
+  anterior sin perder «Mis reportes».
+- Qué se rompe: nada.
+
 ## 6.3.1-beta · 2026-12-14
 
 Mapa de fondo gratis, sin tarjeta y con dos proveedores.

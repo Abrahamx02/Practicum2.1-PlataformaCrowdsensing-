@@ -50,6 +50,10 @@ la app guarda el reporte en el celular y lo envía después.
 
 ### Firma de Android (para que cada versión se instale encima de la anterior)
 
+**Importante:** sin llave fija, cada APK se firma con una llave nueva y Android obliga a desinstalar la anterior. Al desinstalar se
+pierde el código del celular: «Mis reportes» queda vacío y se borran los reportes que esperaban internet (la app no hace copia de
+seguridad, a propósito, para proteger esos datos). Con la llave fija, las versiones se instalan encima y no se pierde nada.
+
 Sin secretos, cada compilación usa una llave nueva (para actualizar hay que desinstalar la anterior). Para una llave fija, una sola vez:
 
 ```

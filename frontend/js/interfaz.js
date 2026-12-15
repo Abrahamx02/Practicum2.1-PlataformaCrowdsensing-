@@ -46,7 +46,7 @@ export function icono(nombre, clase = "icono") {
 export function aviso(texto, tipo = "ok") {
   let caja = $("avisos");
   if (!caja) { caja = el("div", { class: "avisos", id: "avisos", "aria-live": "polite" }); document.body.append(caja); }
-  const nota = el("div", { class: "aviso aviso-" + tipo, role: "status" }, icono(tipo === "error" ? "alerta" : "check"), el("span", { text: texto }));
+  const nota = el("div", { class: "aviso aviso-" + tipo, role: "status" }, icono(tipo === "error" ? "alerta" : tipo === "info" ? "reloj" : "check"), el("span", { text: texto }));
   caja.append(nota);
   if (tipo === "ok" && navigator.vibrate) navigator.vibrate(10);
   setTimeout(() => nota.classList.add("saliendo"), 3800);

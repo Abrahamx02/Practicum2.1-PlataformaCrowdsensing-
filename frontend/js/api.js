@@ -11,14 +11,36 @@ export class ErrorApi extends Error {
   }
 }
 
+// Un servidor gratuito (Render) se duerme tras 15 minutos sin visitas y tarda hasta un minuto en despertar. Si una consulta
+// no responde, se le da ese minuto (una sola espera compartida por todas las consultas) y se reintenta sola. Mientras, se
+// avisa con el evento "servidor-despertando" para que la pantalla lo diga. Sin internet, el intento falla al instante.
+export const ESPERA_DESPERTAR_MS = 75000;
+let despertando = null;
+export function despertarServidor() {
+  if (!despertando) {
+    if (typeof dispatchEvent === "function" && typeof CustomEvent === "function") dispatchEvent(new CustomEvent("servidor-despertando"));
+    const control = new AbortController();
+    const reloj = setTimeout(() => control.abort(), ESPERA_DESPERTAR_MS);
+    despertando = fetch(BASE + "/salud", { cache: "no-store", signal: control.signal })
+      .then((r) => r.ok, () => false)
+      .finally(() => { clearTimeout(reloj); setTimeout(() => { despertando = null; }, 30000); });
+  }
+  return despertando;
+}
+
 export async function pedir(ruta, opciones = {}, esperaMs = 20000) {
+  const { reintento, ...opcionesFetch } = opciones;
   const control = new AbortController();
   const reloj = setTimeout(() => control.abort(), esperaMs);
   let respuesta;
   try {
-    respuesta = await fetch(BASE + ruta, { ...opciones, signal: control.signal });
+    respuesta = await fetch(BASE + ruta, { ...opcionesFetch, signal: control.signal });
   } catch (e) {
     const agotado = e && e.name === "AbortError";
+    clearTimeout(reloj);
+    // solo las consultas (GET) se repiten solas; los envios tienen su propia cola y no deben duplicarse
+    const consulta = !opcionesFetch.method || opcionesFetch.method === "GET";
+    if (consulta && !reintento && await despertarServidor()) return pedir(ruta, { ...opciones, reintento: true }, Math.max(esperaMs, 20000));
     throw new ErrorApi(agotado ? "El servidor tardó demasiado en responder" : "No hay conexión con el servidor", 0, agotado ? "tiempo_agotado" : "sin_conexion");
   } finally {
     clearTimeout(reloj);
@@ -58,5 +80,7 @@ export function buscarSimilares(lat, lon, categoria) {
 // Si el celular perdio su codigo (Safari borra el almacenamiento tras 7 dias sin abrir el sitio, o se limpiaron los datos),
 // el servidor lo devuelve desde su cookie HttpOnly. Solo funciona en la misma direccion web; en las apps no hace falta.
 export function recuperarParticipante() {
-  return pedir("/participante/recuperar", { credentials: "same-origin" }, 6000);
+  // la cookie que guarda el codigo solo existe en la pagina web (mismo sitio); en las apps no hay nada que recuperar
+  if (SERVIDOR) return Promise.resolve(null);
+  return pedir("/participante/recuperar", { credentials: "same-origin", reintento: true }, 6000);
 }
