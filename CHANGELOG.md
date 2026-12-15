@@ -15,6 +15,8 @@ Arreglos para las pruebas del piloto, colores accesibles y recuperación del adm
   octágono). El mapa de calor pasa a una escala de un solo tono (más intenso = más reportes) con su leyenda «Pocos / Muchos».
   Estados coherentes en todo el sistema: aceptar y resuelto en verde azulado, revisar en naranja, descartar en carmín,
   en atención en azul, nuevo en asfalto y «no procede» en gris.
+- **Íconos nuevos de los tipos de problema**: trazo en el color del texto y la parte dañada en amarillo de señal (el bache, el foco,
+  la basura que desborda, la fuga, la vereda rota, la luz del semáforo). Se leen a 24 px en claro y oscuro.
 - **Saltos dentro de la página** (por ejemplo, Ayuda → Tu privacidad): la cabecera fija ya no tapa el inicio de la sección. Se mide
   su altura real, con la zona segura del celular, en todos los navegadores.
 - **Recuperar el administrador desde la base de datos** (guía `docs/guias/RECUPERAR_ADMIN.md`): solo quien tiene acceso a la base
