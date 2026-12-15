@@ -4,9 +4,10 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.gzip import GZipMiddleware
 
-from backend import base, cuentas, repositorio
+from backend import ajustes, base, cuentas, repositorio
 from backend.config import CONFIG, HABILITAR_DOCS, MIGRAR_AL_INICIAR, RAIZ
 from backend.errores import instalar_errores
 from backend.registro import configurar_registro, instalar_middleware, registro
@@ -37,6 +38,11 @@ def _al_encender():
             # si la base no esta lista, el servidor enciende igual; las migraciones se reintentan en el siguiente arranque
             registro.error("No se pudieron aplicar las migraciones: %s", str(error).splitlines()[0][:200])
     base.abrir_pool()
+    try:
+        with base.conexion() as con:
+            ajustes.cargar(con)                     # los umbrales que el administrador cambio desde el panel
+    except Exception as error:
+        registro.warning("No se pudieron leer los ajustes guardados: %s", str(error).splitlines()[0][:150])
     try:
         with base.conexion() as con:
             for usuario, resultado in cuentas.aplicar_recuperaciones(con):   # las pendientes, y vence las viejas
@@ -70,6 +76,14 @@ app = FastAPI(title="Urbánica · API", version=CONFIG["version_api"], descripti
               docs_url="/docs" if HABILITAR_DOCS else None, redoc_url=None, openapi_url="/openapi.json" if HABILITAR_DOCS else None)
 
 instalar_middleware(app)
+
+
+@app.middleware("http")
+async def ajustes_al_dia(request, siguiente):
+    """Si otro proceso del servidor cambio un ajuste, se aplica aqui tambien (mira la base cada 30 s como mucho)."""
+    if ajustes.toca_revisar():
+        await run_in_threadpool(ajustes.al_dia)
+    return await siguiente(request)
 app.add_middleware(GZipMiddleware, minimum_size=1000)    # respuestas grandes (CSV, listas) viajan comprimidas
 instalar_errores(app)
 

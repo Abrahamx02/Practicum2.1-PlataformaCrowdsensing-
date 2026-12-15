@@ -24,6 +24,7 @@
 | [APPS_MOVILES.md](guias/APPS_MOVILES.md) | Cómo se generan e instalan las apps de Android e iOS |
 | [MAPA_DE_FONDO.md](guias/MAPA_DE_FONDO.md) | Mapa de fondo gratis y sin tarjeta: CARTO, Stadia Maps de respaldo y qué pasa si todo falla |
 | [RECUPERAR_ADMIN.md](guias/RECUPERAR_ADMIN.md) | Recuperar el acceso del administrador desde la base de datos |
+| [AJUSTES_DEL_SISTEMA.md](guias/AJUSTES_DEL_SISTEMA.md) | Mover umbrales y opciones desde el panel, sin reiniciar |
 | [PUBLICAR_UNA_VERSION.md](guias/PUBLICAR_UNA_VERSION.md) · [PROTOCOLO_DE_ACTUALIZACION.md](guias/PROTOCOLO_DE_ACTUALIZACION.md) | Publicar una versión y actualizar sin perder datos |
 | [PRUEBAS_EN_CELULARES.md](guias/PRUEBAS_EN_CELULARES.md) | Casos para probar a mano en iPhone y Android |
 

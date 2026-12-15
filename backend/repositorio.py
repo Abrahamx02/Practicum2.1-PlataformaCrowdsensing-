@@ -151,11 +151,12 @@ def comprobar_token(con, participante_id, token, registrar=False):
     nuevo o sin llave queda atado a la primera llave que llega; despues solo vale esa."""
     if not token:
         return False
-    if registrar:
-        con.execute("""INSERT INTO participantes (id, token_hash) VALUES (%s, %s)
-                       ON CONFLICT (id) DO UPDATE SET token_hash = COALESCE(participantes.token_hash, EXCLUDED.token_hash)""",
-                    (participante_id, _huella_token(token)))
-    fila = con.execute("SELECT token_hash FROM participantes WHERE id = %s", (participante_id,)).fetchone()
+    if registrar:       # registra y lee en una sola consulta (cada viaje a la base cuenta cuando esta en otra region)
+        fila = con.execute("""INSERT INTO participantes (id, token_hash) VALUES (%s, %s)
+                              ON CONFLICT (id) DO UPDATE SET token_hash = COALESCE(participantes.token_hash, EXCLUDED.token_hash)
+                              RETURNING token_hash""", (participante_id, _huella_token(token))).fetchone()
+    else:
+        fila = con.execute("SELECT token_hash FROM participantes WHERE id = %s", (participante_id,)).fetchone()
     return bool(fila and fila[0]) and hmac.compare_digest(fila[0], _huella_token(token))
 
 
@@ -208,8 +209,9 @@ def guardar_reporte(con, datos, fotos_bytes, recibido_en=None, evaluar=True):
     """Devuelve (id, creado). Si el celular reenvia el mismo reporte (mismo id_cliente), no lo duplica.
     recibido_en solo lo usa la importacion de CSV (para conservar la fecha original); normalmente es "ahora".
     """
-    asegurar_participante(con, datos.participante_id)
+    # el participante se asegura en la misma sentencia que el reporte (una ida y vuelta menos a la base)
     sql = """
+        WITH p AS (INSERT INTO participantes (id) VALUES (%s) ON CONFLICT (id) DO NOTHING)
         INSERT INTO reportes (id_cliente, participante_id, categoria, descripcion, lat, lon, precision_m,
                               ubicacion, fecha_dispositivo, plataforma, navegador,
                               consentimiento, consentimiento_version, recibido_en, ubicacion_ajustada, velocidad_ms,
@@ -219,7 +221,7 @@ def guardar_reporte(con, datos, fotos_bytes, recibido_en=None, evaluar=True):
         ON CONFLICT (id_cliente) DO NOTHING
         RETURNING id
     """
-    valores = (datos.id_cliente, datos.participante_id, datos.categoria, datos.descripcion, datos.lat, datos.lon,
+    valores = (datos.participante_id, datos.id_cliente, datos.participante_id, datos.categoria, datos.descripcion, datos.lat, datos.lon,
                datos.precision_m, datos.lon, datos.lat, datos.fecha_dispositivo, datos.plataforma,
                datos.navegador, datos.consentimiento, datos.consentimiento_version, recibido_en,
                datos.ubicacion_ajustada, datos.velocidad_ms, datos.gravedad, datos.duracion_s, datos.ajuste_m, datos.canal,
@@ -232,7 +234,7 @@ def guardar_reporte(con, datos, fotos_bytes, recibido_en=None, evaluar=True):
     for orden, foto in enumerate(fotos_bytes or [], start=1):
         almacen.guardar(con, nuevo_id, orden, foto)
     if evaluar:
-        evaluar_reporte(con, nuevo_id)
+        evaluar_reporte(con, nuevo_id, nuevo=True)
     return nuevo_id, True
 
 
@@ -570,16 +572,18 @@ def concentracion(con, reporte_id):
     return fila[0] if fila else 0
 
 
-def _evaluar_uno(cur, reporte_id):
-    fila = cur.execute("SELECT " + CAMPOS_EVALUAR + " FROM reportes WHERE id = %s", (reporte_id,)).fetchone()
+def _evaluar_uno(cur, reporte_id, nuevo=False):
+    # Mismo tipo de reporte = mismo candado. Si el celular reconecta y manda varios a la vez, se evaluan uno tras otro
+    # y asi se ven entre si (sin esto, dos repetidos que llegan juntos podian quedar los dos como "nuevos"). El candado se
+    # toma en la misma consulta que lee el reporte; las consultas que siguen ya ven lo que otros guardaron antes.
+    fila = cur.execute("SELECT " + CAMPOS_EVALUAR + ", pg_advisory_xact_lock(hashtext('mcs-unicidad-' || categoria)) AS candado "
+                       "FROM reportes WHERE id = %s", (reporte_id,)).fetchone()
     if fila is None:
         return None
-    # Mismo tipo de reporte = mismo candado. Si el celular reconecta y manda varios a la vez, se evaluan uno tras otro
-    # y asi se ven entre si (sin esto, dos repetidos que llegan juntos podian quedar los dos como "nuevos").
-    cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("mcs-unicidad-" + fila["categoria"],))
-    # 1) ¿es parte de un problema que ya estaba reportado y sigue abierto? (si ya tiene confirmaciones, es el principal)
+    # 1) ¿es parte de un problema que ya estaba reportado y sigue abierto? (si ya tiene confirmaciones, es el principal;
+    # un reporte recien guardado no puede tenerlas)
     principal = None
-    if fila["principal_id"] is None and not _tiene_confirmaciones(cur, reporte_id):
+    if fila["principal_id"] is None and (nuevo or not _tiene_confirmaciones(cur, reporte_id)):
         principal = buscar_principal(cur, reporte_id)
         if principal is not None:
             _sumar_al_principal(cur, reporte_id, principal)
@@ -587,24 +591,25 @@ def _evaluar_uno(cur, reporte_id):
         principal = cur.execute("SELECT id, participante_id FROM reportes WHERE id = %s", (fila["principal_id"],)).fetchone()
     if fila["revisado"]:
         return None                    # el equipo ya decidio su calidad a mano
-    antes = "(fecha_dispositivo < %s OR (fecha_dispositivo = %s AND id < %s))"
-    f = fila["fecha_dispositivo"]
-    anterior = cur.execute("""SELECT lat, lon, fecha_dispositivo FROM reportes
-                              WHERE participante_id = %s AND id <> %s AND """ + antes + """
-                              ORDER BY fecha_dispositivo DESC, id DESC LIMIT 1""",
-                           (fila["participante_id"], reporte_id, f, f, reporte_id)).fetchone()
-    recientes = cur.execute("""SELECT count(*) AS n FROM reportes
-                               WHERE participante_id = %s AND id <> %s AND """ + antes + """
-                                 AND fecha_dispositivo >= %s - make_interval(mins => %s)""",
-                            (fila["participante_id"], reporte_id, f, f, reporte_id, f,
-                             calidad.CAL["rafaga_minutos"])).fetchone()["n"]
-    # 2) ¿la misma persona ya mando este reporte hace pocos minutos? (doble envio: se descarta)
-    duplicado = cur.execute("""SELECT 1 FROM reportes o, reportes n
-                               WHERE n.id = %s AND o.id <> n.id AND o.categoria = n.categoria AND o.participante_id = n.participante_id
-                                 AND o.fecha_dispositivo BETWEEN n.fecha_dispositivo - make_interval(mins => %s) AND n.fecha_dispositivo
-                                 AND (o.fecha_dispositivo < n.fecha_dispositivo OR o.id < n.id)
-                                 AND ST_DWithin(o.ubicacion, n.ubicacion, %s) LIMIT 1""",
-                            (reporte_id, calidad.CAL["minutos_duplicado"], calidad.CAL["distancia_duplicado_m"])).fetchone() is not None
+    # contexto de la persona en UNA consulta: su reporte anterior, cuantos mando en la rafaga y si este es un doble envio
+    ctx = cur.execute("""
+        SELECT (SELECT json_build_object('lat', a.lat, 'lon', a.lon, 'fecha_dispositivo', a.fecha_dispositivo) FROM reportes a
+                 WHERE a.participante_id = %(p)s AND a.id <> %(id)s AND (a.fecha_dispositivo < %(f)s OR (a.fecha_dispositivo = %(f)s AND a.id < %(id)s))
+                 ORDER BY a.fecha_dispositivo DESC, a.id DESC LIMIT 1) AS anterior,
+               (SELECT count(*) FROM reportes r
+                 WHERE r.participante_id = %(p)s AND r.id <> %(id)s AND (r.fecha_dispositivo < %(f)s OR (r.fecha_dispositivo = %(f)s AND r.id < %(id)s))
+                   AND r.fecha_dispositivo >= %(f)s - make_interval(mins => %(rafaga)s)) AS recientes,
+               EXISTS (SELECT 1 FROM reportes o, reportes n
+                 WHERE n.id = %(id)s AND o.id <> n.id AND o.categoria = n.categoria AND o.participante_id = n.participante_id
+                   AND o.fecha_dispositivo BETWEEN n.fecha_dispositivo - make_interval(mins => %(dup_min)s) AND n.fecha_dispositivo
+                   AND (o.fecha_dispositivo < n.fecha_dispositivo OR o.id < n.id)
+                   AND ST_DWithin(o.ubicacion, n.ubicacion, %(dup_m)s)) AS duplicado""",
+                      {"p": fila["participante_id"], "id": reporte_id, "f": fila["fecha_dispositivo"], "rafaga": calidad.CAL["rafaga_minutos"],
+                       "dup_min": calidad.CAL["minutos_duplicado"], "dup_m": calidad.CAL["distancia_duplicado_m"]}).fetchone()
+    anterior = ctx["anterior"]
+    if anterior is not None:
+        anterior = {**anterior, "fecha_dispositivo": datetime.fromisoformat(anterior["fecha_dispositivo"])}
+    recientes, duplicado = ctx["recientes"], ctx["duplicado"]
     confirma = None
     if principal is not None and not duplicado:
         confirma = "misma_persona" if principal["participante_id"] == fila["participante_id"] else "otra_persona"
@@ -620,13 +625,13 @@ def _evaluar_uno(cur, reporte_id):
     return evaluacion
 
 
-def evaluar_reporte(con, reporte_id):
+def evaluar_reporte(con, reporte_id, nuevo=False):
     """Al llegar un reporte: lo suma a un problema abierto si ya estaba reportado, busca si la misma persona lo mando dos
     veces y calcula su calidad. Si un reporte mas NUEVO de esa persona llego antes (celular sin internet que reconecta),
     tambien se vuelve a revisar ese.
     """
     cur = con.cursor(row_factory=dict_row)
-    evaluacion = _evaluar_uno(cur, reporte_id)
+    evaluacion = _evaluar_uno(cur, reporte_id, nuevo=nuevo)
     if evaluacion is None:
         return None
     posteriores = cur.execute("""SELECT o.id FROM reportes o, reportes n

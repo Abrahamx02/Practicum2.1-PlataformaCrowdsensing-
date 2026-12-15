@@ -23,7 +23,7 @@ de la UTPL. El código no cambia: solo la variable `DATABASE_URL`.
 
 1. Activar **Azure for Students** en <https://azure.microsoft.com/free/students> con el correo `@utpl.edu.ec` (no pide tarjeta).
 2. En el portal de Azure: **Crear un recurso → Azure Database for PostgreSQL → Servidor flexible**.
-   - Grupo de recursos: `mcs-loja`. Nombre del servidor: `mcs-loja-db`. Región: **East US 2** o **Brazil South** (cerca de Render Oregon o de Loja).
+   - Grupo de recursos: `mcs-loja`. Nombre del servidor: `mcs-loja-db`. Región: **Canada Central** (la del piloto) o **East US 2**. Lo importante es que quede cerca del servidor de Render (ver «Rapidez»).
    - Versión de PostgreSQL: **16**. Tipo de carga: **Desarrollo**.
    - **Proceso y almacenamiento → Configurar**: nivel **Flexible (Burstable)**, **B1ms**, almacenamiento **32 GiB**. Desactivar
      el crecimiento automático del almacenamiento (para no salir del plan gratis).
@@ -55,6 +55,22 @@ pg_restore --no-owner --no-acl -d "CADENA_DE_AZURE" respaldo.dump
 
 Render gratis se duerme a los 15 minutos sin visitas y tarda ~1 minuto en despertar: la app espera hasta 60 s y, si no hay respuesta,
 guarda el reporte en el celular y lo reenvía después. La base de Azure **no** se duerme.
+
+## Rapidez: que el servidor y la base estén cerca
+
+Cada pedido de la app hace varias consultas a la base. Si el servidor está en Oregon y la base en Canada Central, cada consulta
+cruza el continente (~65 ms ida y vuelta) y un envío de reporte suma cerca de un segundo solo en viajes. Con los dos cerca (~15 ms)
+el mismo envío baja a un cuarto.
+
+- **Render en Ohio** con la base en **Azure Canada Central** (o East US 2). `render.yaml` ya pide `region: ohio`.
+- Render no deja cambiar la región de un servicio existente: se crea uno nuevo (**New → Blueprint**, mismas variables), se prueba,
+  se borra el viejo y, si se quiere conservar la dirección, se le pone el mismo nombre al nuevo después de borrar el anterior.
+  Si cambia la dirección, actualizar `MCS_SERVIDOR` en GitHub y `ORIGENES_APP` si se usa, y generar las apps de nuevo.
+- La base no necesita más: B1ms alcanza de sobra para el piloto. `POOL_MAX=5` está bien para una sola instancia gratis.
+- **Que no se duerma:** el flujo `.github/workflows/despierto.yml` pide `/api/v1/salud` cada 10 minutos de 6:00 a 23:00 (hora de
+  Loja), así nadie espera el minuto de arranque. Son unas 530 horas al mes, dentro de las 750 gratis de Render (si es el único
+  servicio gratis de la cuenta). Para apagarlo: variable de GitHub `MANTENER_DESPIERTO` = `no`.
+
 
 ## Dónde viven las contraseñas y secretos
 

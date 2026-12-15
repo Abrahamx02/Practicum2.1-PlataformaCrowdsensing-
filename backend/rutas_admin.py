@@ -11,7 +11,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Path, Request
 from fastapi.responses import StreamingResponse
 
-from backend import almacen, cache, config, cuentas, mapa, paquete, repositorio, seguridad
+from backend import ajustes, almacen, cache, config, cuentas, mapa, paquete, repositorio, seguridad
 from backend.base import conexion
 from backend.config import CONFIG
 from backend.esquemas import CambioDeUsuario, PedidoArchivo, PedidoPurga, ReporteNuevo, UsuarioNuevo, ZonaNueva
@@ -276,6 +276,43 @@ def capacidad(usuario=Depends(requiere("gestionar_sistema"))):
         nivel = "aviso"
     return {**fila, "limite_bytes": limite, "porcentaje": porcentaje, "nivel": nivel, "almacen_fotos": "S3" if almacen.usa_s3() else "base",
             "bytes_por_reporte_promedio": int(por_reporte), "reportes_restantes_estimados": restantes, "nota": CONFIG["capacidad"]["nota"]}
+
+
+# ---------- ajustes del sistema (umbrales que el administrador mueve desde el panel) ----------
+@router.get("/ajustes")
+def ver_ajustes(usuario=Depends(requiere("gestionar_sistema"))):
+    ajustes.al_dia()
+    return ajustes.listar()
+
+
+@router.put("/ajustes")
+def cambiar_ajustes(cambios: dict, request: Request, usuario=Depends(requiere("gestionar_sistema"))):
+    """Recibe {clave: valor}. Valida cada valor y las reglas entre ajustes; si algo no cuadra, no guarda nada."""
+    if len(cambios) > len(ajustes.CATALOGO):
+        raise HTTPException(status_code=400, detail="Demasiados cambios a la vez")
+    try:
+        with conexion() as con:
+            detalle = ajustes.guardar(con, cambios, usuario["id"])
+            if detalle:
+                _evento(con, request, usuario, "ajustes_cambiados", detalle)
+    except ajustes.AjusteInvalido as error:
+        raise HTTPException(status_code=400, detail=str(error))
+    return ajustes.listar()
+
+
+@router.post("/ajustes/restablecer")
+def restablecer_ajustes(pedido: dict, request: Request, usuario=Depends(requiere("gestionar_sistema"))):
+    """Recibe {"claves": [...]}: esos ajustes vuelven al valor de configuracion.json."""
+    claves = pedido.get("claves")
+    if not isinstance(claves, list) or not all(isinstance(c, str) for c in claves) or len(claves) > len(ajustes.CATALOGO):
+        raise HTTPException(status_code=400, detail="Lista de ajustes no válida")
+    try:
+        with conexion() as con:
+            detalle = ajustes.restablecer(con, claves)
+            _evento(con, request, usuario, "ajustes_restablecidos", detalle)
+    except ajustes.AjusteInvalido as error:
+        raise HTTPException(status_code=400, detail=str(error))
+    return ajustes.listar()
 
 
 @router.get("/servidor")

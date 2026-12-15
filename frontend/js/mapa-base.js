@@ -68,22 +68,25 @@ export function crearMapaBase(opciones = {}) {
   // escala del calor: solo se ve con el calor encendido
   const escalaVisible = el("div", { class: "escala-calor", role: "img", "aria-label": "Escala del mapa de calor: el color más intenso indica más reportes juntos" },
     el("span", { text: "Pocos" }), el("i", { "aria-hidden": "true" }), el("span", { text: "Muchos" }));
-  const caja = el("div", { class: "mapa" }, capaMosaicos, capaZonas, lienzo, capaMarcas, escalaVisible,
+  const caja = el("div", { class: "mapa" }, capaMosaicos, capaZonas, lienzo, capaMarcas,
     el("div", { class: "mapa-arriba" }, cuenta,
       el("div", { class: "interruptores" }, selectorColor,
         opciones.datos !== false && verCalor ? el("label", { class: "interruptor" }, el("input", { type: "checkbox", onchange: (e) => { calor = e.target.checked; caja.classList.toggle("con-calor", calor); dibujar(); } }), el("span", { text: "Calor" })) : null,
         !opciones.interruptores || opciones.interruptores.zonas !== false ? el("label", { class: "interruptor" }, el("input", { type: "checkbox", checked: true, onchange: (e) => { verZonas = e.target.checked; dibujar(); } }), el("span", { text: "Zonas" })) : null)),
-    el("div", { class: "mapa-controles" },
-      el("button", { type: "button", class: "boton-vidrio", "aria-label": "Acercar", onclick: () => zoomEn(1, vista.w / 2, vista.h / 2) }, icono("mas")),
-      el("button", { type: "button", class: "boton-vidrio", "aria-label": "Alejar", onclick: () => zoomEn(-1, vista.w / 2, vista.h / 2) }, icono("menos")),
-      el("button", { type: "button", class: "boton-vidrio", "aria-label": "Centrar en la zona del piloto", onclick: () => { ajustar(); cambio(); } }, icono("centrar"))),
-    el("div", { class: "mapa-pie" },
-      opciones.datos !== false ? leyenda : el("span"),
-      el("span", { class: "atribucion", text: "© OpenStreetMap · © CARTO" })));
+    // abajo, en una sola columna: los controles siempre quedan encima del pie, mida lo que mida (la leyenda puede ocupar 2 lineas)
+    el("div", { class: "mapa-abajo" },
+      el("div", { class: "mapa-flotantes" }, escalaVisible,
+      el("div", { class: "mapa-controles" },
+        el("button", { type: "button", class: "boton-vidrio", "aria-label": "Acercar", onclick: () => zoomEn(1, vista.w / 2, vista.h / 2) }, icono("mas")),
+        el("button", { type: "button", class: "boton-vidrio", "aria-label": "Alejar", onclick: () => zoomEn(-1, vista.w / 2, vista.h / 2) }, icono("menos")),
+        el("button", { type: "button", class: "boton-vidrio", "aria-label": "Centrar en la zona del piloto", onclick: () => { ajustar(); cambio(); } }, icono("centrar")))),
+      el("div", { class: "mapa-pie" },
+        opciones.datos !== false ? leyenda : el("span"),
+        el("span", { class: "atribucion", text: "© OpenStreetMap · © CARTO" }))));
 
   // ---------- gestos: arrastrar, pellizcar, rueda, doble toque ----------
   caja.addEventListener("pointerdown", (e) => {
-    if (e.target.closest(".mapa-arriba, .mapa-controles")) return;
+    if (e.target.closest(".mapa-arriba, .mapa-controles, .mapa-pie")) return;
     punteros.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
     arrastrado = false;
     if (punteros.size === 2) distanciaInicial = distanciaEntrePunteros();

@@ -70,6 +70,7 @@ function atribuir(capa, vista) {
       const d = await r.json();
       caja.textContent = d.texto || "";
       caja.dataset.proveedor = d.proveedor;
+      if (capa.parentElement) capa.parentElement.dataset.fondo = d.proveedor;     // para oscurecer OpenStreetMap en modo oscuro
       cambiarFondo(d.proveedor, d.principal);
     } catch (e) { /* sin red: queda el credito anterior */ }
   }, 700));

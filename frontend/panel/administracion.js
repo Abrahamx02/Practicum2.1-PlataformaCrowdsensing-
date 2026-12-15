@@ -103,7 +103,7 @@ export async function pintarZonas() {
           el("div", { class: "archivo-fila" }, selectorArchivo(archivo, "Elegir GeoJSON"), subir)),
         tarjeta("Zonas actuales", lista))));
   requestAnimationFrame(() => mapaZonas.mostrar());
-  lista.replaceChildren(...estado.zonas.map((z) => el("div", { class: "fila-reporte", style: "cursor:default" },
+  lista.replaceChildren(...estado.zonas.map((z) => el("div", { class: "fila-reporte fila-zona", style: "cursor:default" },
     el("span", { class: "ico-cat c-otro" }, icono("zona")),
     el("span", { class: "fila-texto" }, el("strong", { text: z.nombre }), el("small", { text: z.km2.toString().replace(".", ",") + " km² · " + num(z.reportes) + " reportes" })),
     el("button", { type: "button", class: "boton boton-texto boton-chico", text: "Renombrar", onclick: async () => {
@@ -151,11 +151,144 @@ let seccion = "servidor";
 export function pintarSistema() {
   const raiz = $("vista-sistema");
   const cuerpo = el("div", { class: "rejilla" });
-  const secciones = [["servidor", "Servidor"], ["seguridad", "Seguridad"], ["auditoria", "Auditoría"], ["api", "API"]];
+  const secciones = [["servidor", "Servidor"], ["ajustes", "Ajustes"], ["seguridad", "Seguridad"], ["auditoria", "Auditoría"], ["api", "API"]];
   raiz.replaceChildren(encabezado("Sistema"),
     el("div", { class: "segmentos separado", role: "group", "aria-label": "Sección" }, ...secciones.map(([clave, texto]) =>
-      el("button", { type: "button", "aria-pressed": String(seccion === clave), text: texto, onclick: () => { seccion = clave; pintarSistema(); } }))), cuerpo);
-  ({ servidor, seguridad, auditoria, api: documentacion })[seccion](cuerpo);
+      el("button", { type: "button", "aria-pressed": String(seccion === clave), text: texto, onclick: async () => {
+        if (clave === seccion) return;
+        if (sinGuardar() && !(await confirmar({ titulo: "Hay cambios sin guardar", texto: "Si cambias de sección, los ajustes que moviste se pierden.", boton: "Salir sin guardar", peligro: true }))) return;
+        seccion = clave; pintarSistema();
+      } }))), cuerpo);
+  ({ servidor, ajustes: ajustesSistema, seguridad, auditoria, api: documentacion })[seccion](cuerpo);
+}
+
+// ---------- ajustes: los umbrales que el administrador mueve sin tocar configuracion.json ----------
+let pendientes = {};
+const gruposAbiertos = new Set();
+const sinGuardar = () => Object.keys(pendientes).length > 0;
+const NOMBRE_OPCION = { piloto: "Piloto", despliegue: "Despliegue", voyager: "Voyager (con color)", positron: "Positron (gris)" };
+const legible = (a, v) => typeof v === "boolean" ? (v ? "Sí" : "No") : typeof v === "number" ? v.toLocaleString("es-EC") + (a.unidad ? " " + a.unidad : "") : (NOMBRE_OPCION[v] || v);
+window.addEventListener("beforeunload", (e) => { if (sinGuardar()) e.preventDefault(); });
+
+async function ajustesSistema(caja) {
+  esqueleto(caja);
+  let lista;
+  try { lista = await api("/ajustes"); } catch (e) { error(caja, e); return; }
+  pendientes = {};
+  const invalidos = new Set();
+  const barra = el("div", { class: "barra-guardar", hidden: true, role: "region", "aria-label": "Cambios sin guardar" });
+  const valorDe = (a) => (a.clave in pendientes ? pendientes[a.clave] : a.valor);
+  const filasPesos = [];
+  const sumaPesos = el("p", { class: "suma-pesos" });
+
+  function anotar(a, valor, valido = true) {
+    if (valido) invalidos.delete(a.clave); else invalidos.add(a.clave);
+    if (valido && valor === a.valor) delete pendientes[a.clave]; else if (valido) pendientes[a.clave] = valor;
+    if (a.grupo === "Peso de cada dimensión") revisarPesos();
+    pintarBarra();
+  }
+  let pesosBien = true;
+  function revisarPesos() {
+    const total = filasPesos.reduce((s, a) => s + Number(valorDe(a)), 0);
+    const bien = pesosBien = Math.abs(total - 1) < 0.001;
+    sumaPesos.className = "suma-pesos " + (bien ? "ok" : "mal");
+    sumaPesos.textContent = (bien ? "Suman 1, como debe ser." : "Ahora suman " + total.toLocaleString("es-EC", { maximumFractionDigits: 3 }) + ". Tienen que sumar 1 para poder guardar.");
+  }
+  function pintarBarra() {
+    const n = Object.keys(pendientes).length;
+    barra.hidden = n === 0 && invalidos.size === 0;
+    const guardar = el("button", { type: "button", class: "boton boton-primario boton-chico", text: "Guardar cambios", disabled: invalidos.size > 0 || !pesosBien || n === 0, onclick: () => conCarga(guardar, async () => {
+      if ("etapa" in pendientes && !(await confirmar({ titulo: "Cambiar a " + NOMBRE_OPCION[pendientes.etapa].toLowerCase(), texto: "Cambian de una vez los umbrales de zonas concurridas y de prioridad automática. Los que moviste a mano se mantienen.", boton: "Cambiar etapa" }))) return;
+      try {
+        lista = await enviarJson("/ajustes", "PUT", pendientes);
+        aviso(n === 1 ? "Ajuste guardado. Ya se está aplicando." : "Ajustes guardados. Ya se están aplicando.", "ok");
+        pendientes = {}; dibujar();
+      } catch (e) { aviso(e.message, "error"); }
+    }) });
+    barra.replaceChildren(el("p", { text: invalidos.size ? "Revisa los valores marcados en rojo." : !pesosBien ? "Los pesos tienen que sumar 1." : n === 1 ? "1 cambio sin guardar" : n + " cambios sin guardar" }),
+      el("div", { class: "barra-guardar-acciones" },
+        el("button", { type: "button", class: "boton boton-texto boton-chico", text: "Descartar", onclick: () => { pendientes = {}; invalidos.clear(); dibujar(); } }), guardar));
+  }
+
+  async function restablecer(claves, boton) {
+    await conCarga(boton, async () => {
+      try {
+        lista = await enviarJson("/ajustes/restablecer", "POST", { claves });
+        claves.forEach((c) => delete pendientes[c]);
+        aviso(claves.length === 1 ? "Volvió a su valor por defecto." : "Todo volvió a los valores por defecto.", "ok");
+        dibujar();
+      } catch (e) { aviso(e.message, "error"); }
+    });
+  }
+
+  function control(a) {
+    const nombre = "ajuste-" + a.clave.replace(/\./g, "-");
+    if (a.tipo === "si_no") {
+      const entrada = el("input", { type: "checkbox", role: "switch", id: nombre, onchange: () => anotar(a, entrada.checked) });
+      entrada.checked = valorDe(a);
+      return el("label", { class: "conmutador", for: nombre }, entrada, el("span", { "aria-hidden": "true" }), el("b", { class: "solo-lectores", text: a.nombre }));
+    }
+    if (a.tipo === "opcion") {
+      const grupo = el("div", { class: "segmentos", role: "group", "aria-label": a.nombre });
+      const pintar = () => grupo.replaceChildren(...a.opciones.map((o) => el("button", { type: "button", "aria-pressed": String(valorDe(a) === o), text: typeof o === "number" ? o + " " + a.unidad : (NOMBRE_OPCION[o] || o),
+        onclick: () => { anotar(a, o); pintar(); } })));
+      pintar();
+      return grupo;
+    }
+    const entrada = el("input", { type: "number", id: nombre, inputmode: a.tipo === "entero" ? "numeric" : "decimal", min: a.minimo, max: a.maximo, step: a.tipo === "entero" ? 1 : 0.01, value: valorDe(a) });
+    entrada.addEventListener("input", () => {
+      const v = Number(entrada.value.replace(",", "."));
+      const valido = entrada.value !== "" && Number.isFinite(v) && v >= a.minimo && v <= a.maximo && (a.tipo !== "entero" || Number.isInteger(v));
+      entrada.classList.toggle("campo-error", !valido);
+      entrada.setAttribute("aria-invalid", String(!valido));
+      anotar(a, valido ? v : a.valor, valido);
+    });
+    return el("span", { class: "campo-numero" }, entrada, a.unidad ? el("span", { class: "unidad", text: a.unidad }) : null);
+  }
+
+  function fila(a) {
+    const etiqueta = el(a.tipo === "opcion" ? "span" : "label", { class: "ajuste-nombre", for: a.tipo === "opcion" ? null : "ajuste-" + a.clave.replace(/\./g, "-"), text: a.nombre });
+    const pie = el("p", { class: "ajuste-pie" },
+      a.ayuda ? el("span", { text: a.ayuda + " " }) : null,
+      el("span", { class: "rango", text: a.tipo === "entero" || a.tipo === "decimal" ? "Entre " + a.minimo.toLocaleString("es-EC") + " y " + a.maximo.toLocaleString("es-EC") + ". " : "" }));
+    const marca = a.cambiado ? el("p", { class: "ajuste-cambiado" }, el("span", { text: "Cambiado. Por defecto: " + legible(a, a.por_defecto) + "." }),
+      (() => { const b = el("button", { type: "button", class: "boton-enlace", text: "Volver al valor por defecto", onclick: () => restablecer([a.clave], b) }); return b; })()) : null;
+    return el("div", { class: "ajuste" + (a.cambiado ? " es-cambiado" : "") }, el("div", { class: "ajuste-texto" }, etiqueta, pie, marca), el("div", { class: "ajuste-control" }, control(a)));
+  }
+
+  function dibujar() {
+    invalidos.clear(); filasPesos.length = 0;
+    const etapa = lista.find((a) => a.clave === "etapa");
+    const grupos = [];
+    for (const a of lista) {
+      if (a.clave === "etapa") continue;
+      let g = grupos.find((x) => x.nombre === a.grupo);
+      if (!g) { g = { nombre: a.grupo, items: [] }; grupos.push(g); }
+      g.items.push(a);
+      if (a.grupo === "Peso de cada dimensión") filasPesos.push(a);
+    }
+    const cambiados = lista.filter((a) => a.cambiado);
+    const todo = el("button", { type: "button", class: "boton boton-secundario boton-chico", text: "Volver todo a los valores por defecto", onclick: async () => {
+      if (await confirmar({ titulo: "Volver todo a los valores por defecto", texto: "Los " + cambiados.length + " ajustes cambiados vuelven a lo que dice configuracion.json. Queda en la auditoría.", boton: "Volver todo", peligro: true })) restablecer(cambiados.map((a) => a.clave), todo);
+    } });
+    caja.replaceChildren(
+      tarjeta("Etapa del proyecto", el("p", { class: "sub-titulo", text: etapa.ayuda }),
+        el("div", { class: "ajuste-etapa" }, control(etapa), etapa.cambiado ? el("span", { class: "etiqueta-chica", text: "Por defecto: " + legible(etapa, etapa.por_defecto) }) : null)),
+      el("section", { class: "tarjeta ajustes" },
+        el("div", { class: "ajustes-cabecera" }, el("div", {}, el("h2", { text: "Umbrales y opciones" }),
+          el("p", { class: "sub-titulo", text: cambiados.length ? (cambiados.length === 1 ? "1 ajuste cambiado" : cambiados.length + " ajustes cambiados") + " desde el panel. Lo que cambies se aplica al guardar, sin reiniciar." : "Todo está como en configuracion.json. Lo que cambies se aplica al guardar, sin reiniciar." })), cambiados.length ? todo : null),
+        ...grupos.map((g) => {
+          const n = g.items.filter((a) => a.cambiado).length;
+          const d = el("details", { class: "grupo-ajustes", open: gruposAbiertos.has(g.nombre) || null, ontoggle: () => (d.open ? gruposAbiertos.add(g.nombre) : gruposAbiertos.delete(g.nombre)) },
+            el("summary", {}, el("span", { text: g.nombre }), el("small", { text: g.items.length + " ajustes" + (n ? ", " + n + " cambiado" + (n > 1 ? "s" : "") : "") })),
+            g.nombre === "Peso de cada dimensión" ? sumaPesos : null,
+            ...g.items.map(fila));
+          return d;
+        })),
+      barra);
+    revisarPesos(); pintarBarra();
+  }
+  dibujar();
 }
 
 async function servidor(caja) {

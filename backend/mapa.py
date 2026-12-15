@@ -24,7 +24,11 @@ from backend.config import CARTO_API_KEY, CONFIG, MAPA_RESPALDO_OSM, STADIA_API_
 AJUSTES = CONFIG["mapa"]
 ZONA = CONFIG["zona"]
 # En claro, Voyager (calles y nombres legibles, con color); "positron" lo deja mas apagado (configuracion.json -> mapa.estilo_claro)
-ESTILOS_CARTO = {"claro": {"positron": "light_all"}.get(AJUSTES.get("estilo_claro", "voyager"), "voyager"), "oscuro": "dark_all"}
+def _estilo_carto(tema):
+    """Se lee cada vez: el administrador puede cambiar el estilo desde el panel."""
+    if tema == "oscuro":
+        return "dark_all"
+    return "light_all" if AJUSTES.get("estilo_claro") == "positron" else "voyager"
 ESTILOS_STADIA = {"claro": "alidade_smooth", "oscuro": "alidade_smooth_dark"}
 URL_CARTO = "https://basemaps.cartocdn.com/rastertiles/{estilo}/{z}/{x}/{y}{r}.png?key={llave}"
 URL_STADIA = "https://tiles.stadiamaps.com/tiles/{estilo}/{z}/{x}/{y}{r}.png?api_key={llave}"
@@ -126,7 +130,7 @@ def _direcciones(estilo, z, x, y, retina):
     """Las fuentes configuradas, en orden, con su direccion (primero la de alta definicion si la pantalla la usa)."""
     r = ("@2x", "") if retina else ("",)
     if CARTO_API_KEY:
-        yield "carto", [URL_CARTO.format(estilo=ESTILOS_CARTO[estilo], z=z, x=x, y=y, r=s, llave=CARTO_API_KEY) for s in r]
+        yield "carto", [URL_CARTO.format(estilo=_estilo_carto(estilo), z=z, x=x, y=y, r=s, llave=CARTO_API_KEY) for s in r]
     if STADIA_API_KEY:
         yield "stadia", [URL_STADIA.format(estilo=ESTILOS_STADIA[estilo], z=z, x=x, y=y, r=s, llave=STADIA_API_KEY) for s in r]
     if MAPA_RESPALDO_OSM:

@@ -2,6 +2,30 @@
 
 Formato: `MAYOR.MENOR.PARCHE`. Cada versión dice **qué cambia**, **qué debe hacer el equipo** y **qué se rompe**.
 
+## 6.4.0-beta · 2026-12-14
+
+Ajustes desde el panel, más rapidez y pantallas pulidas.
+
+- **Panel → Sistema → Ajustes.** El administrador cambia la etapa (piloto o despliegue) y 50 umbrales y opciones: calidad y pesos,
+  repetidos y prioridad, lo que pide la app al reportar, mapa público, sesiones, límites contra abuso, retención y avisos de espacio.
+  Grupos plegables, rango y valor por defecto en cada uno, una sola barra para guardar o descartar, «volver al valor por defecto»
+  por ajuste o todos juntos. Se valida en el servidor (rangos y reglas entre ajustes), se aplica sin reiniciar y queda en la
+  auditoría. Guía: `docs/guias/AJUSTES_DEL_SISTEMA.md`. Migración `014_ajustes_sistema`.
+- **Más rápido al enviar.** Guardar un reporte hace unos 10 viajes a la base en lugar de 18 (participante y reporte en una sola
+  sentencia, el contexto de calidad en una consulta, la conexión ya no se prueba en cada pedido). Con la base en otra región cada
+  viaje cuenta: `render.yaml` pide ahora Render en **Ohio**, junto a Azure Canada Central (ver «Rapidez» en la guía de despliegue).
+- **Servidor despierto** de 6:00 a 23:00 con un flujo de GitHub que lo visita cada 10 minutos (se apaga con
+  `MANTENER_DESPIERTO = no`).
+- **La app se siente más ágil:** cambiar de pestaña o de paso es inmediato (sin desplazamiento animado ni tarjetas que entran una a
+  una) y, si el permiso de ubicación ya está dado, el GPS empieza a afinar desde que se abre la app.
+- **Pantallas:** la pestaña «Ciudad» aparece desde el primer instante; en los mapas los botones de zoom ya no tapan la leyenda (la
+  leyenda pasa a dos líneas si no cabe, sin cortarse); en oscuro, el mapa de respaldo de OpenStreetMap se oscurece; se quita el
+  botón flotante «Ver más», que tapaba mapas y textos; los saltos a «Tu privacidad» y a la encuesta llegan justo bajo la cabecera y
+  marcan la tarjeta; el paso «Dónde» entra mejor en celulares bajos; en el panel a 360 px la barra deja solo el logo y las filas de
+  zonas no se salen; el separador «·» ya no queda pegado al texto.
+- Qué debe hacer el equipo: desplegar (la migración corre sola). Opcional y recomendado: mover el servicio de Render a Ohio.
+- Qué se rompe: nada.
+
 ## 6.3.2-beta · 2026-12-14
 
 Arreglos de la app instalada (APK) frente a un servidor que se duerme.

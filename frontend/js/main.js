@@ -113,7 +113,7 @@ function mostrarPaso(numero) {
   });
   const titulo = $("titulo-" + numero);
   titulo.focus({ preventScroll: true });
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  window.scrollTo(0, 0);
 }
 
 function mostrarAlerta(id, texto) {
@@ -493,8 +493,8 @@ async function continuarPaso2() {
       el("span", { class: "ico-cat grande c-" + estado.categoria }, icono(estado.categoria)),
       el("div", {}, el("strong", { text: nombreDeCategoria(estado.categoria) }))),
     descripcion ? el("p", { class: "resumen-texto", text: "«" + descripcion + "»" }) : null,
-    el("p", { class: "resumen-lugar" }, icono("pin"), el("span", { text: (dentro ? "Ubicación lista" : "Fuera de la zona del estudio") + " · ±" +
-      Math.round(u.precision) + " m" + (u.ajustada ? " · corregida a mano" : "") })),
+    el("p", { class: "resumen-lugar" }, icono("pin"), el("span", { text: (dentro ? "Ubicación lista" : "Fuera de la zona del estudio") + " (±" +
+      Math.round(u.precision) + " m" + (u.ajustada ? ", corregida a mano" : "") + ")" })),
     estado.fotos.length ? el("div", { class: "resumen-fotos" }, ...estado.fotos.map((f, i) => el("img", { src: f.urlVistaPrevia, alt: "Foto " + (i + 1) }))) : null,
   ].filter(Boolean));     // replaceChildren escribiria "null" como texto
   mostrarAlerta("aviso-similar", "");
@@ -569,7 +569,7 @@ function mostrarExito(guardadoEnElCelular, id) {
     : "Tu reporte #" + id + " ya está en la plataforma. En «Mis reportes» verás cuando lo atiendan.";
   $("exito-icono").firstElementChild.setAttribute("href", guardadoEnElCelular ? "/iconos.svg#i-reloj" : "/iconos.svg#i-check");
   $("titulo-exito").focus({ preventScroll: true });
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  window.scrollTo(0, 0);
 }
 
 async function enviar() {
@@ -666,14 +666,32 @@ function pestanaCiudad() {
   $("pestana-ciudad").hidden = !activo;
 }
 
+// Cambiar de pestaña es inmediato: se muestra la vista y se sube al inicio sin animacion (la animacion larga hacia
+// sentir lenta la app). Devuelve una promesa que se cumple cuando la vista ya tiene su contenido dibujado.
 function irA(vista) {
   for (const nombre of ["reportar", "ciudad", "mis", "ayuda"]) $("vista-" + nombre).hidden = nombre !== vista;
   if (vista === "ciudad") mostrarCiudad(); else if (transparencia) transparencia.ocultar();
   document.querySelectorAll(".pestanas button").forEach((b) => b.toggleAttribute("aria-current", b.dataset.vista === vista));
   document.querySelectorAll(".pestanas button").forEach((b) => { if (b.dataset.vista === vista) b.setAttribute("aria-current", "page"); });
-  if (vista === "mis") identidadLista.then(() => participante.cargarMisReportes());
-  if (vista === "ayuda") identidadLista.then(() => participante.pintarAyuda());
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  window.scrollTo(0, 0);
+  if (vista === "mis") return identidadLista.then(() => participante.cargarMisReportes());
+  if (vista === "ayuda") return identidadLista.then(() => participante.pintarAyuda());
+  return Promise.resolve();
+}
+
+// Lleva a una parte de una pestaña (por ejemplo, «Tu privacidad» dentro de Ayuda). Espera a que la pestaña este dibujada
+// y a que el navegador acomode todo antes de desplazarse: si no, el salto quedaba a medias o pasado. Al llegar, la tarjeta
+// se marca un momento para que se vea donde se aterrizo.
+async function irAParte(vista, id) {
+  await irA(vista);
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const destino = $(id);
+  if (!destino) return;
+  const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  destino.scrollIntoView({ block: "start", behavior: quieto ? "auto" : "smooth" });
+  destino.classList.remove("destacada"); void destino.offsetWidth; destino.classList.add("destacada");
+  const titulo = destino.querySelector("h2");
+  if (titulo) { titulo.tabIndex = -1; titulo.focus({ preventScroll: true }); }
 }
 
 let identidadLista = Promise.resolve();
@@ -691,7 +709,7 @@ async function iniciar() {
   });
   document.querySelectorAll(".pestanas button").forEach((b) => b.addEventListener("click", () => irA(b.dataset.vista)));
   $("ver-mis").addEventListener("click", () => irA("mis"));
-  $("ir-encuesta").addEventListener("click", () => { irA("ayuda"); setTimeout(() => $("caja-encuesta").scrollIntoView({ behavior: "smooth" }), 80); });
+  $("ir-encuesta").addEventListener("click", () => irAParte("ayuda", "caja-encuesta"));
   iniciarTeclado();
   dibujarCategorias();
   dibujarFotos();
@@ -713,7 +731,7 @@ async function iniciar() {
   $("boton-enviar").addEventListener("click", enviar);
   $("otro-reporte").addEventListener("click", () => mostrarPaso(1));
   $("aceptar-bienvenida").addEventListener("click", aceptarBienvenida);
-  $("ver-privacidad").addEventListener("click", () => { irA("ayuda"); setTimeout(() => { const p = $("caja-privacidad"); if (p) p.scrollIntoView({ behavior: "smooth" }); }, 80); });
+  $("ver-privacidad").addEventListener("click", () => irAParte("ayuda", "caja-privacidad"));
   $("estado-red").addEventListener("click", vaciarPendientes);
   window.addEventListener("online", vaciarPendientes);
   // si el servidor estaba dormido o fallo un envio, se reintenta solo cada minuto y al volver a la app
@@ -738,7 +756,10 @@ async function iniciar() {
   addEventListener("servidor-despertando", () => aviso("Conectando con el servidor. La primera vez del día puede tardar hasta un minuto.", "info"));
   pestanaCiudad();
   dibujarCategorias();
-  if (hayConsentimiento()) mostrarPaso(1); else mostrarBienvenida();
+  if (hayConsentimiento()) {
+    mostrarPaso(1);
+    ubicacionEnSegundoPlano();     // si el permiso ya esta dado, el GPS afina desde que se abre la app (se apaga solo al llegar)
+  } else mostrarBienvenida();
   const antes = JSON.stringify(estado.config.categorias);
   await cargarConfiguracion();
   pestanaCiudad();

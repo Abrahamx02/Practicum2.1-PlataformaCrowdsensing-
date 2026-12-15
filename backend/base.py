@@ -1,5 +1,7 @@
 """Conexion a la base de datos (con "pool") y migraciones."""
 import os
+import time
+import weakref
 
 import psycopg
 from psycopg_pool import ConnectionPool
@@ -18,13 +20,30 @@ def _preparar(con):
     con.commit()
 
 
+_ultimo_uso = weakref.WeakKeyDictionary()       # conexion -> cuando se devolvio al pool
+REVISAR_SI_QUIETA_S = 20
+
+
+def _revisar(con):
+    """Antes se probaba la conexion en CADA pedido: un viaje extra a la base, que se nota cuando la base esta en otra region.
+    Ahora solo se prueba si estuvo quieta un rato (ahi es cuando una red o un firewall pudo cortarla)."""
+    if time.monotonic() - _ultimo_uso.get(con, 0) > REVISAR_SI_QUIETA_S:
+        ConnectionPool.check_connection(con)
+
+
+def _al_devolver(con):
+    _ultimo_uso[con] = time.monotonic()
+
+
 def abrir_pool():
     """Un pool reutiliza conexiones abiertas: abrir una conexion nueva en cada pedido es lento.
     max_idle=240: cierra las conexiones quietas antes de que una base "serverless" (Neon) se suspenda.
+    keepalives: el sistema detecta solo una conexion cortada (Azure cierra las inactivas) sin esperar a que falle un pedido.
     """
     global pool
     pool = ConnectionPool(DATABASE_URL, min_size=POOL_MIN, max_size=POOL_MAX, max_idle=240, timeout=15,
-                          configure=_preparar, check=ConnectionPool.check_connection, open=False)
+                          kwargs={"keepalives": 1, "keepalives_idle": 30, "keepalives_interval": 10, "keepalives_count": 3},
+                          configure=_preparar, check=_revisar, reset=_al_devolver, open=False)
     # wait=False: el servidor enciende aunque la base tarde en despertar; /salud?base=1 dira 'degradado' hasta que conecte
     pool.open(wait=False)
 

@@ -2,6 +2,9 @@
    señal. Tipografía Overpass (heredera de las letras de las señales de tránsito), alojada en el propio servidor.
    tema.js pone data-tema="oscuro" cuando toca. */
 @font-face { font-family: "Overpass"; src: url("../fuentes/overpass.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
+/* el punto medio (·) de Overpass no deja espacio a su derecha ("#267 ·10 dic"): ese solo caracter sale de una fuente del sistema.
+   Si ninguna esta, el navegador usa el de Overpass como antes. */
+@font-face { font-family: "Overpass"; src: local("Roboto"), local("Arial"), local("Helvetica Neue"), local("Helvetica"), local("Segoe UI"), local("DejaVu Sans"); unicode-range: U+00B7; font-weight: 100 900; }
 :root {
   color-scheme: light;
   /* marca: amarillo de señal sobre asfalto */
@@ -79,11 +82,12 @@ html { scroll-padding-top: calc(var(--alto-barra, calc(64px + env(safe-area-inse
 }
 main { max-width: 640px; margin: 0 auto; padding: 18px var(--g) calc(104px + env(safe-area-inset-bottom)); }
 @media (max-width: 400px) { main { padding-left: 10px; padding-right: 10px; } .tarjeta { padding: 18px 14px; border-radius: 22px; } .paso-titulo { font-size: 1.65rem; } }
-.vista { animation: entra .45s var(--suave) both; }
-@keyframes entra { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+/* cambiar de pantalla tiene que sentirse inmediato: una entrada corta y suave en la vista, no en cada tarjeta */
+.vista { animation: entra .18s var(--suave) both; }
+@keyframes entra { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
 /* ---- tarjetas y textos ---- */
-.tarjeta { background: var(--superficie); border-radius: 26px; padding: 22px; box-shadow: var(--sombra); margin-bottom: 14px; animation: entra .5s var(--suave) both; transition: background-color .35s; }
+.tarjeta { background: var(--superficie); border-radius: 26px; padding: 22px; box-shadow: var(--sombra); margin-bottom: 14px; transition: background-color .35s; }
 .tarjeta h2 { font-size: 1.12rem; margin-bottom: 10px; }
 .paso-titulo { font-size: 1.85rem; font-weight: 760; margin-bottom: 6px; }
 .paso-titulo:focus { outline: none; }
@@ -116,7 +120,7 @@ main { max-width: 640px; margin: 0 auto; padding: 18px var(--g) calc(104px + env
 @keyframes pulso { 50% { opacity: .45; } }
 
 /* ---- campos ---- */
-textarea, input[type="text"], input[type="search"], input[type="password"], select {
+textarea, input[type="text"], input[type="search"], input[type="password"], input[type="number"], select {
   width: 100%; font: inherit; color: var(--texto); background: var(--superficie-2); border: 0; border-radius: 16px; padding: 14px 16px; min-height: var(--alto);
   box-shadow: inset 0 0 0 1px var(--borde); transition: box-shadow .2s, background .2s; }
 textarea { resize: vertical; min-height: 96px; }
@@ -368,12 +372,6 @@ dialog::backdrop { background: rgba(0, 0, 0, .5); animation: velo .3s both; }
 @media (max-width: 899px) { body.teclado-abierto .pestanas { display: none; } }
 body.teclado-abierto .acciones.fija { bottom: calc(var(--teclado) + 8px); }
 body.teclado-abierto main { padding-bottom: calc(var(--teclado) + 24px); }
-.ver-mas-abajo { position: fixed; right: 12px; bottom: calc(var(--alto-pestanas) + 92px); z-index: 25; display: inline-flex; align-items: center; gap: 4px;
-  padding: 6px 11px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--texto) 82%, transparent); color: var(--superficie); font: inherit; font-size: .74rem; font-weight: 650; cursor: pointer;
-  box-shadow: 0 8px 18px -10px rgba(0, 0, 0, .5); animation: entra .35s var(--suave) both; }
-.ver-mas-abajo .icono { width: 1em; height: 1em; }
-@media (max-height: 520px), (min-width: 900px) { .ver-mas-abajo { display: none; } }
-.panel .ver-mas-abajo { display: none; }   /* en el panel no: tapa datos; ahi se desplaza como en cualquier pagina */
 
 /* ---- estado de atencion del municipio (Mis reportes y panel) ---- */
 .pildoras-columna { display: grid; gap: 4px; justify-items: end; }
@@ -443,8 +441,11 @@ body.teclado-abierto main { padding-bottom: calc(var(--teclado) + 24px); }
 .mapa-arriba > * { pointer-events: auto; box-shadow: var(--sombra); } .segmentos-mapa { background: var(--vidrio); }
 .interruptor { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 14px; background: var(--vidrio); font-weight: 650; font-size: .86rem; cursor: pointer; }
 .interruptor input { accent-color: var(--acento); width: 18px; height: 18px; }
-.mapa-controles { position: absolute; right: 12px; bottom: 44px; display: grid; gap: 8px; }
-.mapa-pie { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; gap: 10px; padding: 6px 12px; font-size: .72rem; background: var(--vidrio); color: var(--texto-suave); }
+.mapa-abajo { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; pointer-events: none; }
+.mapa-flotantes { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; padding: 0 12px 12px; }
+.mapa-flotantes > * { pointer-events: auto; }
+.mapa-controles { display: grid; gap: 8px; margin-left: auto; }
+.mapa-pie { pointer-events: auto; display: flex; justify-content: space-between; gap: 4px 10px; padding: 6px 12px; font-size: .72rem; background: var(--vidrio); color: var(--texto-suave); }
 .leyenda-mapa { display: flex; gap: 12px; } .leyenda-mapa span { display: inline-flex; align-items: center; gap: 5px; } .leyenda-mapa i { width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
 .leyenda-mapa .m-aceptar { color: var(--verde); } .leyenda-mapa .m-revisar { color: var(--naranja); } .leyenda-mapa .m-descartar { color: var(--rojo); }
 .leyenda-mapa span { color: var(--texto-suave); } .leyenda-mapa i { background: var(--c); }
@@ -517,8 +518,11 @@ body.teclado-abierto main { padding-bottom: calc(var(--teclado) + 24px); }
 .privacidad-plegable .garantias { margin: 0 12px 10px; background: var(--superficie); }
 .privacidad-plegable .aviso-completo { margin: 0 16px; padding-left: 18px; display: grid; gap: 8px; font-size: .86rem; color: var(--texto-suave); }
 .privacidad-plegable > .nota { margin: 10px 16px 0; }
-@media (min-width: 900px) { .mapa-pie .leyenda-mapa { flex-wrap: wrap; } .mapa-pie .atribucion { flex: none; } .mapa-controles { bottom: 76px; } }
-@media (max-width: 899px) { .mapa-pie .leyenda-mapa { -webkit-mask-image: linear-gradient(to right, #000 82%, transparent); mask-image: linear-gradient(to right, #000 82%, transparent); padding-right: 24px; } }
+/* la leyenda nunca se corta: si no cabe, pasa a dos lineas; el credito del mapa va al final, pequeño y sin partirse */
+.mapa-pie { flex-wrap: wrap; } .mapa-pie .leyenda-mapa { flex-wrap: wrap; overflow: visible; row-gap: 2px; }
+.mapa-pie .atribucion { flex: none; margin-left: auto; white-space: nowrap; font-size: .68rem; opacity: .9; }
+/* en oscuro, si el servidor tuvo que usar OpenStreetMap (claro), se oscurece para que no encandile */
+[data-tema="oscuro"] [data-fondo="osm"] .mosaico { filter: invert(.9) hue-rotate(180deg) saturate(.55) brightness(.95) contrast(.9); }
 
 /* foto de la solucion: en la linea de tiempo de "Mis reportes" y en la hoja del panel */
 .foto-resuelta { margin: 10px 0 0; border-radius: 14px; overflow: hidden; background: var(--superficie-2); font-size: .85rem; color: var(--texto-suave); }
@@ -529,8 +533,19 @@ body.teclado-abierto main { padding-bottom: calc(var(--teclado) + 24px); }
 .foto-solucion-vista { width: 100%; max-height: 220px; object-fit: cover; border-radius: 14px; }
 
 /* escala del mapa de calor (un tono, de poco a mucho) */
-.escala-calor { position: absolute; left: 12px; bottom: 44px; display: none; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 12px;
+.escala-calor { display: none; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 12px;
   background: var(--vidrio); box-shadow: var(--sombra); font-size: .74rem; font-weight: 600; color: var(--texto); }
 .con-calor .escala-calor { display: inline-flex; }
 .escala-calor i { width: 84px; height: 10px; border-radius: 5px;
   background: linear-gradient(90deg, var(--calor-1), var(--calor-2), var(--calor-3), var(--calor-4), var(--calor-5)); }
+
+/* al llegar a una parte de Ayuda desde otro lugar, la tarjeta se marca un momento para que se vea donde se aterrizo */
+.tarjeta.destacada { animation: destacar 1.4s var(--suave) .25s both; }
+@keyframes destacar { 0% { box-shadow: var(--sombra), 0 0 0 0 var(--foco); } 30% { box-shadow: var(--sombra), 0 0 0 4px var(--foco); } 100% { box-shadow: var(--sombra), 0 0 0 0 transparent; } }
+#paso-1, #paso-2, #paso-3, #bienvenida, #pantalla-exito { animation: entra .18s var(--suave) both; }
+/* celulares bajos (≤ 760 px de alto): el paso «Dónde» entra sin desplazarse tanto: medidor y mapa mas compactos */
+@media (max-width: 899px) and (max-height: 760px) {
+  .medidor { width: 116px; height: 116px; margin: 0 auto 4px; } .medidor .centro strong { font-size: 1.4rem; } .medidor .centro span { font-size: .66rem; max-width: 76px; }
+  .minimapa { height: 200px; }
+  #paso-2 .paso-ayuda { margin-bottom: 6px; }
+}

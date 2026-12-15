@@ -1,4 +1,5 @@
 """Configuracion del servidor: variables de entorno (.env en tu computador, "Environment" en Render) y configuracion.json."""
+import copy
 import json
 import logging
 import os
@@ -25,7 +26,7 @@ def aplicar_etapa(config, etapa=None):
         if isinstance(valores, dict) and isinstance(config.get(clave), dict):
             config[clave] = {**config[clave], **valores}
         else:
-            config[clave] = valores
+            config[clave] = copy.deepcopy(valores)
     config["etapa"] = etapa
     return config
 
