@@ -1,5 +1,5 @@
 {
-  "version_api": "6.2.0",
+  "version_api": "6.3.0",
   "categorias": [
     {
       "id": "bache",
@@ -61,7 +61,8 @@
   "mapa": {
     "zoom_min": 11,
     "zoom_max": 19,
-    "margen_grados": 0.3
+    "margen_grados": 0.3,
+    "google_tope_mensual": 90000
   },
   "captura": {
     "max_descripcion": 280,

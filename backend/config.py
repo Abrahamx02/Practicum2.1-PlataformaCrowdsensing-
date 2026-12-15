@@ -65,6 +65,10 @@ HABILITAR_DOCS = os.getenv("HABILITAR_DOCS", "0") == "1"
 
 # llave gratuita de CARTO (mapa de fondo). Vive SOLO en el servidor: el navegador nunca la ve, los mosaicos pasan por /api/v1/mapa
 CARTO_API_KEY = (os.getenv("CARTO_API_KEY") or "").strip()
+# Mapa principal de Google (Map Tiles API). Si falta, el mapa usa CARTO y OpenStreetMap como antes. Guia: docs/guias/MAPA_GOOGLE.md
+GOOGLE_MAPS_API_KEY = (os.getenv("GOOGLE_MAPS_API_KEY") or "").strip()
+# Tope de mosaicos de Google por mes; al llegar, el mapa pasa solo a CARTO/OpenStreetMap hasta el mes siguiente
+GOOGLE_MAPS_TOPE_MENSUAL = int(os.getenv("GOOGLE_MAPS_TOPE_MENSUAL") or 0)
 # 1 = si CARTO falla o no hay llave, se usa OpenStreetMap como respaldo (el mapa nunca queda en blanco)
 MAPA_RESPALDO_OSM = os.getenv("MAPA_RESPALDO_OSM", "1") == "1"
 

@@ -39,6 +39,8 @@ services:
       MIGRAR_AL_INICIAR: "1"
       # el puerto solo abre en 127.0.0.1, asi que el unico "proxy" posible es el tunel de abajo: se confia en su cabecera
       CONFIAR_EN_PROXY: "1"
+      GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
+      GOOGLE_MAPS_TOPE_MENSUAL: ${GOOGLE_MAPS_TOPE_MENSUAL:-}
       CARTO_API_KEY: ${CARTO_API_KEY:-}
       MAPA_RESPALDO_OSM: ${MAPA_RESPALDO_OSM:-1}
       TUNEL_METRICAS: http://tunel:2000

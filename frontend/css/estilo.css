@@ -534,3 +534,7 @@ body.teclado-abierto main { padding-bottom: calc(var(--teclado) + 24px); }
 .con-calor .escala-calor { display: inline-flex; }
 .escala-calor i { width: 84px; height: 10px; border-radius: 5px;
   background: linear-gradient(90deg, var(--calor-1), var(--calor-2), var(--calor-3), var(--calor-4), var(--calor-5)); }
+
+/* credito del mapa de fondo (Google Maps pide su nombre y su texto de derechos; CARTO y OpenStreetMap, el suyo) */
+.marca-mapa { font-weight: 700; }
+.atribucion span + span, .mini-atribucion span + span { margin-left: 6px; }

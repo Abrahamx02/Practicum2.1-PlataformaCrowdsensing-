@@ -7,7 +7,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Header, HTTPException, Path, Query, Request, Response
 
-from backend import almacen, cache, repositorio
+from backend import almacen, cache, mapa, repositorio
 from backend.base import conexion
 from backend.config import CONFIG, IDS_CATEGORIAS
 from backend.esquemas import PATRON_CODIGO, PATRON_TOKEN, Encuesta, ReporteNuevo
@@ -62,7 +62,9 @@ def configuracion():
     return {"version": CONFIG["version_api"], "categorias": CONFIG["categorias"], "zona": CONFIG["zona"], "captura": CONFIG["captura"],
             "consentimiento": CONFIG["consentimiento"], "estados_atencion": CONFIG["incidencias"]["estados"],
             "gravedad": CONFIG["gravedad"], "etapa": CONFIG["etapa"],
-            "mapa_publico": {k: CONFIG["mapa_publico"][k] for k in ("activo", "dias", "dias_opciones", "redondeo_m")}}
+            "mapa_publico": {k: CONFIG["mapa_publico"][k] for k in ("activo", "dias", "dias_opciones", "redondeo_m")},
+            # que mapa de fondo usa la pagina (solo el nombre: las llaves nunca salen del servidor)
+            "mapa_fondo": mapa.fondo_configurado()}
 
 
 @router.post("/reportes", status_code=201, tags=["Participante"])

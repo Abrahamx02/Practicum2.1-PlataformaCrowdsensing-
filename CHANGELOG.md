@@ -2,6 +2,25 @@
 
 Formato: `MAYOR.MENOR.PARCHE`. Cada versión dice **qué cambia**, **qué debe hacer el equipo** y **qué se rompe**.
 
+## 6.3.0-beta · 2026-12-14
+
+Google Maps como mapa principal, con un respaldo que no deja el mapa en blanco.
+
+- **Mapa de Google** (Map Tiles API) en el formulario, «Mis reportes», el mapa público y el panel, si el servidor tiene
+  `GOOGLE_MAPS_API_KEY`. En claro se ve con colores apagados y sin íconos de comercios; en oscuro, con estilo de noche. Así
+  los puntos resaltan. La llave vive solo en el servidor.
+- **Nunca queda en blanco:** Google → CARTO → OpenStreetMap → último mosaico guardado. El servidor lleva su propio **tope mensual**
+  de mosaicos de Google (90.000 por defecto, por debajo de los 100.000 gratis) en la tabla nueva `uso_mapa`, para que no se pierda
+  si Render reinicia. Al llegar al tope, o si Google falla o responde sin cuota, pasa solo a CARTO. La página se entera y vuelve a
+  pedir el mapa entero al respaldo, para que no quede mezclado.
+- **Reglas de Google:** sus mosaicos no se guardan en el servidor ni en el celular, y abajo del mapa se muestra «Google Maps» con
+  el texto de derechos del área visible (`GET /api/v1/mapa/atribucion`).
+- Panel: Sistema → Servidor muestra qué mapa se usa y cuántos mosaicos de Google van en el mes.
+- Guía nueva: `docs/guias/MAPA_GOOGLE.md` (crear la llave, frenos de gasto en Google Cloud, llave gratis de CARTO, Render).
+- Qué debe hacer el equipo: crear las llaves y ponerlas en Render (`GOOGLE_MAPS_API_KEY`, `CARTO_API_KEY`). Sin ellas, todo
+  sigue como antes. La migración `014_uso_del_mapa.sql` se aplica sola.
+- Qué se rompe: nada.
+
 ## 6.2.0-beta · 2026-12-14
 
 Arreglos para las pruebas del piloto, colores accesibles y recuperación del administrador.
