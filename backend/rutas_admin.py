@@ -317,10 +317,15 @@ def revision_de_seguridad(request: Request, usuario=Depends(requiere("gestionar_
         fallidos = con.execute("SELECT count(*) FROM eventos WHERE accion = 'ingreso_fallido' AND cuando > now() - interval '1 hour'").fetchone()[0]
         sin_consentimiento = con.execute("SELECT count(*) FROM reportes WHERE NOT consentimiento").fetchone()[0]
         fotos = con.execute("SELECT count(*) FROM fotos").fetchone()[0]
+        recuperaciones = con.execute("SELECT count(*) FROM recuperaciones_admin WHERE creada_en > now() - interval '7 days'").fetchone()[0]
         cap = repositorio.capacidad(con)
     punto("Cuentas del equipo", "ok" if sin_cambiar == 0 and admins >= 1 else "aviso",
           str(admins) + " administrador(es) activo(s). " + ("Todas las cuentas cambiaron su clave temporal." if sin_cambiar == 0 else
                                                             str(sin_cambiar) + " cuenta(s) todavía con clave temporal."))
+    if recuperaciones:
+        punto("Recuperación de administrador", "aviso",
+              str(recuperaciones) + " solicitud(es) de recuperación desde la base de datos en los últimos 7 días. Si no fue tu equipo, "
+              "alguien tiene acceso a la base: cambia su contraseña en Azure. El detalle está en Auditoría.")
     punto("Ingresos fallidos (última hora)", "ok" if fallidos < 5 else "aviso" if fallidos < 30 else "alerta",
           ("Ninguno." if fallidos == 0 else str(fallidos) + " intentos.") + (" " + str(bloqueadas) + " cuenta(s) bloqueada(s) ahora." if bloqueadas else ""))
     punto("Documentación pública de la API", "aviso" if config.HABILITAR_DOCS else "ok",

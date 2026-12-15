@@ -223,3 +223,67 @@ test("el consentimiento vale solo para la version del aviso que se acepto", () =
   assert.equal(consentimientoVigente(null, "v4"), false);
   assert.equal(consentimientoVigente("v4", "v4"), false);
 });
+
+// ---------- version 6.2: "Buscar de nuevo" no deja al usuario sin ubicacion ----------
+test("la primera busqueda acepta una lectura reciente y, sin punto previo, buscar de nuevo no inventa uno", async () => {
+  const pedidas = [];
+  const geo = { watchPosition(ok, error, op) { pedidas.push(op.maximumAge); return pedidas.length; }, clearWatch() {} };   // bajo techo: no llega nada
+  const s = crearSeguidor({ objetivoM: 20, esperaMs: 30, geolocation: geo });
+  s.iniciar();
+  s.detener();
+  s.iniciar({ reiniciar: true });
+  assert.deepEqual(pedidas, [10000, 0]);                   // la primera vez sirve una lectura de hace unos segundos; la segunda, no
+  assert.equal(s.estado().renovando, false);               // no hay punto anterior que mostrar
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(s.estado().mejor, null);
+  assert.equal(s.estado().sinMejora, false);
+  assert.equal(s.estado().error.codigo, "sin_senal");
+});
+
+test("si al buscar de nuevo no llega nada, se recupera el punto anterior sin error", async () => {
+  const ahora = Date.now();
+  let llamada = 0;
+  const geo = {
+    watchPosition(ok, error, op) { llamada++; if (llamada === 1) setTimeout(() => ok(punto(70, ahora)), 0); this.op = op; return llamada; },
+    clearWatch() {},
+  };
+  const estados = [];
+  const s = crearSeguidor({ objetivoM: 20, esperaMs: 40, geolocation: geo, alCambiar: (e) => estados.push(e) });
+  s.iniciar();
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(s.estado().mejor.precision, 70);
+  s.iniciar({ reiniciar: true });
+  assert.equal(geo.op.maximumAge, 0);                      // lectura fresca, no la misma de antes
+  assert.equal(s.estado().renovando, true);                // el punto anterior sigue a la vista
+  assert.equal(s.estado().mejor.precision, 70);
+  await new Promise((r) => setTimeout(r, 80));
+  assert.equal(s.estado().buscando, false);
+  assert.equal(s.estado().error, null);                    // no se queda sin ubicacion
+  assert.equal(s.estado().sinMejora, true);
+  assert.equal(s.estado().mejor.precision, 70);
+});
+
+test("si al buscar de nuevo llega un punto nuevo, reemplaza al anterior", async () => {
+  const ahora = Date.now();
+  let llamada = 0;
+  const geo = {
+    watchPosition(ok) { llamada++; const p = llamada === 1 ? punto(70, ahora) : punto(12, ahora + 1); setTimeout(() => ok(p), 0); return llamada; },
+    clearWatch() {},
+  };
+  const s = crearSeguidor({ objetivoM: 20, esperaMs: 200, geolocation: geo });
+  s.iniciar();
+  await new Promise((r) => setTimeout(r, 20));
+  s.detener();
+  s.iniciar({ reiniciar: true });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(s.estado().mejor.precision, 12);
+  assert.equal(s.estado().renovando, false);
+  assert.equal(s.estado().sinMejora, false);
+});
+
+// ---------- version 6.2: colores de los graficos y del mapa ----------
+test("los colores cumplen contraste AA y se distinguen con daltonismo, en claro y oscuro", async () => {
+  const { revisar } = await import("../scripts/revisar_contraste.mjs");
+  const { fallas } = revisar();
+  assert.deepEqual(fallas, []);
+});

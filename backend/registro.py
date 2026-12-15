@@ -98,6 +98,8 @@ def instalar_middleware(app):
             respuesta.headers["Content-Security-Policy"] = CSP         # (las fotos traen la suya, mas estricta)
         if ruta.startswith("/api/v1/mapa/") and respuesta.status_code == 200:
             pass                                                   # los mosaicos del mapa si se guardan en el navegador
+        elif ruta.startswith("/api/v1/publico/") and "cache-control" in respuesta.headers:
+            pass                                                   # datos publicos y agregados: la ruta decide (max-age corto)
         elif ruta.startswith("/api/"):
             respuesta.headers["Cache-Control"] = "no-store"
         elif not ruta.startswith(("/docs", "/openapi.json", "/redoc")):

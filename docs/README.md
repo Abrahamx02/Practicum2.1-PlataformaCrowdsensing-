@@ -22,6 +22,7 @@
 | [DESPLIEGUE_EN_LA_NUBE.md](guias/DESPLIEGUE_EN_LA_NUBE.md) | Render y una base PostgreSQL en la nube (Azure, Neon), secretos y retención |
 | [DESPLIEGUE_MUNICIPIO.md](guias/DESPLIEGUE_MUNICIPIO.md) | Servidor propio o nube pagada para el Municipio: costos, ley y traspaso |
 | [APPS_MOVILES.md](guias/APPS_MOVILES.md) | Cómo se generan e instalan las apps de Android e iOS |
+| [RECUPERAR_ADMIN.md](guias/RECUPERAR_ADMIN.md) | Recuperar el acceso del administrador desde la base de datos |
 | [PUBLICAR_UNA_VERSION.md](guias/PUBLICAR_UNA_VERSION.md) · [PROTOCOLO_DE_ACTUALIZACION.md](guias/PROTOCOLO_DE_ACTUALIZACION.md) | Publicar una versión y actualizar sin perder datos |
 | [PRUEBAS_EN_CELULARES.md](guias/PRUEBAS_EN_CELULARES.md) | Casos para probar a mano en iPhone y Android |
 

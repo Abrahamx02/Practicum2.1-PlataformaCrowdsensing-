@@ -39,6 +39,10 @@ def _al_encender():
     base.abrir_pool()
     try:
         with base.conexion() as con:
+            for usuario, resultado in cuentas.aplicar_recuperaciones(con):   # las pendientes, y vence las viejas
+                if resultado in ("restablecida", "creada"):
+                    registro.warning("Recuperación de administrador aplicada desde la base de datos: cuenta %s (%s)", usuario, resultado)
+        with base.conexion() as con:
             creada = cuentas.crear_admin_inicial(con)
             if creada:
                 registro.info("Se creó la primera cuenta de administrador: %s (debe cambiar la clave al entrar)", creada["usuario"])

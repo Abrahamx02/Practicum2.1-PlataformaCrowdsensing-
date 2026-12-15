@@ -3,6 +3,20 @@
 const SVG = "http://www.w3.org/2000/svg";
 export const $ = (id) => document.getElementById(id);
 
+// Al saltar a una parte de la pagina (un enlace #algo o scrollIntoView), la cabecera fija no debe taparla. El CSS reserva
+// su espacio con scroll-padding-top; aqui se mide la altura real (cambia con la zona segura del celular, la letra o el
+// ancho de la pantalla) y se guarda en --alto-barra.
+if (typeof document !== "undefined" && typeof ResizeObserver !== "undefined") {
+  const medir = () => {
+    const barra = document.querySelector("header.barra");
+    if (barra) document.documentElement.style.setProperty("--alto-barra", Math.ceil(barra.getBoundingClientRect().height) + "px");
+    return barra;
+  };
+  const empezar = () => { const barra = medir(); if (barra) new ResizeObserver(medir).observe(barra); };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", empezar, { once: true });
+  else empezar();
+}
+
 // el("button", { class: "boton", onclick: fn }, "Texto", otroNodo)
 export function el(etiqueta, atributos, ...hijos) {
   const nodo = document.createElement(etiqueta);

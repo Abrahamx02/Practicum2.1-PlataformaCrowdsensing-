@@ -26,7 +26,25 @@ export function crearMapaBase(opciones = {}) {
   let colorPor = "estado";
   const ocultos = new Set();
   const categorias = () => (ctx().config && ctx().config.categorias) || [];
-  const rgbDe = (hex) => { const h = (hex || "#ff5e30").replace("#", ""); return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)).join(", "); };
+  // Mapa de calor: primero se acumula la densidad (cuantos reportes hay cerca) y luego se pinta con una escala de un
+  // solo tono (--calor-1 a --calor-5 en estilo.css): mas oscuro en claro, mas brillante en oscuro, siempre = mas reportes.
+  // Asi se lee igual con daltonismo y no se mezclan colores de tipos distintos.
+  let escalaCalor = null, temaCalor = "";
+  function escala() {
+    const tema = document.documentElement.dataset.tema || "";
+    if (escalaCalor && tema === temaCalor) return escalaCalor;
+    const css = getComputedStyle(document.documentElement);
+    const paradas = [1, 2, 3, 4, 5].map((i) => { const h = css.getPropertyValue("--calor-" + i).trim().replace("#", "") || "e58e00";
+      return [0, 2, 4].map((k) => parseInt(h.slice(k, k + 2), 16)); });
+    escalaCalor = new Uint8ClampedArray(256 * 3);
+    for (let v = 0; v < 256; v++) {
+      const t = v / 255 * 4, i = Math.min(3, Math.floor(t)), f = t - i;
+      for (let k = 0; k < 3; k++) escalaCalor[v * 3 + k] = paradas[i][k] + (paradas[i + 1][k] - paradas[i][k]) * f;
+    }
+    temaCalor = tema;
+    return escalaCalor;
+  }
+  const densidad = document.createElement("canvas");
   let arrastrado = false, distanciaInicial = 0, ultimaRueda = 0, reloj = null, pedido = 0;
 
   const capaMosaicos = el("div", { class: "capa-mosaicos" });
@@ -47,7 +65,10 @@ export function crearMapaBase(opciones = {}) {
         selectorColor.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.color === v)));
         limpiarMarcas(); pintarLeyenda(); dibujar();
       } }))) : null;
-  const caja = el("div", { class: "mapa" }, capaMosaicos, capaZonas, lienzo, capaMarcas,
+  // escala del calor: solo se ve con el calor encendido
+  const escalaVisible = el("div", { class: "escala-calor", role: "img", "aria-label": "Escala del mapa de calor: el color más intenso indica más reportes juntos" },
+    el("span", { text: "Pocos" }), el("i", { "aria-hidden": "true" }), el("span", { text: "Muchos" }));
+  const caja = el("div", { class: "mapa" }, capaMosaicos, capaZonas, lienzo, capaMarcas, escalaVisible,
     el("div", { class: "mapa-arriba" }, cuenta,
       el("div", { class: "interruptores" }, selectorColor,
         opciones.datos !== false && verCalor ? el("label", { class: "interruptor" }, el("input", { type: "checkbox", onchange: (e) => { calor = e.target.checked; caja.classList.toggle("con-calor", calor); dibujar(); } }), el("span", { text: "Calor" })) : null,
@@ -251,8 +272,7 @@ export function crearMapaBase(opciones = {}) {
         }
         marca.hidden = false;
         marca.style.transform = "translate(" + px.toFixed(1) + "px," + py.toFixed(1) + "px)";
-        const cat = colorPor === "tipo" ? categorias().find((c) => c.id === r.categoria) : null;
-        centros.push([px, py, 1, cat ? rgbDe(cat.color) : null]);
+        centros.push([px, py, 1]);
       }
     }
     if (ocultos.size && datos.tipo === "puntos") {
@@ -261,15 +281,28 @@ export function crearMapaBase(opciones = {}) {
     }
     if (opciones.alCambiarCuenta) opciones.alCambiarCuenta(cuenta.textContent);
     lienzo.width = calor ? vista.w : 0; lienzo.height = calor ? vista.h : 0;
-    if (calor) {
-      const c = lienzo.getContext("2d");
-      for (const [px, py, n, rgb] of centros) {
-        const radio = 40 + Math.min(40, Math.log2(n) * 6);
-        const tono = rgb || "255, 94, 48";        // por tipo: cada mancha toma el color de su tipo de problema
-        const g = c.createRadialGradient(px, py, 0, px, py, radio);
-        g.addColorStop(0, "rgba(" + tono + ", " + Math.min(0.7, 0.35 + Math.log2(n) * 0.05) + ")"); g.addColorStop(1, "rgba(" + tono + ", 0)");
-        c.fillStyle = g; c.fillRect(px - radio, py - radio, radio * 2, radio * 2);
+    if (calor && vista.w && vista.h) {
+      // a media resolucion: la mancha es suave igual y el calculo es cuatro veces mas rapido
+      const w = Math.ceil(vista.w / 2), h = Math.ceil(vista.h / 2);
+      densidad.width = w; densidad.height = h;
+      const d = densidad.getContext("2d", { willReadFrequently: true });
+      for (const [px, py, n] of centros) {
+        const radio = (40 + Math.min(40, Math.log2(n) * 6)) / 2, x = px / 2, y = py / 2;
+        const g = d.createRadialGradient(x, y, 0, x, y, radio);
+        g.addColorStop(0, "rgba(0, 0, 0, " + Math.min(0.6, 0.22 + Math.log2(n) * 0.05) + ")"); g.addColorStop(1, "rgba(0, 0, 0, 0)");
+        d.fillStyle = g; d.fillRect(x - radio, y - radio, radio * 2, radio * 2);
       }
+      const img = d.getImageData(0, 0, w, h), px = img.data, lut = escala();
+      for (let k = 0; k < px.length; k += 4) {
+        const a = px[k + 3];
+        if (!a) continue;
+        px[k] = lut[a * 3]; px[k + 1] = lut[a * 3 + 1]; px[k + 2] = lut[a * 3 + 2];
+        px[k + 3] = Math.min(225, 70 + a * 1.4);   // hasta lo mas leve se ve; lo denso no tapa del todo el mapa
+      }
+      d.putImageData(img, 0, 0);
+      const c = lienzo.getContext("2d");
+      c.imageSmoothingEnabled = true;
+      c.drawImage(densidad, 0, 0, vista.w, vista.h);
     }
   }
 

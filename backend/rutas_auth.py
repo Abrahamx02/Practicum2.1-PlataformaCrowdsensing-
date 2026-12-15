@@ -31,6 +31,9 @@ def ingresar(datos: Ingreso, request: Request, respuesta: Response):
     if not limite_logins.permitir(ip):
         raise HTTPException(status_code=429, detail="Demasiados intentos seguidos. Espera un minuto.")
     with conexion() as con:
+        # recuperacion del administrador pedida desde la base de datos: se aplica aqui, sin reiniciar el servidor
+        if con.execute("SELECT 1 FROM recuperaciones_admin WHERE aplicada_en IS NULL LIMIT 1").fetchone():
+            cuentas.aplicar_recuperaciones(con)
         token, vence, fila = cuentas.iniciar_sesion(con, datos.usuario.strip(), datos.clave, ip)
         if token is None:
             repositorio.registrar_evento(con, "-", "ingreso_fallido", "usuario " + huella(datos.usuario.strip().lower()), huella(ip))

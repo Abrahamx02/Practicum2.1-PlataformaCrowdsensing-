@@ -203,6 +203,13 @@ def test_cors_solo_para_la_app_instalada_y_rutas_del_participante(anonimo):
     assert "access-control-allow-origin" not in ajeno.headers
     panel = anonimo.options("/api/v1/auth/ingresar", headers=app)
     assert "access-control-allow-origin" not in panel.headers
+    # la app instalada tambien puede ver la foto de la solucion de sus reportes (version 6.2)
+    leer = {"Origin": "capacitor://localhost", "Access-Control-Request-Method": "GET", "Access-Control-Request-Headers": "x-token-participante"}
+    solucion = anonimo.options("/api/v1/mis-reportes/1/foto-solucion", headers=leer)
+    assert solucion.status_code == 204 and solucion.headers["access-control-allow-origin"] == "capacitor://localhost"
+    assert "x-token-participante" in solucion.headers["access-control-allow-headers"].lower()
+    for ruta in ("/api/v1/incidencias/1/foto-solucion", "/api/v1/exportar", "/api/v1/usuarios"):
+        assert "access-control-allow-origin" not in anonimo.options(ruta, headers=leer).headers
 
 
 def test_mapa_publico_sin_cuenta_y_sin_datos_personales(anonimo):

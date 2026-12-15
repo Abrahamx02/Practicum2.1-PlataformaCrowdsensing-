@@ -2,6 +2,30 @@
 
 Formato: `MAYOR.MENOR.PARCHE`. Cada versión dice **qué cambia**, **qué debe hacer el equipo** y **qué se rompe**.
 
+## 6.2.0-beta · 2026-12-14
+
+Arreglos para las pruebas del piloto, colores accesibles y recuperación del administrador.
+
+- **«Buscar de nuevo» ya no parece trabado.** El punto anterior se queda en el mapa mientras se busca, el botón sigue a la vista
+  con un contador («Buscando señal… N s») y, si no llega una señal mejor, se conserva el punto anterior con un aviso. Al buscar de
+  nuevo se pide una lectura fresca del GPS (antes podía repetir la misma lectura mala de hace 10 s).
+- **Colores de los gráficos y mapas revisados** con `scripts/revisar_contraste.mjs` (corre también en `npm test`): todo el texto
+  cumple WCAG AA en claro y oscuro; los seis tipos de problema y los estados se distinguen entre sí con visión normal y con los tres
+  tipos de daltonismo. En el mapa, cada tipo tiene además su forma de señal (triángulo, círculo, cuadrado, rombo, pentágono,
+  octágono). El mapa de calor pasa a una escala de un solo tono (más intenso = más reportes) con su leyenda «Pocos / Muchos».
+  Estados coherentes en todo el sistema: aceptar y resuelto en verde azulado, revisar en naranja, descartar en carmín,
+  en atención en azul, nuevo en asfalto y «no procede» en gris.
+- **Saltos dentro de la página** (por ejemplo, Ayuda → Tu privacidad): la cabecera fija ya no tapa el inicio de la sección. Se mide
+  su altura real, con la zona segura del celular, en todos los navegadores.
+- **Recuperar el administrador desde la base de datos** (guía `docs/guias/RECUPERAR_ADMIN.md`): solo quien tiene acceso a la base
+  puede pedirlo, con un `INSERT` en la tabla nueva `recuperaciones_admin`. Se aplica al siguiente ingreso, sin reiniciar; la clave
+  queda temporal, la cuenta se desbloquea y la clave en texto se borra de la base. Queda en la auditoría y como aviso en Seguridad.
+- **Seguridad:** la app instalada (Android e iOS) no podía abrir la foto de la solución por CORS; corregido y con prueba. El mapa
+  público vuelve a guardarse 60 s en el navegador (no tiene datos personales). pip-audit, bandit y npm audit sin hallazgos.
+- Guía de apps móviles al día: nombres de los archivos, `ORIGENES_APP` y el paso a paso para instalar el APK desde Windows.
+- Qué debe hacer el equipo: nada; la migración `013_recuperar_admin.sql` se aplica sola al iniciar.
+- Qué se rompe: nada.
+
 ## 6.1.0-beta · 2026-12-10
 
 Identidad visual propia y seguimiento completo de cada problema.

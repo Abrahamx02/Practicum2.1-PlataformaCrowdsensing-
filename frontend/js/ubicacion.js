@@ -18,8 +18,14 @@ const VIGENCIA_MS = 2 * 60 * 1000;   // una lectura de hace mas de 2 minutos ya 
 export function crearSeguidor(opciones) {
   const geo = opciones.geolocation !== undefined ? opciones.geolocation : (globalThis.navigator && globalThis.navigator.geolocation);
   let lecturas = [], mejor = null, buscando = false, error = null, idVigilancia = null, reloj = null, inicio = 0;
+  // "Buscar de nuevo": el punto anterior queda de respaldo mientras llega uno nuevo. Asi el mapa no desaparece y, si
+  // el GPS no logra nada mejor (bajo techo), se conserva el anterior en lugar de quedarse sin ubicacion.
+  let respaldo = null, sinMejora = false;
 
-  const estado = () => ({ mejor: mejor ? { ...mejor, ...promediar(lecturas, mejor) } : null, buscando, error });
+  const estado = () => {
+    const actual = mejor ? { ...mejor, ...promediar(lecturas, mejor) } : respaldo;
+    return { mejor: actual, buscando, error, renovando: buscando && !mejor && !!respaldo, sinMejora };
+  };
   const avisar = () => { if (opciones.alCambiar) opciones.alCambiar(estado()); };
 
   function detener() {
@@ -31,7 +37,9 @@ export function crearSeguidor(opciones) {
   }
 
   function terminarPorTiempo() {
+    if (!mejor && respaldo) { mejor = respaldo; lecturas = [respaldo]; sinMejora = true; }
     if (!mejor) error = new ErrorUbicacion("No se pudo obtener la ubicación a tiempo", "sin_senal");
+    respaldo = null;
     detener();
     avisar();
   }
@@ -46,6 +54,7 @@ export function crearSeguidor(opciones) {
     };
     if (!Number.isFinite(punto.lat) || !Number.isFinite(punto.lon) || !Number.isFinite(punto.precision)) return;
     error = null;
+    respaldo = null;
     lecturas.push(punto);
     if (lecturas.length > 30) lecturas.shift();
     if (mejor === null || punto.precision < mejor.precision) mejor = punto;
@@ -58,7 +67,7 @@ export function crearSeguidor(opciones) {
       error = new ErrorUbicacion("Permiso de ubicación denegado", "denegado");
       detener();
       avisar();
-    } else if (mejor === null && e && e.code === 2) {
+    } else if (mejor === null && !respaldo && e && e.code === 2) {
       error = new ErrorUbicacion("Ubicación no disponible", "no_disponible");
       detener();
       avisar();
@@ -73,17 +82,24 @@ export function crearSeguidor(opciones) {
       if (!geo) { error = new ErrorUbicacion("Este navegador no permite obtener la ubicación", "sin_soporte"); avisar(); return; }
       if (buscando) return;
       const ahora = Date.now();
+      sinMejora = false;
+      if (reiniciar) {
+        const previo = mejor ? estado().mejor : null;
+        respaldo = previo && ahora - previo.marca_de_tiempo <= VIGENCIA_MS ? previo : null;
+      }
       if (reiniciar || (mejor && ahora - mejor.marca_de_tiempo > VIGENCIA_MS)) { lecturas = []; mejor = null; }
       error = null;
       buscando = true;
       inicio = ahora;
       avisar();
       reloj = setTimeout(terminarPorTiempo, opciones.esperaMs);
-      // maximumAge: acepta una lectura de hasta 10 s que el celular ya tenga, para mostrar algo al instante
-      idVigilancia = geo.watchPosition(recibir, fallo, { enableHighAccuracy: true, maximumAge: 10000, timeout: opciones.esperaMs });
+      // maximumAge: la primera vez acepta una lectura de hasta 10 s que el celular ya tenga, para mostrar algo al instante.
+      // Al "Buscar de nuevo" pide una lectura fresca (0): si no, el celular devolveria la misma lectura mala de antes y
+      // pareceria que el boton no hizo nada.
+      idVigilancia = geo.watchPosition(recibir, fallo, { enableHighAccuracy: true, maximumAge: reiniciar ? 0 : 10000, timeout: opciones.esperaMs });
     },
     detener,
-    olvidar() { detener(); lecturas = []; mejor = null; error = null; },
+    olvidar() { detener(); lecturas = []; mejor = null; error = null; respaldo = null; sinMejora = false; },
     // no hay punto, o el que hay es de hace mas de 2 minutos
     necesitaActualizar() { return !mejor || Date.now() - mejor.marca_de_tiempo > VIGENCIA_MS; },
     get tiempoBuscando() { return buscando ? Date.now() - inicio : 0; },

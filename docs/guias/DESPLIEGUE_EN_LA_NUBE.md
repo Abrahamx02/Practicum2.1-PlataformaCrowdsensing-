@@ -49,7 +49,7 @@ pg_restore --no-owner --no-acl -d "CADENA_DE_AZURE" respaldo.dump
 2. En **Environment** escribir: `DATABASE_URL` (la de Azure), `ADMIN_USUARIO` (por ejemplo `carlos`), `ADMIN_CLAVE_INICIAL`
    (12+ caracteres; al entrar la cambias) y `CARTO_API_KEY`. `SECRETO_APP` lo genera Render solo.
 3. Al terminar, abrir `https://NOMBRE.onrender.com/panel/`, entrar con la primera cuenta y cambiar la clave. Después se puede borrar
-   `ADMIN_CLAVE_INICIAL` de Render.
+   `ADMIN_CLAVE_INICIAL` de Render. Si algún día se pierde la clave del administrador, ver [RECUPERAR_ADMIN.md](RECUPERAR_ADMIN.md).
 4. En GitHub: **Settings → Secrets and variables → Actions → Variables → New**: `MCS_SERVIDOR` = `https://NOMBRE.onrender.com`.
    Así las apps de Android e iOS apuntan a ese servidor (ver [APPS_MOVILES.md](APPS_MOVILES.md)).
 

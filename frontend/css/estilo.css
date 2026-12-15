@@ -8,12 +8,14 @@
   --marca-1: #f2b705; --marca-2: #f2b705; --senal: #f2b705; --senal-oscuro: #b88a00;
   --tinta: #1a2229; --papel: #eceff1;
   /* colores del sistema (estado, mapas y graficos) */
-  --verde: #23803a; --azul: #0b63b6; --naranja: #c45f00; --rojo: #cc0f1f; --gris: #7d8790; --morado: #8944ab;
-  --acento: #26323c; --acento-2: #4b5a66; --acento-oscuro: #1a2229; --teja: #d9480f; --ambar: #b07400;
+  --verde: #00a68f; --azul: #2c47b7; --azul-texto: #2c47b7; --naranja: #d57029; --rojo: #9e0148; --gris: #7d8790; --nuevo: #26323c; --cerrado: #b9c0c6; --morado: #8944ab;
+  --acento: #26323c; --acento-2: #4b5a66; --acento-oscuro: #1a2229; --teja: #d9480f; --ambar: #d57029;
   --boton: #f2b705; --sobre-boton: #1a2229; --sobre-acento: #fff;
   --fondo: #eceff1; --superficie: #fff; --superficie-2: #e1e6ea; --texto: #1a2229; --texto-suave: #57626c;
   --borde: rgba(26, 34, 41, .12); --vidrio: rgba(236, 239, 241, .96); --foco: rgba(38, 50, 60, .6);
-  --ok: #1e7b36; --ok-fondo: #e2f2e6; --aviso: #7f4a00; --aviso-fondo: #fdf1d6; --error: #c4001a; --error-fondo: #fde8ea; --info-fondo: #e6eef5;
+  --ok: #007968; --ok-fondo: #e0f4f2; --aviso: #a65720; --aviso-fondo: #faeee5; --error: #9e0148; --error-fondo: #f3e1e9; --info-fondo: #e6e9f6;
+  /* densidad del mapa de calor: un solo tono, de poco (claro) a mucho (oscuro) */
+  --calor-1: #ffe5a2; --calor-2: #fdbe45; --calor-3: #e58e00; --calor-4: #b45c03; --calor-5: #783818;
   --sombra: 0 1px 0 rgba(26, 34, 41, .06), 0 6px 16px -10px rgba(26, 34, 41, .35);
   --salto: cubic-bezier(.34, 1.56, .64, 1); --suave: cubic-bezier(.22, 1, .36, 1);
   --alto: 52px; --g: 16px;
@@ -21,19 +23,25 @@
 :root[data-tema="oscuro"] {
   color-scheme: dark;
   --tinta: #eef1f3; --papel: #12171b;
-  --verde: #3ccf63; --azul: #4ea3ff; --naranja: #ff9f0a; --rojo: #ff5a4f; --gris: #8b959e; --morado: #c77df5;
-  --acento: #ffc933; --acento-2: #ffd866; --acento-oscuro: #ffd866; --teja: #ff7a45; --ambar: #ffb340;
+  --verde: #47d6cf; --azul: #597ec8; --azul-texto: #819dd5; --naranja: #fca676; --rojo: #d54563; --gris: #8b959e; --nuevo: #e3e8ec; --cerrado: #4a535b; --morado: #c77df5;
+  --acento: #ffc933; --acento-2: #ffd866; --acento-oscuro: #ffd866; --teja: #ff7a45; --ambar: #fca676;
   --boton: #ffc933; --sobre-boton: #1a2229; --sobre-acento: #1a2229;
   --fondo: #12171b; --superficie: #1b2227; --superficie-2: #273038; --texto: #eef1f3; --texto-suave: #9aa5ae;
   --borde: rgba(238, 241, 243, .12); --vidrio: rgba(22, 28, 33, .96); --foco: rgba(255, 201, 51, .6);
-  --ok: #3ccf63; --ok-fondo: #10291a; --aviso: #ffb340; --aviso-fondo: #2e2208; --error: #ff6961; --error-fondo: #3a1412; --info-fondo: #13222f;
+  --ok: #47d6cf; --ok-fondo: #244649; --aviso: #fca676; --aviso-fondo: #483c37; --error: #e1798f; --error-fondo: #402933; --info-fondo: #273447;
+  /* en oscuro la densidad va de oscuro (poco) a claro (mucho) */
+  --calor-1: #593215; --calor-2: #8f520d; --calor-3: #c47d04; --calor-4: #edb333; --calor-5: #ffe699;
   --sombra: 0 0 0 1px rgba(238, 241, 243, .06);
 }
 /* colores de cada tipo de problema (uno por id de configuracion.json; uno nuevo sin color se ve gris) */
-.c-bache { --c: #e8590c; } .c-luminaria_danada { --c: #c99400; } .c-basura { --c: #28a050; } .c-agua { --c: #007aff; }
-.c-veredas { --c: #a550d8; } .c-transito { --c: #ff2d55; } .c-otro { --c: #8e8e93; }
-:root[data-tema="oscuro"] .c-bache { --c: #ff7a45; } :root[data-tema="oscuro"] .c-luminaria_danada { --c: #ffcc00; } :root[data-tema="oscuro"] .c-basura { --c: #30d158; }
-:root[data-tema="oscuro"] .c-agua { --c: #0a84ff; } :root[data-tema="oscuro"] .c-veredas { --c: #bf5af2; } :root[data-tema="oscuro"] .c-transito { --c: #ff375f; } :root[data-tema="oscuro"] .c-otro { --c: #98989d; }
+.c-bache { --c: #883c00; --forma: var(--f-triangulo); } .c-luminaria_danada { --c: #c1983a; --forma: var(--f-circulo); } .c-basura { --c: #258651; --forma: var(--f-cuadrado); }
+.c-agua { --c: #659dfb; --forma: var(--f-rombo); } .c-veredas { --c: #5043a3; --forma: var(--f-pentagono); } .c-transito { --c: #f3669a; --forma: var(--f-octogono); } .c-otro { --c: #7d8790; --forma: var(--f-circulo); }
+:root[data-tema="oscuro"] .c-bache { --c: #b85207; } :root[data-tema="oscuro"] .c-luminaria_danada { --c: #bb9b39; } :root[data-tema="oscuro"] .c-basura { --c: #269364; }
+:root[data-tema="oscuro"] .c-agua { --c: #69a1e8; } :root[data-tema="oscuro"] .c-veredas { --c: #6e5dd8; } :root[data-tema="oscuro"] .c-transito { --c: #ec6094; } :root[data-tema="oscuro"] .c-otro { --c: #8b959e; }
+/* cada tipo tambien tiene su forma, como las senales de transito: asi se distinguen aunque no se vean bien los colores */
+:root { --f-circulo: circle(50%); --f-cuadrado: inset(6% round 2px); --f-rombo: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  --f-triangulo: polygon(50% 2%, 100% 94%, 0 94%); --f-pentagono: polygon(50% 0, 100% 38%, 81% 100%, 19% 100%, 0 38%);
+  --f-octogono: polygon(29% 0, 71% 0, 100% 29%, 100% 71%, 71% 100%, 29% 100%, 0 71%, 0 29%); }
 
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
@@ -47,6 +55,9 @@ p { margin: 0; }
 [hidden] { display: none !important; }
 
 /* ---- barra superior (color solido: el desenfoque de fondo es caro en celulares sencillos) ---- */
+/* saltos dentro de la pagina: la cabecera fija (medida en interfaz.js, zona segura incluida) y las pestanas de abajo
+   no tapan el inicio ni el final de la parte a la que se salta */
+html { scroll-padding-top: calc(var(--alto-barra, calc(64px + env(safe-area-inset-top))) + 12px); scroll-padding-bottom: calc(var(--alto-pestanas, 0px) + 12px); }
 .barra { position: sticky; top: 0; z-index: 20; background: var(--vidrio); border-bottom: 1px solid var(--borde); padding-top: env(safe-area-inset-top); }
 .barra-interior { max-width: 640px; margin: 0 auto; padding: 10px var(--g); display: flex; align-items: center; gap: 12px; }
 .marca { width: 34px; height: 34px; flex: none; border-radius: 8px; }
@@ -149,7 +160,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 @media (max-width: 359px) { .categorias { grid-template-columns: 1fr; } .categoria.ancha { grid-column: auto; } }
 
 /* ---- gravedad (solo para mostrar reportes de las versiones 5.2 y 5.3 en el panel) ---- */
-.nivel-1 { --n: #8aa39b; } .nivel-2 { --n: var(--ambar); } .nivel-3 { --n: var(--error); }
+.nivel-1 { --n: var(--gris); } .nivel-2 { --n: var(--naranja); } .nivel-3 { --n: var(--rojo); }
 .nivel-pildora { display: inline-block; margin-top: 4px; padding: 2px 10px; border-radius: 999px; font-size: .76rem; font-weight: 700;
   background: color-mix(in srgb, var(--n) 18%, transparent); color: var(--texto); }
 
@@ -173,7 +184,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .medidor svg { width: 100%; height: 100%; transform: rotate(-90deg); }
 .medidor .fondo { fill: none; stroke: var(--superficie-2); stroke-width: 11; }
 .medidor .valor { fill: none; stroke: var(--borde); stroke-width: 11; stroke-linecap: round; stroke-dasharray: 440; stroke-dashoffset: 440; transition: stroke-dashoffset .6s var(--suave), stroke .3s; }
-.medidor.excelente .valor { stroke: var(--ok); } .medidor.aceptable .valor { stroke: var(--ambar); } .medidor.baja .valor { stroke: var(--error); }
+.medidor.excelente .valor { stroke: var(--verde); } .medidor.aceptable .valor { stroke: var(--naranja); } .medidor.baja .valor { stroke: var(--rojo); }
 .medidor.buscando .valor { stroke: var(--acento); animation: pulso 1.4s ease-in-out infinite; }
 .medidor .centro { position: absolute; inset: 0; display: grid; place-content: center; }
 .medidor .centro strong { font-size: 1.7rem; letter-spacing: -.03em; }
@@ -366,7 +377,7 @@ body.teclado-abierto main { padding-bottom: calc(var(--teclado) + 24px); }
 /* ---- estado de atencion del municipio (Mis reportes y panel) ---- */
 .pildoras-columna { display: grid; gap: 4px; justify-items: end; }
 .a-nuevo { background: var(--superficie-2); color: var(--texto-suave); }
-.a-en_atencion { background: color-mix(in srgb, var(--azul) 16%, var(--superficie)); color: var(--azul); }
+.a-en_atencion { background: var(--info-fondo); color: var(--azul-texto); }
 .a-resuelto { background: var(--ok-fondo); color: var(--ok); }
 .a-no_procede { background: var(--superficie-2); color: var(--texto-suave); text-decoration: line-through; }
 
@@ -439,16 +450,16 @@ body.teclado-abierto main { padding-bottom: calc(var(--teclado) + 24px); }
 .leyenda-mapa .m-aceptar i { --c: var(--verde); } .leyenda-mapa .m-revisar i { --c: var(--naranja); } .leyenda-mapa .m-descartar i { --c: var(--rojo); }
 .capa-zonas { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
 .zona-piloto { fill: none; stroke: var(--acento); stroke-width: 2; stroke-dasharray: 7 6; }
-.zona-forma { fill: color-mix(in srgb, var(--azul) 7%, transparent); stroke: var(--azul); stroke-width: 1.6; stroke-linejoin: round; }
-.zona-nombre { font-size: 12px; font-weight: 700; fill: var(--azul); text-anchor: middle; paint-order: stroke; stroke: rgba(255, 255, 255, .85); stroke-width: 3px; }
-:root[data-tema="oscuro"] .zona-nombre { fill: var(--azul); stroke: rgba(0, 0, 0, .7); }
+.zona-forma { fill: color-mix(in srgb, var(--texto) 5%, transparent); stroke: var(--texto-suave); stroke-width: 1.6; stroke-linejoin: round; }
+.zona-nombre { font-size: 12px; font-weight: 700; fill: var(--texto); text-anchor: middle; paint-order: stroke; stroke: rgba(255, 255, 255, .85); stroke-width: 3px; }
+:root[data-tema="oscuro"] .zona-nombre { stroke: rgba(0, 0, 0, .7); }
 .mapa-arriba .mapa-cuenta { padding: 8px 12px; border-radius: 14px; background: var(--vidrio); font-size: .82rem; font-weight: 650; }
 .interruptores { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .grupo { position: absolute; left: 0; top: 0; border-radius: 50%; border: 3px solid rgba(255, 255, 255, .9); background: var(--acento); color: var(--sobre-acento); font: inherit; font-weight: 800; font-size: .8rem;
   display: grid; place-items: center; cursor: zoom-in; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); animation: pop .35s var(--salto); }
-.marcador.m-nuevo { background: var(--gris); } .marcador.m-en_atencion { background: var(--azul); } .marcador.m-resuelto { background: var(--verde); } .marcador.m-no_procede { background: #b9bfbb; }
+.marcador.m-nuevo { background: var(--nuevo); } .marcador.m-en_atencion { background: var(--azul); } .marcador.m-resuelto { background: var(--verde); } .marcador.m-no_procede { background: var(--cerrado); }
 .marcador.alta { outline: 3px solid var(--rojo); outline-offset: 1px; }
-.leyenda-mapa .m-nuevo i { --c: var(--gris); } .leyenda-mapa .m-en_atencion i { --c: var(--azul); } .leyenda-mapa .m-resuelto i { --c: var(--verde); } .leyenda-mapa .m-no_procede i { --c: #b9bfbb; }
+.leyenda-mapa .m-nuevo i { --c: var(--nuevo); } .leyenda-mapa .m-en_atencion i { --c: var(--azul); } .leyenda-mapa .m-resuelto i { --c: var(--verde); } .leyenda-mapa .m-no_procede i { --c: var(--cerrado); }
 @media (max-width: 620px) { .mapa-arriba { flex-direction: column; align-items: stretch; } .interruptores { justify-content: flex-start; } .leyenda-mapa { flex-wrap: wrap; gap: 8px; } }
 
 /* ---- mapa publico de transparencia ---- */
@@ -459,7 +470,7 @@ body.teclado-abierto main { padding-bottom: calc(var(--teclado) + 24px); }
 .cifra { background: var(--superficie-2); border-radius: 18px; padding: 14px 16px; display: grid; gap: 2px; min-width: 0; }
 .cifra strong { font-size: 1.6rem; letter-spacing: -.03em; line-height: 1.1; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .cifra span { font-size: .8rem; color: var(--texto-suave); }
-.cifra.c-azul strong { color: var(--azul); } .cifra.c-verde strong { color: var(--ok); }
+.cifra.c-azul strong { color: var(--azul-texto); } .cifra.c-verde strong { color: var(--ok); }
 .tarjeta-mapa { padding: 0; overflow: hidden; }
 .tarjeta-mapa .mapa { border-radius: 26px; height: min(62dvh, 560px); min-height: 340px; }
 .por-tipo { display: grid; gap: 14px; }
@@ -474,7 +485,13 @@ body.teclado-abierto main { padding-bottom: calc(var(--teclado) + 24px); }
 .lista-privacidad .icono { color: var(--acento); margin-top: 2px; }
 
 /* ---- leyenda del mapa: cada elemento se toca para mostrar u ocultar; puntos por tipo de problema ---- */
-.marcador.por-tipo { background: var(--c); }
+/* por tipo: forma de senal con borde blanco (el ::after pinta el color dentro del borde) */
+.marcador.por-tipo { width: 20px; height: 20px; margin: -10px 0 0 -10px; border: 0; border-radius: 0; box-shadow: none; background: #fff; clip-path: var(--forma, circle(50%)); }
+.marcador.por-tipo::after { content: ""; position: absolute; inset: 3px; background: var(--c); clip-path: var(--forma, circle(50%)); }
+.marcador.por-tipo.c-bache::after { inset: 4px 3px 2px; }
+.marcador.por-tipo:hover { width: 26px; height: 26px; margin: -13px 0 0 -13px; }
+.con-calor .marcador.por-tipo { width: 12px; height: 12px; margin: -6px 0 0 -6px; } .con-calor .marcador.por-tipo::after { inset: 2px; }
+.item-leyenda.por-forma i, .leyenda-mapa [class*=" c-"] i { width: 12px; height: 12px; border-radius: 0; clip-path: var(--forma, circle(50%)); }
 .mapa-pie { align-items: center; }
 .mapa-pie .leyenda-mapa { min-width: 0; overflow-x: auto; scrollbar-width: none; gap: 4px; flex-wrap: nowrap; }
 .mapa-pie .leyenda-mapa::-webkit-scrollbar { display: none; }
@@ -509,3 +526,10 @@ body.teclado-abierto main { padding-bottom: calc(var(--teclado) + 24px); }
 .linea-tiempo .foto-resuelta { max-width: 320px; }
 .foto-solucion { display: grid; gap: 8px; }
 .foto-solucion-vista { width: 100%; max-height: 220px; object-fit: cover; border-radius: 14px; }
+
+/* escala del mapa de calor (un tono, de poco a mucho) */
+.escala-calor { position: absolute; left: 12px; bottom: 44px; display: none; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 12px;
+  background: var(--vidrio); box-shadow: var(--sombra); font-size: .74rem; font-weight: 600; color: var(--texto); }
+.con-calor .escala-calor { display: inline-flex; }
+.escala-calor i { width: 84px; height: 10px; border-radius: 5px;
+  background: linear-gradient(90deg, var(--calor-1), var(--calor-2), var(--calor-3), var(--calor-4), var(--calor-5)); }

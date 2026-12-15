@@ -118,6 +118,41 @@ def crear_admin_inicial(con):
     return fila
 
 
+def aplicar_recuperaciones(con, usuario=None):
+    """Recuperacion del administrador desde la base de datos (guia docs/guias/RECUPERAR_ADMIN.md).
+    Quien tiene acceso a la base escribe:  INSERT INTO recuperaciones_admin (usuario, clave_temporal) VALUES ('emilio', '...');
+    El servidor la aplica al encender o al siguiente intento de ingreso de esa cuenta: la clave pasa a ser temporal (se cambia
+    al entrar), la cuenta queda activa, desbloqueada y con rol de administrador, y la clave en texto se borra de la base.
+    Devuelve [(usuario, resultado)]; resultado: "restablecida", "creada", "invalida" o "vencida"."""
+    con.execute("SELECT pg_advisory_xact_lock(hashtext('mcs-admin-inicial'))")
+    # una solicitud olvidada no deja la clave en texto para siempre: a las 24 h se borra sin aplicarse
+    con.execute("UPDATE recuperaciones_admin SET clave_temporal = NULL, aplicada_en = now(), resultado = 'vencida' "
+                "WHERE aplicada_en IS NULL AND creada_en < now() - interval '24 hours'")
+    filtro, args = ("AND lower(usuario) = %s", (usuario.lower(),)) if usuario else ("", ())
+    pendientes = con.execute("SELECT id, lower(trim(usuario)), coalesce(clave_temporal, '') FROM recuperaciones_admin "
+                             "WHERE aplicada_en IS NULL " + filtro + " ORDER BY id", args).fetchall()
+    hechas = []
+    for rid, nombre, clave in pendientes:
+        problema = problema_de_clave(clave, nombre) if nombre else "falta el usuario"
+        if problema:
+            resultado, usuario_id = "invalida", None
+        else:
+            fila = con.execute("SELECT id FROM usuarios WHERE usuario = %s", (nombre,)).fetchone()
+            if fila:
+                con.execute("UPDATE usuarios SET rol = 'administrador', activo = true WHERE id = %s", (fila[0],))
+                cambiar_clave(con, fila[0], clave, debe_cambiar=True)   # tambien desbloquea y cierra sus sesiones
+                resultado, usuario_id = "restablecida", fila[0]
+            else:
+                nueva, _ = crear_usuario(con, nombre, "Administrador", "administrador", clave, debe_cambiar=True)
+                resultado, usuario_id = "creada", nueva["id"]
+        con.execute("UPDATE recuperaciones_admin SET clave_temporal = NULL, aplicada_en = now(), resultado = %s WHERE id = %s",
+                    (resultado + (": " + problema if resultado == "invalida" else ""), rid))
+        con.execute("INSERT INTO eventos (rol, accion, detalle, ip, usuario_id) VALUES ('sistema', 'admin_recuperado', %s, '', %s)",
+                    ("Recuperacion desde la base de datos: cuenta " + (nombre or "?") + " " + resultado, usuario_id))
+        hechas.append((nombre, resultado))
+    return hechas
+
+
 def cambiar_clave(con, usuario_id, nueva, debe_cambiar=False):
     """Sube la "version" de la clave: todas las sesiones abiertas con la clave anterior dejan de valer."""
     con.execute("""UPDATE usuarios SET clave_hash = %s, clave_version = clave_version + 1, debe_cambiar_clave = %s,

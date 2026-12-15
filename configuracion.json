@@ -1,53 +1,53 @@
 {
-  "version_api": "6.1.0",
+  "version_api": "6.2.0",
   "categorias": [
     {
       "id": "bache",
       "nombre": "Bache o vía dañada",
       "ayuda": "Huecos o asfalto roto",
-      "color": "#E8590C",
+      "color": "#883C00",
       "atiende": "Obras públicas"
     },
     {
       "id": "luminaria_danada",
       "nombre": "Alumbrado público",
       "ayuda": "Foco apagado o que parpadea",
-      "color": "#C99400",
+      "color": "#C1983A",
       "atiende": "Empresa eléctrica"
     },
     {
       "id": "basura",
       "nombre": "Basura o escombros",
       "ayuda": "Acumulada en la calle",
-      "color": "#28A050",
+      "color": "#258651",
       "atiende": "Gestión ambiental"
     },
     {
       "id": "agua",
       "nombre": "Agua y alcantarillado",
       "ayuda": "Fugas o alcantarillas sin tapa",
-      "color": "#007AFF",
+      "color": "#659DFB",
       "atiende": "Agua potable y alcantarillado"
     },
     {
       "id": "veredas",
       "nombre": "Veredas y accesibilidad",
       "ayuda": "Aceras rotas u obstruidas",
-      "color": "#A550D8",
+      "color": "#5043A3",
       "atiende": "Obras públicas"
     },
     {
       "id": "transito",
       "nombre": "Señales y semáforos",
       "ayuda": "Semáforo o señal dañada",
-      "color": "#FF2D55",
+      "color": "#F3669A",
       "atiende": "Movilidad y tránsito"
     },
     {
       "id": "otro",
       "nombre": "Otro",
       "ayuda": "Cuéntanos qué pasa",
-      "color": "#8E8E93",
+      "color": "#7D8790",
       "atiende": ""
     }
   ],

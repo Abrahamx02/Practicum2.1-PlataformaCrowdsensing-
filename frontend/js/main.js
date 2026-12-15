@@ -376,12 +376,31 @@ function alCambiarUbicacion(e) {
 }
 
 // El boton de abajo del mapa solo aparece cuando sirve de algo: si el GPS fallo o si termino de buscar con una precision
-// peor que la objetivo (por ejemplo bajo techo). Mientras busca o si la ubicacion ya es buena, no se muestra.
+// peor que la objetivo (por ejemplo bajo techo). Mientras se busca de nuevo, sigue a la vista con un contador: asi se ve
+// que el pedido se recibio (antes desaparecia y parecia que no habia hecho nada).
+let relojBusqueda = null;
+
+function pintarBotonBuscando(boton, e) {
+  const textoBoton = (t) => { boton.lastChild.textContent = " " + t; };
+  const total = estado.config.captura.espera_gps_s;
+  const pintar = () => {
+    const s = seguidor ? Math.floor(seguidor.tiempoBuscando / 1000) : 0;
+    textoBoton("Buscando señal… " + Math.max(0, total - s) + " s");
+  };
+  boton.hidden = false;
+  boton.disabled = true;
+  boton.classList.add("cargando");
+  pintar();
+  clearInterval(relojBusqueda);
+  relojBusqueda = setInterval(() => { if (seguidor && seguidor.estado().buscando) pintar(); else clearInterval(relojBusqueda); }, 1000);
+}
+
 function pintarUbicacion(e) {
   const boton = $("boton-ubicacion");
   const { precision_objetivo_m: objetivo, precision_aceptable_m: aceptable } = estado.config.captura;
   const punto = estado.ubicacion;
   const textoBoton = (t) => { boton.lastChild.textContent = " " + t; };
+  clearInterval(relojBusqueda);
   boton.classList.remove("cargando");
   boton.disabled = false;
   if (!punto) {
@@ -390,10 +409,15 @@ function pintarUbicacion(e) {
     dibujarEtiquetasUbicacion();
     $("siguiente-2").disabled = true;
     if (e.error) {
+      estado.buscandoDeNuevo = false;
       $("mensaje-ubicacion").className = "alerta error";
       mostrarAlerta("mensaje-ubicacion", explicarErrorUbicacion(e.error));
       textoBoton("Intentar de nuevo");
       boton.hidden = false;
+    } else if (e.buscando && estado.buscandoDeNuevo) {
+      $("mensaje-ubicacion").className = "alerta info";
+      mostrarAlerta("mensaje-ubicacion", "Buscando tu ubicación. Si estás bajo techo, acércate a una ventana o sal a un lugar abierto.");
+      pintarBotonBuscando(boton, e);
     } else {
       mostrarAlerta("mensaje-ubicacion", "");
       textoBoton("Buscar mi ubicación");
@@ -407,15 +431,28 @@ function pintarUbicacion(e) {
   // se puede seguir apenas la precision es aceptable, o cuando el GPS ya no puede dar mas
   $("siguiente-2").disabled = e.buscando && punto.precision > aceptable;
   if (e.buscando) {
-    boton.hidden = true;
-    $("mensaje-ubicacion").className = "alerta info";
-    mostrarAlerta("mensaje-ubicacion", punto.precision <= aceptable ? "" : "Afinando la ubicación… unos segundos.");
+    if (estado.buscandoDeNuevo) {
+      $("mensaje-ubicacion").className = "alerta info";
+      mostrarAlerta("mensaje-ubicacion", e.renovando
+        ? "Buscando una señal más precisa. Mientras tanto se conserva la ubicación anterior."
+        : "Afinando la ubicación…");
+      pintarBotonBuscando(boton, e);
+    } else {
+      boton.hidden = true;
+      $("mensaje-ubicacion").className = "alerta info";
+      mostrarAlerta("mensaje-ubicacion", punto.precision <= aceptable ? "" : "Afinando la ubicación… unos segundos.");
+    }
     return;
   }
+  estado.buscandoDeNuevo = false;
   const pobre = punto.precision > objetivo && !punto.ajustada;
   boton.hidden = !pobre;
   textoBoton("Buscar de nuevo");
-  if (pobre && punto.precision > aceptable) {
+  if (e.sinMejora) {
+    $("mensaje-ubicacion").className = "alerta aviso";
+    mostrarAlerta("mensaje-ubicacion", "No se encontró una señal mejor y se conservó la ubicación anterior (±" + Math.round(punto.precision) +
+      " m). Puedes continuar o mover el mapa para poner el pin en su lugar.");
+  } else if (pobre && punto.precision > aceptable) {
     $("mensaje-ubicacion").className = "alerta aviso";
     mostrarAlerta("mensaje-ubicacion", "La ubicación es poco precisa (±" + Math.round(punto.precision) + " m). Sal a un lugar abierto y toca «Buscar de nuevo», o mueve el mapa para poner el pin en su lugar.");
   } else if (pobre) {
@@ -427,11 +464,13 @@ function pintarUbicacion(e) {
 }
 
 function buscarUbicacion() {
-  // "Buscar de nuevo": empieza de cero. Se descarta el punto anterior (la persona pudo haberse movido a un lugar abierto)
-  // y la correccion a mano; si no, el GPS viejo seguiria ganando y el mapa mostraria un punto distinto del que se envia.
-  estado.ubicacion = null;
-  minimapa.ocultar();
+  // "Buscar de nuevo": pide una lectura fresca al GPS. La correccion a mano se descarta (si no, el mapa mostraria un
+  // punto y se enviaria otro), pero el ultimo punto del GPS sigue en el mapa como respaldo hasta que llegue uno nuevo.
   const s = obtenerSeguidor();
+  estado.buscandoDeNuevo = true;
+  if (estado.ubicacion && estado.ubicacion.gps) {
+    estado.ubicacion = { ...estado.ubicacion, lat: estado.ubicacion.gps.lat, lon: estado.ubicacion.gps.lon, ajustada: false };
+  }
   s.detener();
   s.iniciar({ reiniciar: true });
   pintarUbicacion(s.estado());
@@ -580,6 +619,10 @@ function reiniciarFormulario() {
   actualizarNotasDeContenido();
   $("detalles").hidden = true;
   if (seguidor) seguidor.olvidar();
+  estado.buscandoDeNuevo = false;
+  clearInterval(relojBusqueda);
+  $("boton-ubicacion").classList.remove("cargando");
+  $("boton-ubicacion").disabled = false;
   minimapa.ocultar();
   dibujarMedidor(null, false);
   dibujarEtiquetasUbicacion();

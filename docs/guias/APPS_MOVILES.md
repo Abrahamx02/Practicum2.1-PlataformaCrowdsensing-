@@ -9,14 +9,44 @@ El flujo `.github/workflows/apps.yml` compila en los servidores de GitHub:
 
 | Plataforma | Archivo | Cómo |
 |---|---|---|
-| Android | `Observatorio-Loja-android.apk` | `assembleRelease` firmado (instalable en cualquier Android 7 o superior) |
-| iOS | `Observatorio-Loja-ios-sin-firmar.ipa` y el proyecto de Xcode | `xcodebuild` en macOS, sin firma (Apple exige firmar con una cuenta de Apple) |
+| Android | `Urbanica-android.apk` | `assembleRelease` firmado (instalable en cualquier Android 7 o superior) |
+| iOS | `Urbanica-ios-sin-firmar.ipa` y `Urbanica-ios-proyecto-xcode.zip` | `xcodebuild` en macOS, sin firma (Apple exige firmar con una cuenta de Apple) |
 
 Se ejecuta solo al publicar una versión (etiqueta `v*`) y deja los archivos en la página de la versión (**Releases**). También se puede
 lanzar a mano: **Actions → Apps moviles → Run workflow** (con la etiqueta en la que se quieren dejar los archivos).
 
 Antes de compilar hay que decirle a qué servidor hablar: **Settings → Secrets and variables → Actions → Variables** → `MCS_SERVIDOR` =
-`https://NOMBRE.onrender.com`. Si no existe, se usa `https://mcs-loja.onrender.com`.
+`https://NOMBRE.onrender.com`. Si no existe, se usa `https://mcs-loja.onrender.com`. La dirección queda **dentro** de la app al
+compilarla: si cambia el servidor, hay que volver a compilar e instalar.
+
+### Qué tiene que aceptar el servidor (CORS y `ORIGENES_APP`)
+
+La app instalada no corre en la dirección del servidor: Android la abre como `https://localhost` y iOS como `capacitor://localhost`.
+El servidor solo responde a esas direcciones en las rutas del participante (enviar reportes, ver «Mis reportes», el mapa público).
+La variable `ORIGENES_APP` del servidor trae esas tres por defecto (`capacitor://localhost,https://localhost,http://localhost`):
+en Render **no hace falta definirla**. Solo se cambia si se cambia `server.androidScheme` o `server.iosScheme` en
+`movil/capacitor.config.json`.
+
+## Paso a paso: compilar e instalar en Android desde Windows
+
+No hace falta Android Studio ni nada instalado en el computador:
+
+1. En GitHub, abre el repositorio → **Actions** → **Apps moviles** → **Run workflow**. En «Version donde dejar los archivos»
+   escribe la etiqueta (por ejemplo `v6.2.0-beta`) o déjalo vacío. Pulsa **Run workflow**.
+2. Espera a que el trabajo **android** termine en verde (unos 5 a 8 minutos).
+3. Descarga el APK:
+   - con etiqueta: en **Releases** → esa versión → `Urbanica-android.apk`;
+   - sin etiqueta: en la ejecución terminada → **Artifacts** → `android-apk` (baja un .zip; el APK va dentro).
+4. Pásalo al celular: por cable USB (cópialo a *Descargas*), por Google Drive o por correo.
+5. En el celular, abre el archivo desde la app **Archivos** o **Descargas**. La primera vez Android pide permitir
+   «Instalar apps desconocidas» para esa app (Archivos, Chrome o Drive): actívalo y vuelve atrás.
+   En Xiaomi (HyperOS/MIUI) puede pedir además confirmar con la cuenta Mi o esperar unos segundos: es normal.
+6. Toca **Instalar** y ábrela. La primera vez que reportes, acepta la ubicación «Mientras se usa la app».
+7. Si ya tenías otra versión instalada y Android dice que el paquete está en conflicto, desinstala la anterior (pasa cuando no
+   hay llave fija de firma; ver abajo).
+
+Render gratis se duerme a los 15 minutos sin visitas: la primera acción después puede tardar hasta un minuto. Si no responde,
+la app guarda el reporte en el celular y lo envía después.
 
 ### Firma de Android (para que cada versión se instale encima de la anterior)
 
