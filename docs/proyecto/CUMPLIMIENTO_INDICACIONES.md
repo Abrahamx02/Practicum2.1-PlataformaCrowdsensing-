@@ -79,6 +79,6 @@ Estados: **Cubierto** (hay código y prueba) · **Parcial** (falta algo que depe
 | Documento de diseño, consentimiento, benchmarking, ficha del dataset, calidad, plan del piloto, informe de pruebas, manuales | Cubierto (versión 5) | `docs/entregables/` |
 | Bitácora semanal | Cumplido | `docs/proyecto/BITACORA.md` y `docs/entregables/Bitacora_semanal_MCS_Loja.docx`: plan del 29 de octubre, división del trabajo, 96 horas por estudiante (sesiones de 2 h de lunes a jueves en el laboratorio según el cronograma de 10 semanas, campo del piloto y exposiciones), hitos del cronograma, horas por semana y actividades con evidencia |
 | Plan individual y fichas de lectura | Pendiente | Cada integrante |
-| Prueba de humo (50 observaciones) y piloto (15‑25 voluntarios, 300+ observaciones) | Pendiente (campo) | `docs/entregables/Plan_del_piloto…` |
-| Resultados del cuestionario de experiencia y del piloto | Pendiente (campo) | Encuesta dentro de la app; panel → Calidad y Exportar |
+| Prueba de humo y piloto con ciudadanos | Cumplido: el piloto terminó el 17 de diciembre de 2026 y sirvió para probar el sistema completo; sus resultados van en los informes | `docs/entregables/Plan_del_piloto…` · bitácora, semana 8 |
+| Resultados del cuestionario de experiencia y del piloto | En curso: se consolidan en el informe del piloto | Encuesta dentro de la app; panel → Calidad y Exportar |
 | Informe técnico final, presentación y demostración | Pendiente | Equipo |

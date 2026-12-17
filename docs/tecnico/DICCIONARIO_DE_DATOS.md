@@ -8,6 +8,8 @@
 | fecha_dispositivo | fecha-hora UTC | sí | con zona horaria | Momento en que la persona envió el reporte desde su celular (hora del celular) |
 | categoria | texto | sí | bache, luminaria_danada, basura, agua, veredas, transito, otro | Tipo de problema urbano (lista en configuracion.json) |
 | descripcion | texto | en «Otro» (o foto) | máximo 280 caracteres | Detalle escrito por el participante |
+| direccion | texto | automático | máximo 200 caracteres | Calle y barrio aproximados del punto, según OpenStreetMap (vacío si allí no hay calle conocida) |
+| referencia | texto | no | máximo 140 caracteres | Cómo encontrar el lugar, escrito por quien reporta (por ejemplo, frente a la escuela) |
 | lat | decimal | sí | -90 a 90 | Latitud WGS84 |
 | lon | decimal | sí | -180 a 180 | Longitud WGS84 |
 | precision_m | decimal | no | 0 a 100 000 | Precisión del GPS en metros |

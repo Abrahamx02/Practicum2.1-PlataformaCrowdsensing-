@@ -1,5 +1,5 @@
 {
-  "version_api": "6.5.0",
+  "version_api": "6.6.0",
   "categorias": [
     {
       "id": "bache",
@@ -100,8 +100,8 @@
     "minutos_duplicado": 10
   },
   "consentimiento": {
-    "version": "v4",
-    "cambios": "v4: el consentimiento se da una vez al empezar (no en cada reporte) y se agregan la gravedad que indica la persona y cuánto tarda en reportar. v3: hasta 5 fotos y acceso del personal autorizado del municipio para atender el problema"
+    "version": "v5",
+    "cambios": "v5: uso por el Municipio para atender cada problema (ya no como estudio académico), referencia escrita y calle aproximada del lugar. v4: el consentimiento se da una vez al empezar (no en cada reporte) y se agregan la gravedad que indica la persona y cuánto tarda en reportar. v3: hasta 5 fotos y acceso del personal autorizado del municipio para atender el problema"
   },
   "limites": {
     "reportes_por_minuto_por_ip": 60,

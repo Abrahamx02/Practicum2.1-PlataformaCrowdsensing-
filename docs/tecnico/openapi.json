@@ -3,7 +3,7 @@
   "info": {
     "title": "Urbánica · API",
     "description": "\nAPI del prototipo de **Mobile Crowdsensing** para analítica urbana en Loja.\n\n- **Participante** (app): sin cuenta; se identifica con la llave secreta de su celular (`token_participante` / `X-Token-Participante`).\n- **Equipo**: cuenta con usuario y contraseña (`POST /api/v1/auth/ingresar`). La sesión viaja en una cookie HttpOnly;\n  los cambios piden además la cabecera `X-MCS: 1`. Roles: **visualizador**, **operador** (municipio) y **administrador**.\n",
-    "version": "6.5.0"
+    "version": "6.6.0"
   },
   "paths": {
     "/api/v1/salud": {
@@ -440,6 +440,60 @@
                 }
               ],
               "title": "X-Mcs"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/direccion": {
+      "get": {
+        "tags": [
+          "Participante"
+        ],
+        "summary": "Direccion Aproximada",
+        "description": "Calle y barrio aproximados de un punto de Loja, para mostrar \"Cerca de ...\" antes de enviar.\nSolo dentro del area del mapa; si Nominatim esta ocupado o no responde, devuelve null (el formulario sigue igual).",
+        "operationId": "direccion_aproximada_api_v1_direccion_get",
+        "parameters": [
+          {
+            "name": "lat",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 90,
+              "minimum": -90,
+              "title": "Lat"
+            }
+          },
+          {
+            "name": "lon",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 180,
+              "minimum": -180,
+              "title": "Lon"
             }
           }
         ],
@@ -3202,6 +3256,326 @@
         }
       }
     },
+    "/api/v1/exportar.xlsx": {
+      "get": {
+        "tags": [
+          "Visualizador"
+        ],
+        "summary": "Exportar Xlsx",
+        "description": "Excel legible (nombres en vez de codigos, hora de Loja), hasta 20 000 reportes con los filtros elegidos.",
+        "operationId": "exportar_xlsx_api_v1_exportar_xlsx_get",
+        "parameters": [
+          {
+            "name": "categoria",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "una o varias, separadas por coma",
+              "title": "Categoria"
+            },
+            "description": "una o varias, separadas por coma"
+          },
+          {
+            "name": "estado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "aceptar",
+                    "revisar",
+                    "descartar",
+                    "sin_calcular"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Estado"
+            }
+          },
+          {
+            "name": "atencion",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "nuevo, en_atencion, resuelto, no_procede (coma)",
+              "title": "Atencion"
+            },
+            "description": "nuevo, en_atencion, resuelto, no_procede (coma)"
+          },
+          {
+            "name": "prioridad",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "baja",
+                    "media",
+                    "alta"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Prioridad"
+            }
+          },
+          {
+            "name": "zona",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2147483647,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "id de la zona; 0 = fuera de todas",
+              "title": "Zona"
+            },
+            "description": "id de la zona; 0 = fuera de todas"
+          },
+          {
+            "name": "desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Desde"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hasta"
+            }
+          },
+          {
+            "name": "hora_desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 23,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hora Desde"
+            }
+          },
+          {
+            "name": "hora_hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 23,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hora Hasta"
+            }
+          },
+          {
+            "name": "plataforma",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ios",
+                    "android",
+                    "otro"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Plataforma"
+            }
+          },
+          {
+            "name": "con_fotos",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Con Fotos"
+            }
+          },
+          {
+            "name": "texto",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Texto"
+            }
+          },
+          {
+            "name": "bbox",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "oeste,sur,este,norte",
+              "title": "Bbox"
+            },
+            "description": "oeste,sur,este,norte"
+          },
+          {
+            "name": "principales",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "solo un reporte por problema (sin las confirmaciones)",
+              "default": false,
+              "title": "Principales"
+            },
+            "description": "solo un reporte por problema (sin las confirmaciones)"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/exportar.geojson": {
       "get": {
         "tags": [
@@ -4797,14 +5171,29 @@
         }
       }
     },
-    "/api/v1/incidencias/informe.csv": {
+    "/api/v1/incidencias/informe.{formato}": {
       "get": {
         "tags": [
           "Operador municipal"
         ],
-        "summary": "Informe Csv",
-        "operationId": "informe_csv_api_v1_incidencias_informe_csv_get",
+        "summary": "Informe Descarga",
+        "description": "La lista del informe en Excel, CSV o GeoJSON (para abrir en un SIG), con los mismos filtros.",
+        "operationId": "informe_descarga_api_v1_incidencias_informe__formato__get",
         "parameters": [
+          {
+            "name": "formato",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "csv",
+                "xlsx",
+                "geojson"
+              ],
+              "type": "string",
+              "title": "Formato"
+            }
+          },
           {
             "name": "categoria",
             "in": "query",
@@ -5943,6 +6332,133 @@
         ],
         "responses": {
           "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sistema/direcciones": {
+      "get": {
+        "tags": [
+          "Administrador"
+        ],
+        "summary": "Estado Direcciones",
+        "operationId": "estado_direcciones_api_v1_sistema_direcciones_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sistema/direcciones/completar": {
+      "post": {
+        "tags": [
+          "Administrador"
+        ],
+        "summary": "Completar Direcciones",
+        "description": "Busca la calle de los reportes que no la tienen, de uno en uno (Nominatim permite una consulta por segundo).",
+        "operationId": "completar_direcciones_api_v1_sistema_direcciones_completar_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
             "description": "Successful Response",
             "content": {
               "application/json": {
@@ -7125,6 +7641,12 @@
             "title": "Descripcion",
             "default": ""
           },
+          "referencia": {
+            "type": "string",
+            "maxLength": 140,
+            "title": "Referencia",
+            "default": ""
+          },
           "lat": {
             "type": "number",
             "maximum": 90.0,
@@ -7179,7 +7701,7 @@
             "type": "string",
             "pattern": "^v[0-9]{1,3}$",
             "title": "Consentimiento Version",
-            "default": "v4"
+            "default": "v5"
           },
           "fotos_base64": {
             "items": {

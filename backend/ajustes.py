@@ -21,8 +21,8 @@ _ORIGINAL = json.loads(ARCHIVO.read_text(encoding="utf-8"))           # el archi
 
 # (clave, grupo, nombre, ayuda, tipo, minimo, maximo, unidad). tipo: entero | decimal | si_no | opcion (minimo = opciones)
 CATALOGO = [
-    ("etapa", "Etapa", "Etapa del proyecto", "Cambia de una vez los umbrales de zonas concurridas y de prioridad automática. "
-     "El piloto usa umbrales bajos (hay poca gente); el despliegue, más altos.", "opcion", ["piloto", "despliegue"], None, ""),
+    ("etapa", "Etapa", "Cuánta gente reporta", "Cambia de una vez los umbrales de zonas concurridas y de prioridad automática. "
+     "«Pocas personas» sirve para el arranque o un barrio; «Toda la ciudad», cuando reporta mucha gente.", "opcion", ["piloto", "despliegue"], None, ""),
 
     ("calidad.minimo_aceptar", "Calidad de los datos", "Puntaje para aceptar solo", "Desde este puntaje el reporte se acepta sin revisión.", "entero", 50, 100, "puntos"),
     ("calidad.minimo_revisar", "Calidad de los datos", "Puntaje para mandar a revisión", "Entre este y el anterior va a revisión; por debajo se descarta.", "entero", 0, 99, "puntos"),

@@ -72,6 +72,10 @@ export function enviarReporte(datos, token) {
   }, 60000);     // 60 s: el servidor gratuito puede tardar en despertar y hay hasta 5 fotos
 }
 
+export function direccionAproximada(lat, lon) {
+  return pedir("/direccion?" + new URLSearchParams({ lat: lat.toFixed(5), lon: lon.toFixed(5) }).toString(), {}, 8000);
+}
+
 export function buscarSimilares(lat, lon, categoria) {
   const parametros = new URLSearchParams({ lat: String(lat), lon: String(lon), categoria });
   return pedir("/reportes/similares?" + parametros.toString(), {}, 6000);

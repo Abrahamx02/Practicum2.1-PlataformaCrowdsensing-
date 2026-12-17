@@ -26,6 +26,8 @@ class ReporteNuevo(BaseModel):
     participante_id: str = Field(pattern=PATRON_CODIGO)
     categoria: str
     descripcion: str = Field(default="", max_length=CONFIG["captura"]["max_descripcion"])
+    # 6.6: como ubicarlo sin coordenadas ("frente a la escuela", "junto a la parada"); opcional
+    referencia: str = Field(default="", max_length=140)
     lat: float = Field(ge=-90, le=90, allow_inf_nan=False)
     lon: float = Field(ge=-180, le=180, allow_inf_nan=False)
     precision_m: Optional[float] = Field(default=None, ge=0, le=100000, allow_inf_nan=False)
@@ -56,7 +58,7 @@ class ReporteNuevo(BaseModel):
             raise ValueError("categoría no permitida")
         return valor
 
-    @field_validator("descripcion", "navegador")
+    @field_validator("descripcion", "navegador", "referencia")
     @classmethod
     def sin_caracteres_raros(cls, valor):
         return limpiar_texto(valor)

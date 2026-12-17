@@ -165,7 +165,7 @@ export function pintarSistema() {
 let pendientes = {};
 const gruposAbiertos = new Set();
 const sinGuardar = () => Object.keys(pendientes).length > 0;
-const NOMBRE_OPCION = { piloto: "Piloto", despliegue: "Despliegue", voyager: "Voyager (con color)", positron: "Positron (gris)" };
+const NOMBRE_OPCION = { piloto: "Pocas personas (arranque)", despliegue: "Toda la ciudad", voyager: "Voyager (con color)", positron: "Positron (gris)" };
 const legible = (a, v) => typeof v === "boolean" ? (v ? "Sí" : "No") : typeof v === "number" ? v.toLocaleString("es-EC") + (a.unidad ? " " + a.unidad : "") : (NOMBRE_OPCION[v] || v);
 window.addEventListener("beforeunload", (e) => { if (sinGuardar()) e.preventDefault(); });
 
@@ -380,15 +380,37 @@ export async function pintarDatos() {
     try { const sha = await bajar("/respaldo.zip", "respaldo.zip"); aviso("Respaldo descargado. Huella: " + (sha || "").slice(0, 12) + "…"); } catch (e) { aviso(e.message, "error"); }
   }) }, icono("descargar"), "Descargar respaldo completo");
   const retencion = el("div");
+  const direcciones = el("div");
   raiz.replaceChildren(encabezado("Datos"),
     el("div", { class: "rejilla" },
       el("div", { class: "rejilla dos" },
         tarjeta("Respaldo", el("p", { class: "sub-titulo", text: "Reportes (con seudónimo), todas las fotos, diccionario y manifiesto con la huella de cada archivo. Guárdalo fuera de la plataforma (unidad institucional cifrada). Si la base de datos está en un servicio en la nube, ese servicio guarda además sus propios respaldos; en la instalación propia del Municipio se hace un respaldo diario automático." }), respaldo),
         tarjeta("Recalcular la calidad", el("p", { class: "sub-titulo", text: "Vuelve a evaluar todos los reportes con las reglas actuales de configuracion.json. Respeta las decisiones tomadas a mano." }), recalcular)),
+      tarjeta("Direcciones de los reportes", direcciones),
       tarjeta("Importar reportes (CSV)", el("p", { class: "sub-titulo", text: "Para cargar un CSV con las columnas del contrato de datos (por ejemplo, datos recogidos en papel). Cada fila se valida como si viniera del celular." }),
         el("div", { class: "archivo-fila" }, selectorArchivo(archivo, "Elegir CSV"), subir), resultado),
       tarjeta("Datos antiguos (retención)", retencion)));
   pintarRetencion(retencion);
+  pintarDirecciones(direcciones);
+}
+
+// Cada reporte nuevo recibe su calle y barrio solo. Esto completa los anteriores o los que llegaron cuando OpenStreetMap
+// no respondia. Va de a uno por segundo (regla de Nominatim), por eso dice cuanto tardara.
+async function pintarDirecciones(caja) {
+  let r;
+  try { r = await api("/sistema/direcciones"); } catch (e) { caja.replaceChildren(el("p", { class: "sub-titulo", text: e.message })); return; }
+  const explicacion = el("p", { class: "sub-titulo", text: "Cada reporte guarda la calle y el barrio más cercanos, tomados de OpenStreetMap, para que el personal lo ubique sin leer coordenadas." +
+    (r.sin_calle_conocida ? " " + num(r.sin_calle_conocida) + " reportes están en lugares sin calle registrada." : "") });
+  if (!r.activo) { caja.replaceChildren(explicacion, el("p", { class: "paso-ayuda nota", text: "Está apagado en este servidor (DIRECCIONES=0)." })); return; }
+  if (!r.pendientes) { caja.replaceChildren(explicacion, el("div", { class: "alerta ok" }, icono("check"), el("p", { text: "Todos los reportes tienen su dirección." }))); return; }
+  const boton = el("button", { type: "button", class: "boton boton-secundario", onclick: () => conCarga(boton, async () => {
+    try {
+      const x = await api("/sistema/direcciones/completar", { method: "POST" });
+      aviso("Buscando " + num(Math.min(x.pendientes, 300)) + " direcciones; tarda unos " + Math.max(1, Math.ceil(x.minutos_aprox)) + " min. Puedes seguir trabajando.");
+    } catch (e) { aviso(e.message, "error"); }
+  }) }, icono("pin"), r.en_curso ? "Buscando…" : "Completar direcciones");
+  if (r.en_curso) boton.disabled = true;
+  caja.replaceChildren(explicacion, el("p", { text: num(r.pendientes) + (r.pendientes === 1 ? " reporte todavía no tiene dirección." : " reportes todavía no tienen dirección.") }), boton);
 }
 
 async function pintarRetencion(caja) {

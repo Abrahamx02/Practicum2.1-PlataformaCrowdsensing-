@@ -101,3 +101,27 @@ export function duracionLegible(horas) {
   if (horas == null) return "—";
   return horas < 48 ? Math.round(horas) + " h" : (horas / 24).toLocaleString("es-EC", { maximumFractionDigits: 1 }) + " días";
 }
+
+// Un solo boton "Descargar" con los formatos adentro (en vez de una fila de botones por formato).
+// opciones: [{ titulo, detalle, accion }] o "-" para separar grupos. La accion puede ser una promesa (se muestra cargando).
+export function menuDescarga(opciones, texto = "Descargar") {
+  const caja = el("details", { class: "menu-descarga no-imprimir" });
+  const boton = el("summary", { class: "boton boton-secundario" }, icono("descargar"), texto, icono("siguiente", "icono flecha"));
+  const lista = el("div", { class: "menu-descarga-lista", role: "menu" });
+  for (const o of opciones) {
+    if (o === "-") { lista.append(el("hr")); continue; }
+    const b = el("button", { type: "button", role: "menuitem", class: "opcion-descarga" },
+      el("strong", { text: o.titulo }), o.detalle ? el("small", { text: o.detalle }) : null);
+    b.addEventListener("click", async () => {
+      caja.open = false;
+      boton.classList.add("cargando");
+      try { await o.accion(); } finally { boton.classList.remove("cargando"); }
+    });
+    lista.append(b);
+  }
+  caja.append(boton, lista);
+  // se cierra al tocar fuera o con Escape
+  document.addEventListener("click", (e) => { if (caja.open && !caja.contains(e.target)) caja.open = false; });
+  caja.addEventListener("keydown", (e) => { if (e.key === "Escape" && caja.open) { caja.open = false; boton.focus(); } });
+  return caja;
+}

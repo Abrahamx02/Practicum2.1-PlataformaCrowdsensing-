@@ -42,6 +42,8 @@ services:
       CARTO_API_KEY: ${CARTO_API_KEY:-}
       STADIA_API_KEY: ${STADIA_API_KEY:-}
       MAPA_RESPALDO_OSM: ${MAPA_RESPALDO_OSM:-1}
+      DIRECCIONES: ${DIRECCIONES:-1}
+      DIRECCIONES_CONTACTO: ${DIRECCIONES_CONTACTO:-}
       TUNEL_METRICAS: http://tunel:2000
     volumes:
       - ./scripts:/app/scripts:ro      # herramientas de desarrollo (datos de prueba); no van en la imagen

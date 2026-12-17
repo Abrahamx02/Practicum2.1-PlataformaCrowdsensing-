@@ -9,8 +9,12 @@ if (existsSync(manifiesto)) {
   const permisos = ["android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION", "android.permission.CAMERA"];
   for (const p of permisos) if (!x.includes(p)) x = x.replace("</manifest>", '    <uses-permission android:name="' + p + '" />\n</manifest>');
   if (!x.includes("android.hardware.camera")) x = x.replace("</manifest>", '    <uses-feature android:name="android.hardware.camera" android:required="false" />\n    <uses-feature android:name="android.hardware.location.gps" android:required="false" />\n</manifest>');
+  // Android 11 o superior solo deja ver la app de camara si el manifiesto lo declara; sin esto "Tomar foto" no abria nada.
+  if (!x.includes("android.media.action.IMAGE_CAPTURE")) x = x.replace("</manifest>", '    <queries>\n        <intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent>\n    </queries>\n</manifest>');
   // Endurecer: sin copia de seguridad en la nube (los reportes no deben salir del celular), sin debug y sin trafico sin cifrar.
-  if (!/android:allowBackup/.test(x)) x = x.replace("<application", '<application android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/reglas_datos" android:usesCleartextTraffic="false"');
+  // La plantilla de Capacitor ya trae allowBackup="true": se reemplaza, no basta con agregarlo.
+  x = x.replace(/\s*android:(allowBackup|fullBackupContent|dataExtractionRules|usesCleartextTraffic)="[^"]*"/g, "");
+  x = x.replace("<application", '<application android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/reglas_datos" android:usesCleartextTraffic="false"');
   x = x.replace(/android:debuggable="true"/g, 'android:debuggable="false"');
   writeFileSync(manifiesto, x);
   // Regla: ni copia de seguridad ni transferencia a otro equipo saca datos de la app.

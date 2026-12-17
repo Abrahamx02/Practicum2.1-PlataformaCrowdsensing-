@@ -19,9 +19,11 @@ PUNTO = "ST_SetSRID(ST_MakePoint(%s, %s), 4326)::geography"
 COLUMNAS_EQUIPO = ["id", "recibido_en", "fecha_dispositivo", "categoria", "descripcion", "lat", "lon", "precision_m", "plataforma",
                    "consentimiento_version", "num_fotos", "puntaje_calidad", "estado_calidad", "motivo_calidad", "revisado",
                    "dimensiones_calidad", "ubicacion_ajustada", "velocidad_ms", "zona_id", "estado_atencion", "prioridad",
-                   "atencion_actualizada_en", "principal_id", "gravedad", "duracion_s", "ajuste_m", "canal", "version_app"]
+                   "atencion_actualizada_en", "principal_id", "gravedad", "duracion_s", "ajuste_m", "canal", "version_app",
+                   "direccion", "referencia"]
 # columnas de las exportaciones (CSV); "participante" es el seudonimo
-COLUMNAS_EXPORTAR = ["id", "participante", "recibido_en", "fecha_dispositivo", "categoria", "descripcion", "lat", "lon", "precision_m",
+COLUMNAS_EXPORTAR = ["id", "participante", "recibido_en", "fecha_dispositivo", "categoria", "descripcion", "direccion", "referencia",
+                     "lat", "lon", "precision_m",
                      "plataforma", "consentimiento", "consentimiento_version", "num_fotos", "zona", "puntaje_calidad", "estado_calidad",
                      "motivo_calidad", "revisado", "ubicacion_ajustada", "velocidad_ms", "estado_atencion", "prioridad",
                      "atencion_actualizada_en", "principal_id", "confirmaciones", "gravedad", "duracion_s", "ajuste_m", "canal",
@@ -121,8 +123,10 @@ def _where(f: Filtros):
             valores.append(int(t))
         else:
             # los comodines del usuario se escapan: buscar "%" encuentra un % de verdad
-            partes.append("r.descripcion ILIKE %s")
-            valores.append("%" + t.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%")
+            # 6.6: tambien por calle o referencia ("Universitaria", "frente a la escuela")
+            patron = "%" + t.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+            partes.append("(r.descripcion ILIKE %s OR r.direccion ILIKE %s OR r.referencia ILIKE %s)")
+            valores += [patron, patron, patron]
     if f.bbox:
         partes.append("r.ubicacion && ST_MakeEnvelope(%s, %s, %s, %s, 4326)::geography")
         valores += list(f.bbox)
@@ -212,17 +216,17 @@ def guardar_reporte(con, datos, fotos_bytes, recibido_en=None, evaluar=True):
     # el participante se asegura en la misma sentencia que el reporte (una ida y vuelta menos a la base)
     sql = """
         WITH p AS (INSERT INTO participantes (id) VALUES (%s) ON CONFLICT (id) DO NOTHING)
-        INSERT INTO reportes (id_cliente, participante_id, categoria, descripcion, lat, lon, precision_m,
+        INSERT INTO reportes (id_cliente, participante_id, categoria, descripcion, referencia, lat, lon, precision_m,
                               ubicacion, fecha_dispositivo, plataforma, navegador,
                               consentimiento, consentimiento_version, recibido_en, ubicacion_ajustada, velocidad_ms,
                               gravedad, duracion_s, ajuste_m, canal, version_app, prioridad)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, """ + PUNTO + """, %s, %s, %s, %s, %s, COALESCE(%s, now()), %s, %s,
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, """ + PUNTO + """, %s, %s, %s, %s, %s, COALESCE(%s, now()), %s, %s,
                 %s, %s, %s, %s, %s, %s)
         ON CONFLICT (id_cliente) DO NOTHING
         RETURNING id
     """
-    valores = (datos.participante_id, datos.id_cliente, datos.participante_id, datos.categoria, datos.descripcion, datos.lat, datos.lon,
-               datos.precision_m, datos.lon, datos.lat, datos.fecha_dispositivo, datos.plataforma,
+    valores = (datos.participante_id, datos.id_cliente, datos.participante_id, datos.categoria, datos.descripcion, getattr(datos, "referencia", "") or None,
+               datos.lat, datos.lon, datos.precision_m, datos.lon, datos.lat, datos.fecha_dispositivo, datos.plataforma,
                datos.navegador, datos.consentimiento, datos.consentimiento_version, recibido_en,
                datos.ubicacion_ajustada, datos.velocidad_ms, datos.gravedad, datos.duracion_s, datos.ajuste_m, datos.canal,
                datos.version_app, "baja")      # la prioridad la sube despues la concentracion de reportes (_priorizar_por_zona)
@@ -819,7 +823,7 @@ def mis_reportes(con, participante_id, limite=50):
     mas reportaron el mismo problema. Nada del equipo (notas, prioridad, puntaje) sale de aqui."""
     return con.cursor(row_factory=dict_row).execute(
         "SELECT r.id, r.categoria, r.recibido_en, r.fecha_dispositivo, r.estado_calidad, r.motivo_calidad, r.estado_atencion, "
-        "r.atencion_actualizada_en, r.num_fotos, r.principal_id, r.descripcion, r.lat, r.lon, r.precision_m, r.ubicacion_ajustada, "
+        "r.atencion_actualizada_en, r.num_fotos, r.principal_id, r.descripcion, r.referencia, r.direccion, r.lat, r.lon, r.precision_m, r.ubicacion_ajustada, "
         "coalesce((SELECT array_agg(f.id ORDER BY f.orden) FROM fotos f WHERE f.reporte_id = r.id), '{}') AS fotos_ids, "
         "EXISTS (SELECT 1 FROM fotos_solucion s WHERE s.reporte_id = coalesce(r.principal_id, r.id)) AS foto_solucion, "
         "(SELECT count(*) FROM reportes o WHERE coalesce(o.principal_id, o.id) = coalesce(r.principal_id, r.id) "

@@ -1,15 +1,19 @@
 # Urbánica
 
-**Urbánica** — plataforma de reportes ciudadanos para Loja (beta 6.5.0).
+Plataforma de reportes ciudadanos para la ciudad de Loja. Versión 6.6.0 (beta).
 
-![Pruebas](https://github.com/Abrahamx02/Practicum2.1-PlataformaCrowdsensing-/actions/workflows/ci.yml/badge.svg) ![Versión](https://img.shields.io/badge/versi%C3%B3n-6.5.0--beta-1a2229) ![Python](https://img.shields.io/badge/python-3.12-1a2229)
+![Pruebas](https://github.com/Abrahamx02/Practicum2.1-PlataformaCrowdsensing-/actions/workflows/ci.yml/badge.svg) ![Versión](https://img.shields.io/badge/versi%C3%B3n-6.6.0--beta-1a2229) ![Python](https://img.shields.io/badge/python-3.12-1a2229)
 
-Plataforma de *mobile crowdsensing* para la ciudad de Loja (Prácticum 2.1, UTPL). Una persona ve un bache, un foco apagado o
-basura acumulada, lo reporta desde el celular en menos de un minuto y el reporte llega con su ubicación GPS. El servidor
-**evalúa la calidad de cada dato** (puntaje de 0 a 100), **une los reportes del mismo problema**, el municipio les da
-**seguimiento como incidencias** y el equipo de investigación los analiza **por zona y por tiempo**.
+Una persona ve un bache, un foco apagado o basura acumulada y lo reporta desde el celular en menos de un minuto. El reporte
+llega con la ubicación GPS, la calle aproximada y, si la persona quiere, fotos y una referencia («frente a la escuela»).
+El personal del Municipio lo recibe en una bandeja, lo atiende y cambia su estado; quien reportó ve en su celular cómo avanza.
+Por detrás, el servidor revisa la calidad de cada dato, junta los reportes del mismo problema y sube la prioridad donde se
+concentran.
 
-Equipo: Emilio Cueva, Abraham Ayala y Carlos Correa.
+La plataforma funciona hoy en Render, con la base de datos en Azure, y puede instalarse en un servidor propio del Municipio
+(carpeta `despliegue/`). La prueba piloto con ciudadanos terminó el 17 de diciembre de 2026.
+
+Desarrollada por Emilio Cueva, Abraham Ayala y Carlos Correa en el Prácticum 2.1 de la Universidad Técnica Particular de Loja.
 
 ## Probarlo en tu computador
 
@@ -32,14 +36,14 @@ Detalle, contraseñas, datos de prueba y problemas comunes: [docs/guias/INSTALAR
 |---|---|---|
 | **App del ciudadano** (PWA): reportar, ver el estado de sus reportes y ayuda. Funciona sin internet | Ciudadanía | `/` |
 | **Apps de Android e iOS** con la misma app, compiladas por GitHub Actions | Ciudadanía | [Releases](../../releases) |
-| **Panel del equipo**, con cuenta y contraseña y vistas según el rol | Investigación, municipio, administración | `/panel/` |
+| **Panel**, con cuenta y contraseña y vistas según el rol | Personal del Municipio, análisis de datos, administración | `/panel/` |
 | **API REST** (`/api/v1`) con especificación OpenAPI | Otras aplicaciones | [openapi.json](docs/tecnico/openapi.json) |
 
 | Rol | Entra con | Hace |
 |---|---|---|
-| Participante | Nada: un código al azar y una llave guardados en su celular | Reporta (tipo, ubicación, hasta 5 fotos), ve lo que envió y si lo atendieron, se retira cuando quiere |
+| Ciudadano | Nada: un código al azar y una llave guardados en su celular | Reporta (tipo, ubicación, referencia, hasta 5 fotos), ve lo que envió y cómo avanza, borra sus datos cuando quiere |
 | Visualizador de datos | Usuario y contraseña | Resumen, mapa, reportes, calidad y descargas. Solo lectura |
-| Operador municipal | Usuario y contraseña | Bandeja de incidencias: estado, prioridad, historial, decide la calidad y quita fotos con caras o placas |
+| Operador municipal | Usuario y contraseña | Bandeja por estado (por atender, en atención, resueltos), dirección de cada problema, seguimiento con historial, informe en PDF o Excel y quita fotos con caras o placas |
 | Administrador | Usuario y contraseña | Cuentas, zonas, participantes, datos y sistema. No ve los datos de los reportes |
 
 ## Cómo está organizado

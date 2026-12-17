@@ -2,6 +2,33 @@
 
 Formato: `MAYOR.MENOR.PARCHE`. Cada versión dice **qué cambia**, **qué debe hacer el equipo** y **qué se rompe**.
 
+## 6.6.0-beta · 2026-12-17
+
+Lista para que el Municipio la use: cada problema con su dirección, una bandeja de trabajo y descargas en Excel.
+Recoge las observaciones de la presentación del segundo avance.
+
+- **Dirección de cada reporte.** El servidor busca la calle y el barrio en OpenStreetMap (Nominatim, gratis) después de guardar el
+  reporte, sin demorar el envío, y guarda cada respuesta para no repetir consultas. Quien reporta puede escribir una referencia
+  («frente a la escuela») y ve «Cerca de …» antes de enviar. Los reportes anteriores se completan desde **Datos → Direcciones**.
+  Detalle en `docs/guias/DIRECCIONES.md`.
+- **Bandeja del operador como colas de trabajo:** Todos, Por atender, En atención, Resueltos y No procede, cada una con su número;
+  los abiertos con prioridad alta se filtran con un toque. Cada fila dice dónde está el problema en palabras.
+- **Detalle de un reporte ordenado para salir a atenderlo:** primero el lugar (dirección, referencia, parroquia), con «Cómo llegar»,
+  «Ver en el mapa», copiar coordenadas y enlaces a los demás reportes de la misma calle o parroquia. La calidad del dato y los
+  datos técnicos quedan plegados.
+- **Un solo botón «Descargar»** en la bandeja, el informe y Exportar, con los formatos adentro: Excel (nuevo), CSV, GeoJSON para
+  mapas y el informe en PDF. El Excel y el CSV del informe traen nombres en vez de códigos y la hora de Loja.
+- **Mapa del panel con color:** el fondo ya no se ve en gris y cada punto lleva dibujado el tipo de problema sobre el color de su
+  estado («Nuevo» en amarillo). La prioridad alta es un anillo fino.
+- **Foto en Android:** «Tomar foto» no abría la cámara en Android 11 o superior porque la app no declaraba que usa la cámara del
+  sistema. Además, la app ya no permite copias de seguridad en la nube (la plantilla de Capacitor las dejaba encendidas).
+- **Diseño:** el tipo de problema se elige de una lista; el panel tiene una cabecera oscura con la navegación en una franja
+  horizontal; los filtros dicen «Parroquia».
+- **Textos para uso municipal:** el aviso de privacidad explica que los reportes los atiende el personal del Municipio (versión v5:
+  cada persona lo acepta de nuevo una vez). «Retirarse del estudio» pasa a «Borrar mis datos».
+- Qué debe hacer el equipo: desplegar (la migración `016_direcciones` corre sola), poner `DIRECCIONES_CONTACTO` con un correo del
+  equipo en Render y, una vez desplegado, tocar **Completar direcciones** en Datos.
+
 ## 6.5.0-beta · 2026-12-16
 
 Zonas por parroquia, estado a la vista y un diseño más sobrio.

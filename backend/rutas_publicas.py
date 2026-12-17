@@ -5,9 +5,9 @@ Asi se cumple la minimizacion de datos (LOPDP): nada de correo, telefono ni nomb
 import re
 from typing import Optional
 
-from fastapi import APIRouter, Header, HTTPException, Path, Query, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Path, Query, Request, Response
 
-from backend import almacen, cache, mapa, repositorio
+from backend import almacen, cache, direcciones, mapa, repositorio
 from backend.base import conexion
 from backend.config import CONFIG, IDS_CATEGORIAS
 from backend.esquemas import PATRON_CODIGO, PATRON_TOKEN, Encuesta, ReporteNuevo
@@ -68,7 +68,7 @@ def configuracion():
 
 
 @router.post("/reportes", status_code=201, tags=["Participante"])
-def crear_reporte(datos: ReporteNuevo, request: Request, respuesta: Response):
+def crear_reporte(datos: ReporteNuevo, request: Request, respuesta: Response, tareas: BackgroundTasks):
     """Dos limites: por IP (amplio, porque muchas personas pueden compartir una) y por codigo de participante."""
     if not limite_reportes.permitir(ip_del_cliente(request)) or not limite_por_codigo.permitir(datos.participante_id):
         raise HTTPException(status_code=429, detail="Enviaste muchos reportes en poco tiempo. Espera un minuto.")
@@ -88,7 +88,22 @@ def crear_reporte(datos: ReporteNuevo, request: Request, respuesta: Response):
     _recordar_participante(request, respuesta, datos.participante_id, datos.token_participante)
     if not creado:
         respuesta.status_code = 200
+    else:
+        tareas.add_task(direcciones.completar_reporte, nuevo_id)   # la calle se busca despues de responder: no demora el envio
     return {"id": nuevo_id, "estado": "creado" if creado else "ya_recibido"}
+
+
+@router.get("/direccion", tags=["Participante"])
+def direccion_aproximada(request: Request, lat: float = Query(ge=-90, le=90, allow_inf_nan=False),
+                         lon: float = Query(ge=-180, le=180, allow_inf_nan=False)):
+    """Calle y barrio aproximados de un punto de Loja, para mostrar "Cerca de ..." antes de enviar.
+    Solo dentro del area del mapa; si Nominatim esta ocupado o no responde, devuelve null (el formulario sigue igual)."""
+    if not limite_consultas.permitir(ip_del_cliente(request)):
+        raise HTTPException(status_code=429, detail="Demasiadas consultas seguidas. Espera un minuto.")
+    if not mapa.area_permitida(lon, lat, lon, lat):
+        return {"direccion": None}
+    texto = direcciones.buscar(lat, lon, consultar=not direcciones.ocupado())
+    return {"direccion": texto or None}
 
 
 @router.get("/reportes/similares", tags=["Participante"])
@@ -201,7 +216,7 @@ def mis_reportes(request: Request, respuesta: Response, participante_id: str = Q
             consejos.append("El equipo lo va a revisar.")
         salida.append({"id": f["id"], "categoria": f["categoria"], "recibido_en": f["recibido_en"], "fotos": f["num_fotos"],
                        "estado": ESTADOS_SIMPLES.get(f["estado_calidad"], "recibido"), "atencion": f["estado_atencion"],
-                       "consejos": consejos, "descripcion": f["descripcion"], "fecha": f["fecha_dispositivo"],
+                       "consejos": consejos, "descripcion": f["descripcion"], "referencia": f["referencia"], "direccion": f["direccion"] or None, "fecha": f["fecha_dispositivo"],
                        "atencion_actualizada_en": f["atencion_actualizada_en"], "lat": f["lat"], "lon": f["lon"],
                        "precision_m": f["precision_m"], "ajustada": f["ubicacion_ajustada"], "fotos_ids": f["fotos_ids"],
                        "otras_personas": f["otras_personas"], "confirma": f["principal_id"] is not None,

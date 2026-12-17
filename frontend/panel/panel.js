@@ -5,7 +5,7 @@ import { iniciarTeclado } from "../js/teclado.js";
 import { pintarCuentas, pintarDatos, pintarParticipantes, pintarSistema, pintarZonas } from "./administracion.js";
 import { pintarBandeja, pintarInforme } from "./bandeja.js";
 import { pintarCalidad } from "./calidad.js";
-import { alCambiarFiltros, api, cargarBase, enviarJson, estado, limpiarDatos } from "./datos.js";
+import { alCambiarFiltros, api, cargarBase, enviarJson, estado, filtros, limpiarDatos } from "./datos.js";
 import { pintarExportar } from "./exportar.js";
 import { crearMapa } from "./mapa.js";
 import { abrirHoja, crearLista, ganchos } from "./reportes.js";
@@ -28,7 +28,6 @@ function pintarMapa() {
   const raiz = $("vista-mapa");
   if (!mapa) {
     mapa = crearMapa({ modo: estado.perfil.rol === "operador" ? "atencion" : "calidad", alAbrir: abrirHoja });
-    ganchos.irAlMapa = (lat, lon) => { irA("mapa"); mapa.centrarEn(lat, lon); };
   }
   const filtros = estado.perfil.rol === "operador" ? ["periodo", "zona", "hora", "categoria", "atencion", "prioridad"] : ["periodo", "zona", "hora", "categoria", "estado"];
   raiz.replaceChildren(encabezado("Mapa"), barraDeFiltros(filtros), mapa.elemento);
@@ -40,6 +39,15 @@ function pintarReportes() {
   $("vista-reportes").replaceChildren(encabezado("Reportes"), barraDeFiltros(["texto", "periodo", "zona", "hora", "categoria", "estado", "atencion"]), listaVisual.elemento);
   listaVisual.cargar();
 }
+
+// "Ver en el mapa" desde cualquier detalle, aunque el mapa todavia no se haya abierto (irA lo crea)
+ganchos.irAlMapa = (lat, lon) => { irA("mapa"); if (mapa) mapa.centrarEn(lat, lon); };
+
+// desde el detalle de un reporte: "otros reportes en esta calle" o "todo El Sagrario" abre la lista ya filtrada
+ganchos.filtrar = (cambios) => {
+  Object.assign(filtros, { atencion: "", prioridad: "", ...cambios });   // irA vuelve a pintar con estos filtros
+  irA(estado.perfil.rol === "operador" ? "bandeja" : "reportes");
+};
 
 const PINTAR = { tablero: pintarTablero, mapa: pintarMapa, reportes: pintarReportes, calidad: pintarCalidad, exportar: pintarExportar,
   bandeja: pintarBandeja, informe: pintarInforme, cuentas: pintarCuentas, zonas: pintarZonas, participantes: pintarParticipantes, datos: pintarDatos, sistema: pintarSistema };

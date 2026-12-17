@@ -19,7 +19,7 @@ export function barraDeFiltros(que) {
     const piezas = [];
     if (que.includes("texto")) {
       piezas.push(el("label", { class: "buscador filtro-ancho" }, icono("buscar"),
-        el("input", { type: "search", placeholder: "Buscar por número (#25) o por texto", value: filtros.texto, "aria-label": "Buscar",
+        el("input", { type: "search", placeholder: "Buscar por número (#25), calle o texto", value: filtros.texto, "aria-label": "Buscar",
           onchange: (e) => cambiarFiltros({ texto: e.target.value }), onsearch: (e) => cambiarFiltros({ texto: e.target.value }) })));
     }
     if (que.includes("periodo")) piezas.push(selector("Periodo", "periodo", PERIODOS));
@@ -30,7 +30,7 @@ export function barraDeFiltros(que) {
         el("input", { type: "date", value: filtros.hasta, onchange: (e) => cambiarFiltros({ hasta: e.target.value }) })));
     }
     if (que.includes("zona")) {
-      piezas.push(selector("Zona", "zona", [["", "Todas las zonas"], ...estado.zonas.map((z) => [String(z.id), z.nombre]), ["0", "Fuera de las zonas"]]));
+      piezas.push(selector("Parroquia", "zona", [["", "Todas las parroquias"], ...estado.zonas.map((z) => [String(z.id), z.nombre]), ["0", "Fuera de las parroquias"]]));
     }
     if (que.includes("hora")) piezas.push(selector("Hora del día", "hora", HORAS));
     if (que.includes("categoria")) {

@@ -79,7 +79,7 @@ export function crearMapaBase(opciones = {}) {
       el("div", { class: "mapa-controles" },
         el("button", { type: "button", class: "boton-vidrio", "aria-label": "Acercar", onclick: () => zoomEn(1, vista.w / 2, vista.h / 2) }, icono("mas")),
         el("button", { type: "button", class: "boton-vidrio", "aria-label": "Alejar", onclick: () => zoomEn(-1, vista.w / 2, vista.h / 2) }, icono("menos")),
-        el("button", { type: "button", class: "boton-vidrio", "aria-label": "Centrar en la zona del piloto", onclick: () => { ajustar(); cambio(); } }, icono("centrar")))),
+        el("button", { type: "button", class: "boton-vidrio", "aria-label": "Centrar en el área atendida", onclick: () => { ajustar(); cambio(); } }, icono("centrar")))),
       el("div", { class: "mapa-pie" },
         opciones.datos !== false ? leyenda : el("span"),
         el("span", { class: "atribucion", text: "© OpenStreetMap · © CARTO" }))));
@@ -271,6 +271,8 @@ export function crearMapaBase(opciones = {}) {
           const color = colorPor === "tipo" ? "por-tipo c-" + r.categoria : "m-" + clase;
           marca = el("button", { type: "button", "data-id": r.id, class: "marcador " + color + (r.prioridad === "alta" && modo === "atencion" ? " alta" : ""),
             "aria-label": uno[0].toUpperCase() + uno.slice(1) + " " + r.id + ", " + nombreCategoria(r.categoria) + ", " + (nombres[clase] || clase) });
+          // con color por estado, el tipo de problema va dibujado adentro: se ven las dos cosas sin cambiar de modo
+          if (colorPor !== "tipo") marca.append(icono(r.categoria, "icono icono-marca"));
           marcas.set(r.id, marca); capaMarcas.append(marca);
         }
         marca.hidden = false;

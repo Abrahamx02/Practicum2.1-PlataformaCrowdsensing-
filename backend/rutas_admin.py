@@ -8,10 +8,10 @@ import platform
 from datetime import datetime, timezone
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path, Request
 from fastapi.responses import StreamingResponse
 
-from backend import ajustes, almacen, cache, config, cuentas, mapa, paquete, repositorio, seguridad
+from backend import ajustes, almacen, cache, config, cuentas, direcciones, mapa, paquete, repositorio, seguridad
 from backend.base import conexion
 from backend.config import CONFIG
 from backend.esquemas import CambioDeUsuario, PedidoArchivo, PedidoPurga, ReporteNuevo, UsuarioNuevo, ZonaNueva
@@ -250,6 +250,28 @@ def recalcular(request: Request, usuario=Depends(requiere("recalcular_calidad"))
     return resultado
 
 
+# ---------- direcciones (calle y barrio de cada reporte) ----------
+@router.get("/sistema/direcciones")
+def estado_direcciones(usuario=Depends(requiere("gestionar_sistema"))):
+    with conexion() as con:
+        sin = direcciones.pendientes(con)
+        sin_calle = con.execute("SELECT count(*) FROM reportes WHERE direccion = ''").fetchone()[0]
+    return {"activo": direcciones.ACTIVO, "pendientes": sin, "sin_calle_conocida": sin_calle, "en_curso": direcciones._completando.locked()}
+
+
+@router.post("/sistema/direcciones/completar", status_code=202)
+def completar_direcciones(request: Request, tareas: BackgroundTasks, usuario=Depends(requiere("gestionar_sistema"))):
+    """Busca la calle de los reportes que no la tienen, de uno en uno (Nominatim permite una consulta por segundo)."""
+    if not direcciones.ACTIVO:
+        raise HTTPException(status_code=409, detail="La búsqueda de direcciones está apagada (DIRECCIONES=0).")
+    with conexion() as con:
+        sin = direcciones.pendientes(con)
+        _evento(con, request, usuario, "completar_direcciones", str(sin) + " pendientes")
+    if sin:
+        tareas.add_task(direcciones.completar_pendientes)
+    return {"pendientes": sin, "minutos_aprox": round(min(sin, 300) * 1.2 / 60, 1)}
+
+
 # ---------- sistema ----------
 @router.get("/auditoria")
 def auditoria(usuario=Depends(requiere("ver_auditoria"))):
@@ -385,6 +407,10 @@ def revision_de_seguridad(request: Request, usuario=Depends(requiere("gestionar_
           "ALMACEN_FOTOS=s3 pero faltan S3_BUCKET, S3_ACCESS_KEY o S3_SECRET_KEY: las fotos no se podrán guardar.")
     punto("Consentimiento", "ok" if sin_consentimiento == 0 else "alerta",
           "Todos los reportes tienen consentimiento." if sin_consentimiento == 0 else str(sin_consentimiento) + " reportes sin consentimiento.")
+    punto("Direcciones de los reportes", "ok" if direcciones.ACTIVO else "aviso",
+          ("Cada reporte nuevo recibe su calle y barrio desde OpenStreetMap (Nominatim)." if direcciones.ACTIVO else
+           "Apagado (DIRECCIONES=0): el Municipio verá solo la parroquia y las coordenadas.") +
+          ("" if direcciones.CONTACTO or not direcciones.ACTIVO else " Recomendado: DIRECCIONES_CONTACTO con un correo del equipo."))
     punto("Fotos con datos personales", "ok",
           "No hay fotos." if fotos == 0 else str(fotos) + " fotos. El operador quita las que muestren caras o placas desde el detalle del reporte.")
     uso = round(100 * cap["usado_bytes"] / config.LIMITE_BYTES_BASE, 1)

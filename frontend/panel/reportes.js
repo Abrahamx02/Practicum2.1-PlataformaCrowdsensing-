@@ -5,7 +5,13 @@ import { api, enviarJson, estado, olvidarFoto, parametros, urlDeFoto, urlDeFotoS
 import { $, NOMBRE_ATENCION, NOMBRE_DIMENSION, NOMBRE_PRIORIDAD, aviso, colorDeNota, confirmar, conCarga, el, fechaLarga, hace, icono,
          nombreCategoria, num, pildora, pildoraAtencion, placa } from "./ui.js";
 
-export const ganchos = { irAlMapa: null, alCambiar: null };
+export const ganchos = { irAlMapa: null, alCambiar: null, filtrar: null };
+
+// Donde esta, en palabras: la calle (si se conoce) y la parroquia. Las coordenadas solo cuando no hay nada mejor.
+export function lugarCorto(r) {
+  const parroquia = r.zona || "Fuera de las parroquias";
+  return r.direccion ? r.direccion.replace(/, barrio .*$/, "") + ", " + parroquia : parroquia;
+}
 const NOMBRE_GRAVEDAD = { 1: "Molesta", 2: "Dificulta el paso", 3: "Es un peligro" };
 // los textos de gravedad pueden ser propios de cada tipo de problema (configuracion.json); el valor es siempre 1, 2 o 3
 function nombreGravedad(categoria, valor) {
@@ -32,7 +38,8 @@ export function crearLista({ modo = "calidad", extra = {} } = {}) {
       el("span", { class: "ico-cat c-" + r.categoria }, icono(r.categoria)),
       el("span", { class: "fila-texto" }, el("strong", {}, nombreCategoria(estado.config, r.categoria), placa(r.id)),
         r.descripcion ? el("span", { class: "fila-desc", text: r.descripcion }) : null,
-        el("small", { text: [r.zona || "Fuera de las zonas", hace(r.recibido_en), r.num_fotos ? r.num_fotos + (r.num_fotos > 1 ? " fotos" : " foto") : (r.descripcion ? "" : "sin descripción ni foto")].filter(Boolean).join(", ") }),
+        el("small", { class: "fila-lugar" }, icono("pin"), lugarCorto(r) + (r.referencia ? " (" + r.referencia + ")" : "")),
+        el("small", { text: [hace(r.recibido_en), r.num_fotos ? r.num_fotos + (r.num_fotos > 1 ? " fotos" : " foto") : (r.descripcion ? "" : "sin descripción ni foto")].filter(Boolean).join(", ") }),
         r.confirmaciones ? el("small", { class: "confirmado", text: "Confirmado por " + r.confirmaciones + (r.confirmaciones === 1 ? " persona más" : " personas más") })
           : r.principal_id ? el("small", { class: "confirmado", text: "Mismo problema que el #" + r.principal_id }) : null),
       derecha, icono("siguiente", "icono chevron"));
@@ -51,7 +58,7 @@ export function crearLista({ modo = "calidad", extra = {} } = {}) {
       siguiente = r.siguiente;
       if (desdeCero && !r.datos.length) {
         lista.append(el("div", { class: "vacio-grande" }, icono("reportes"), el("strong", { text: "Nada con estos filtros" }),
-          el("span", { text: "Prueba con otro periodo, otra zona o quita los filtros." })));
+          el("span", { text: "Prueba con otro periodo u otra parroquia, o quita los filtros." })));
       }
       lista.append(...r.datos.map(fila));
       mas.hidden = siguiente === null;
@@ -183,6 +190,31 @@ function historial(r) {
       el("small", { text: fechaLarga(h.cuando) + ", " + h.quien + ", prioridad " + h.prioridad }), h.nota ? el("p", { text: h.nota }) : null))));
 }
 
+// El lugar, primero y en grande: es lo que necesita la cuadrilla para ir. Con enlaces para llegar y para ver lo cercano.
+function bloqueLugar(r) {
+  const hoja = $("hoja");
+  const coordenadas = r.lat.toFixed(5) + ", " + r.lon.toFixed(5);
+  const copiar = el("button", { type: "button", class: "boton-enlace", text: "Copiar coordenadas", onclick: async () => {
+    try { await navigator.clipboard.writeText(coordenadas); aviso("Coordenadas copiadas."); } catch (e) { aviso(coordenadas); }
+  } });
+  const calle = r.direccion ? r.direccion.replace(/ \d[\d-]*(,|$)/, "$1").split(",")[0] : "";
+  return el("section", { class: "bloque-lugar" },
+    el("div", { class: "lugar-principal" }, icono("pin"),
+      el("div", {}, el("strong", { text: r.direccion || "Calle sin identificar" }),
+        r.referencia ? el("p", { class: "referencia", text: "«" + r.referencia + "»" }) : null,
+        el("small", { text: (r.zona ? "Parroquia " + r.zona : "Fuera de las parroquias urbanas") + ", " + coordenadas +
+          (r.precision_m != null ? " (±" + Math.round(r.precision_m) + " m)" : "") }))),
+    el("div", { class: "lugar-acciones" },
+      ganchos.irAlMapa ? el("button", { type: "button", class: "boton boton-secundario boton-chico", onclick: () => { hoja.close(); ganchos.irAlMapa(r.lat, r.lon); } }, icono("mapa"), "Ver en el mapa") : null,
+      el("a", { class: "boton boton-secundario boton-chico", href: "https://www.google.com/maps/dir/?api=1&destination=" + r.lat.toFixed(6) + "," + r.lon.toFixed(6),
+        target: "_blank", rel: "noopener noreferrer" }, icono("enlace"), "Cómo llegar"),
+      copiar),
+    ganchos.filtrar && (calle || r.zona_id) ? el("p", { class: "lugar-relacionados" }, "Ver también: ",
+      calle ? el("button", { type: "button", class: "boton-enlace", text: "otros reportes en " + calle, onclick: () => { hoja.close(); ganchos.filtrar({ texto: calle }); } }) : null,
+      calle && r.zona_id ? ", " : null,
+      r.zona_id ? el("button", { type: "button", class: "boton-enlace", text: "todo " + r.zona, onclick: () => { hoja.close(); ganchos.filtrar({ zona: String(r.zona_id), texto: "" }); } }) : null) : null);
+}
+
 function pintarHoja(r) {
   const hoja = $("hoja");
   const dims = r.dimensiones_calidad;
@@ -203,27 +235,27 @@ function pintarHoja(r) {
     el("div", { class: "hoja-asa", "aria-hidden": "true" }),
     el("div", { class: "hoja-cabecera" },
       el("span", { class: "ico-cat grande c-" + r.categoria }, icono(r.categoria)),
-      el("div", {}, el("h2", {}, nombreCategoria(estado.config, r.categoria), " ", placa(r.id)), el("small", { text: (r.zona || "Fuera de las zonas") + ", " + hace(r.recibido_en) })),
+      el("div", {}, el("h2", {}, nombreCategoria(estado.config, r.categoria), " ", placa(r.id)), el("small", { text: hace(r.recibido_en).startsWith("hace") ? "Llegó " + hace(r.recibido_en) + " (" + fechaLarga(r.recibido_en) + ")" : "Llegó el " + fechaLarga(r.recibido_en) })),
       el("button", { type: "button", class: "boton-icono", "aria-label": "Cerrar", onclick: () => hoja.close() }, icono("cerrar"))),
     el("div", { class: "hoja-cuerpo" },
+      bloqueLugar(r),
       fotosDelReporte(r),
       el("div", { class: "fila-pildoras" }, pildoraAtencion(r.estado_atencion), pildora(r.estado_calidad, r.puntaje_calidad),
         r.revisado ? el("span", { class: "etiqueta-chica", text: "Calidad decidida a mano" }) : null,
         el("span", { class: "etiqueta-chica prioridad-" + r.prioridad, text: "Prioridad " + NOMBRE_PRIORIDAD[r.prioridad].toLowerCase() }),
         r.gravedad ? el("span", { class: "nivel-pildora nivel-" + r.gravedad, text: "Según quien reporta: " + nombreGravedad(r.categoria, r.gravedad).toLowerCase() }) : null),
-      el("p", { class: "descripcion-reporte", text: r.descripcion || "Sin descripción." }),
+      el("p", { class: "descripcion-reporte" + (r.descripcion ? "" : " vacia"), text: r.descripcion || "Quien reportó no escribió una descripción." }),
       r.concentracion > 1 ? el("p", { class: "paso-ayuda nota", text: "En la zona: " + r.concentracion + " reportes abiertos a menos de " + r.concentracion_radio_m +
         " m (de cualquier tipo). La prioridad automática sube cuando se concentran reportes." }) : null,
       mismoProblema(r),
       fotoDeSolucion(r),
       controlesDeAtencion(r),
       historial(r),
-      avisoDeCalidad(r),
-      el("h3", { text: "Cómo sacó su puntaje de calidad" }), porQue,
-      el("h3", { text: "Datos" }),
+      // lo tecnico va plegado: al operador le sirve poco; el equipo de datos lo abre cuando lo necesita
+      el("details", { class: "plegable", open: puede("decidir_calidad") && !puede("gestionar_incidencias") ? "" : null },
+        el("summary", { text: "Calidad del dato" }), avisoDeCalidad(r), porQue, acciones),
+      el("details", { class: "plegable" }, el("summary", { text: "Datos técnicos" }),
       el("dl", { class: "datos" },
-        dato("Dónde", el("span", {}, r.lat.toFixed(5) + ", " + r.lon.toFixed(5) + (r.precision_m != null ? " (±" + Math.round(r.precision_m) + " m) " : " "),
-          ganchos.irAlMapa ? el("button", { type: "button", class: "boton-enlace", text: "Ver en el mapa", onclick: () => { hoja.close(); ganchos.irAlMapa(r.lat, r.lon); } }) : null)),
         dato("Capturado", fechaLarga(r.fecha_dispositivo)),
         dato("Llegó", fechaLarga(r.recibido_en) + (demora > 1 ? " (tardó " + demora + " min)" : "")),
         dato("Celular", (r.plataforma === "ios" ? "iPhone" : r.plataforma === "android" ? "Android" : "Otro") + (r.canal ? ", " + CANAL[r.canal] : "") +
@@ -231,7 +263,6 @@ function pintarHoja(r) {
         r.duracion_s != null ? dato("Tardó en reportar", r.duracion_s < 90 ? r.duracion_s + " s" : Math.round(r.duracion_s / 60) + " min") : null,
         r.ubicacion_ajustada ? dato("Pin corregido", r.ajuste_m != null ? "Sí, " + Math.round(r.ajuste_m) + " m desde el GPS" : "Sí") : null,
         dato("Participante", el("code", { text: r.participante })),
-        dato("Consentimiento", "Aceptado, " + r.consentimiento_version))),
-    acciones));
+        dato("Consentimiento", "Aceptado, " + r.consentimiento_version))))));
   hoja.onclick = (e) => { if (e.target === hoja) hoja.close(); };
 }

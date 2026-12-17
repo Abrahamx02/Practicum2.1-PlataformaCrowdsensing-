@@ -3,8 +3,10 @@ fotos con caras o placas y el informe de incidencias por zona y periodo.
 """
 import csv
 import io
+import json
 from datetime import datetime, timedelta, timezone
-from typing import Annotated
+from typing import Annotated, Literal
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response
 
@@ -20,6 +22,7 @@ from backend.seguridad import huella, ip_del_cliente
 
 router = APIRouter(tags=["Operador municipal"])
 ID = Annotated[int, Path(ge=1, le=2147483647)]
+HORA_LOJA = ZoneInfo("America/Guayaquil")
 
 
 def _periodo_por_defecto(f: Filtros):
@@ -111,25 +114,59 @@ def informe(f: Filtros = Depends(filtros_de_consulta), usuario=Depends(requiere(
         datos = repositorio.resumen_incidencias(con, f)
         filas, _ = repositorio.listar_reportes(con, f, None, 1000)
     datos.update({"generado_en": datetime.now(timezone.utc), "desde": f.desde, "hasta": f.hasta,
-                  "lista": [{k: r[k] for k in ("id", "recibido_en", "categoria", "descripcion", "zona", "lat", "lon", "estado_atencion",
+                  "lista": [{k: r[k] for k in ("id", "recibido_en", "categoria", "descripcion", "direccion", "referencia", "zona", "lat", "lon", "estado_atencion",
                                                "prioridad", "estado_calidad", "num_fotos", "atencion_actualizada_en", "confirmaciones")} for r in filas]})
     return datos
 
 
-@router.get("/incidencias/informe.csv")
-def informe_csv(request: Request, f: Filtros = Depends(filtros_de_consulta), usuario=Depends(requiere("ver_incidencias"))):
+COLUMNAS_INFORME = [("id", "Número"), ("recibido_en", "Llegó"), ("categoria", "Tipo"), ("direccion", "Dirección"),
+                    ("referencia", "Referencia"), ("zona", "Parroquia"), ("descripcion", "Descripción"),
+                    ("estado_atencion", "Estado"), ("prioridad", "Prioridad"), ("confirmaciones", "Confirmado por (personas)"),
+                    ("num_fotos", "Fotos"), ("atencion_actualizada_en", "Último cambio"), ("lat", "Latitud"), ("lon", "Longitud")]
+NOMBRES_ESTADO = {e["id"]: e["nombre"] for e in CONFIG["incidencias"]["estados"]}
+NOMBRES_PRIORIDAD = {p["id"]: p["nombre"] for p in CONFIG["incidencias"]["prioridades"]}
+NOMBRES_CATEGORIA = {c["id"]: c["nombre"] for c in CONFIG["categorias"]}
+
+
+def _legible(clave, valor):
+    """Lo que ve una persona del Municipio: nombres en vez de codigos y fechas en hora de Loja."""
+    if clave == "categoria":
+        return NOMBRES_CATEGORIA.get(valor, valor)
+    if clave == "estado_atencion":
+        return NOMBRES_ESTADO.get(valor, valor)
+    if clave == "prioridad":
+        return NOMBRES_PRIORIDAD.get(valor, valor)
+    if isinstance(valor, datetime):
+        return valor.astimezone(HORA_LOJA).strftime("%Y-%m-%d %H:%M")
+    return valor
+
+
+@router.get("/incidencias/informe.{formato}")
+def informe_descarga(request: Request, formato: Literal["csv", "xlsx", "geojson"], f: Filtros = Depends(filtros_de_consulta),
+                     usuario=Depends(requiere("ver_incidencias"))):
+    """La lista del informe en Excel, CSV o GeoJSON (para abrir en un SIG), con los mismos filtros."""
     f = _periodo_por_defecto(f)
     with conexion() as con:
         filas, _ = repositorio.listar_reportes(con, f, None, 5000)
-        repositorio.registrar_evento(con, usuario["rol"], "exportar", "informe de incidencias", huella(ip_del_cliente(request)), usuario["id"])
+        repositorio.registrar_evento(con, usuario["rol"], "exportar", "informe de incidencias (" + formato + ")",
+                                     huella(ip_del_cliente(request)), usuario["id"])
+    claves = [c for c, _ in COLUMNAS_INFORME]
+    if formato == "geojson":
+        puntos = [{"type": "Feature", "geometry": {"type": "Point", "coordinates": [r["lon"], r["lat"]]},
+                   "properties": {t: (lambda v: v.isoformat() if isinstance(v, datetime) else v)(_legible(c, r[c]))
+                                  for c, t in COLUMNAS_INFORME if c not in ("lat", "lon")}} for r in filas]
+        return Response(content=json.dumps({"type": "FeatureCollection", "features": puntos}, ensure_ascii=False),
+                        media_type="application/geo+json",
+                        headers={"Content-Disposition": "attachment; filename=informe_incidencias.geojson"})
+    valores = [[paquete.neutralizar(v) if isinstance(v, str) else v for v in (_legible(c, r[c]) for c in claves)] for r in filas]
+    if formato == "xlsx":
+        return Response(content=paquete.xlsx([t for _, t in COLUMNAS_INFORME], valores, "Incidencias"),
+                        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        headers={"Content-Disposition": "attachment; filename=informe_incidencias.xlsx"})
     salida = io.StringIO()
-    salida.write("﻿")
+    salida.write("\ufeff")
     escritor = csv.writer(salida)
-    columnas = ["id", "recibido_en", "categoria", "descripcion", "zona", "lat", "lon", "estado_atencion", "prioridad", "estado_calidad",
-                "num_fotos", "atencion_actualizada_en", "confirmaciones"]
-    escritor.writerow(columnas)
-    for r in filas:
-        escritor.writerow([paquete.neutralizar(r[c]) if isinstance(r[c], str) else (r[c].isoformat() if isinstance(r[c], datetime) else r[c])
-                           for c in columnas])
+    escritor.writerow([t for _, t in COLUMNAS_INFORME])
+    escritor.writerows(valores)
     return Response(content=salida.getvalue(), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": "attachment; filename=informe_incidencias.csv"})

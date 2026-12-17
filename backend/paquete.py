@@ -6,16 +6,18 @@ import hashlib
 import io
 import json
 import os
+import re
 import tempfile
 import zipfile
 from datetime import datetime, timezone
+from xml.sax.saxutils import escape
 
 from backend import almacen, calidad, diccionario
 from backend.config import CONFIG
 from backend.repositorio import COLUMNAS_EXPORTAR
 
 COLUMNAS_CSV = COLUMNAS_EXPORTAR + ["p_" + d for d in calidad.DIMENSIONES]
-TEXTOS_LIBRES = ("participante", "descripcion", "motivo_calidad", "zona")
+TEXTOS_LIBRES = ("participante", "descripcion", "motivo_calidad", "zona", "direccion", "referencia")
 
 
 def neutralizar(valor):
@@ -204,3 +206,55 @@ def leer_por_partes(archivo, trozo=1 << 16):
             yield parte
     finally:
         archivo.close()
+
+
+# ---------- Excel (.xlsx) sin dependencias: un libro con una hoja, textos en linea y fechas como texto ----------
+def _celda_xlsx(fila, columna, valor):
+    ref = ""
+    n = columna + 1
+    while n:
+        n, resto = divmod(n - 1, 26)
+        ref = chr(65 + resto) + ref
+    ref += str(fila)
+    if valor is None or valor == "":
+        return ""
+    if isinstance(valor, bool):
+        return '<c r="%s" t="b"><v>%d</v></c>' % (ref, valor)
+    if isinstance(valor, (int, float)):
+        return '<c r="%s"><v>%s</v></c>' % (ref, valor)
+    if isinstance(valor, datetime):
+        valor = valor.strftime("%Y-%m-%d %H:%M")
+    texto = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", str(valor))
+    return '<c r="%s" t="inlineStr"><is><t xml:space="preserve">%s</t></is></c>' % (ref, escape(texto))
+
+
+def xlsx(columnas, filas, hoja="Reportes"):
+    """Devuelve los bytes de un .xlsx. Las celdas de texto no se evaluan como formula (van como texto en linea)."""
+    renglones = ['<row r="1">' + "".join(_celda_xlsx(1, i, c) for i, c in enumerate(columnas)) + "</row>"]
+    for n, fila in enumerate(filas, start=2):
+        renglones.append('<row r="%d">' % n + "".join(_celda_xlsx(n, i, v) for i, v in enumerate(fila)) + "</row>")
+    anchos = "".join('<col min="%d" max="%d" width="%d" customWidth="1"/>' % (i + 1, i + 1, 40 if c in ("descripcion", "direccion", "referencia", "Descripción", "Dirección", "Referencia") else 16)
+                     for i, c in enumerate(columnas))
+    hoja_xml = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+                '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
+                '<cols>' + anchos + '</cols><sheetData>' + "".join(renglones) + '</sheetData></worksheet>')
+    archivos = {
+        "[Content_Types].xml": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                               '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                               '<Default Extension="xml" ContentType="application/xml"/>'
+                               '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+                               '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+        "_rels/.rels": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                       '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+        "xl/workbook.xml": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+                           'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="%s" sheetId="1" r:id="rId1"/></sheets></workbook>' % escape(hoja[:31]),
+        "xl/_rels/workbook.xml.rels": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                                      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+        "xl/worksheets/sheet1.xml": hoja_xml,
+    }
+    memoria = io.BytesIO()
+    with zipfile.ZipFile(memoria, "w", zipfile.ZIP_DEFLATED) as z:
+        for nombre, contenido in archivos.items():
+            z.writestr(nombre, contenido)
+    return memoria.getvalue()

@@ -144,6 +144,7 @@ export function iniciarParticipante(ctx) {
         el("h3", { text: "Lo que reportaste" }),
         f.descripcion ? el("p", { class: "mi-texto", text: f.descripcion }) : el("p", { class: "paso-ayuda", text: "No escribiste una descripción." }),
         (f.fotos_ids || []).length ? fotos : null,
+        f.direccion || f.referencia ? el("p", { class: "direccion-cerca" }, icono("pin"), el("span", { text: [f.direccion ? "Cerca de " + f.direccion : "", f.referencia ? "«" + f.referencia + "»" : ""].filter(Boolean).join(". ") })) : null,
         tieneLugar ? mapaFijo(f.lat, f.lon, f.precision_m) : null,
         tieneLugar ? el("p", { class: "paso-ayuda nota", text: "Precisión del GPS: ±" + Math.round(f.precision_m) + " m" + (f.ajustada ? ", corregiste el punto a mano" : "") }) : null,
         el("h3", { text: "Cómo va" }),
@@ -192,21 +193,21 @@ export function iniciarParticipante(ctx) {
           el("li", { text: "Deja la hora del celular en automático." }))),
       el("section", { class: "tarjeta" }, el("h2", { text: "Apariencia" }), el("p", { class: "paso-ayuda", text: "Elige cómo se ve la app." }), selectorTema()),
       el("section", { class: "tarjeta" }, el("h2", { text: "Instalar en tu celular" }),
-        el("p", { class: "paso-ayuda", text: "iPhone: toca Compartir y luego «Agregar a pantalla de inicio». Android: menú ⋮ y «Instalar app», o instala la app de Android que te comparta el equipo. Así abre como una app y también guarda tus reportes sin internet." })),
+        el("p", { class: "paso-ayuda", text: "iPhone: toca Compartir y luego «Agregar a pantalla de inicio». Android: menú ⋮ y «Instalar app», o instala la app de Android. Así abre como una app y también guarda tus reportes sin internet." })),
       el("section", { class: "tarjeta", id: "caja-privacidad" }, el("h2", { text: "Tu privacidad" }),
         el("ul", { class: "consejos" },
-          el("li", { text: "Para qué: este es un estudio académico de la UTPL sobre problemas urbanos en Loja." }),
-          el("li", { text: "Qué se guarda: tipo de problema, descripción, ubicación y su precisión, fecha y hora, tipo de celular, cómo te movías (velocidad), si moviste el pin, cuánto tardaste en reportar, hasta 5 fotos (si las agregas) y un código al azar." }),
+          el("li", { text: "Para qué: para que el personal autorizado del Municipio ubique y atienda cada problema, y para estadísticas de la ciudad que no identifican a nadie." }),
+          el("li", { text: "Qué se guarda: tipo de problema, descripción, la referencia que escribas, ubicación y su precisión, la calle aproximada, fecha y hora, tipo de celular, cómo te movías (velocidad), si moviste el pin, cuánto tardaste en reportar, hasta 5 fotos (si las agregas) y un código al azar." }),
           el("li", { text: "Qué NO se guarda: tu nombre, correo, teléfono ni cédula. La ubicación solo se toma mientras haces un reporte, nunca en segundo plano ni con la app cerrada. Una cookie técnica recuerda tu código en este navegador; no hay cookies de publicidad." }),
-          el("li", { text: "Quién lo ve: el equipo del proyecto y sus tutoras (para investigar) y el personal autorizado del municipio (para atender el problema), cada uno con su propia cuenta. Nadie ve tu código. Participan personas de 18 años o más." }),
-          el("li", { text: "Puedes retirarte cuando quieras y se borra todo lo tuyo." })),
+          el("li", { text: "Quién lo ve: el personal autorizado del Municipio (para atender el problema) y el equipo técnico que mantiene la plataforma, cada uno con su propia cuenta. Nadie ve tu código. Pueden reportar personas de 18 años o más." }),
+          el("li", { text: "Puedes borrar tus datos cuando quieras: se borran tus reportes, fotos y respuestas." })),
         el("p", { class: "paso-ayuda nota" }, "Tu código: ", el("span", { class: "codigo", text: ctx.codigo() })),
         recuperacion(),
         el("button", { type: "button", class: "boton boton-peligro boton-ancho", style: "margin-top:12px", text: "Borrar mis reportes y retirarme", onclick: retirarme })),
       el("section", { class: "tarjeta", id: "caja-encuesta" }, el("h2", { text: "¿Cómo te fue con la app?" }),
         el("p", { class: "paso-ayuda", text: "Son 5 preguntas rápidas (1 = nada de acuerdo, 5 = muy de acuerdo)." }),
         el("div", { class: "escala" }, ...preguntas, comentario, enviar)),
-      el("p", { class: "paso-ayuda nota", style: "text-align:center", text: "Proyecto académico, Universidad Técnica Particular de Loja" }));
+      el("p", { class: "paso-ayuda nota", style: "text-align:center", text: "Urbánica, desarrollada en la Universidad Técnica Particular de Loja" }));
   }
 
   // Sin cuentas ni correo: el código solo vive en este celular. Para no perderlo (celular nuevo, datos borrados), se guarda un código
@@ -234,7 +235,7 @@ export function iniciarParticipante(ctx) {
   }
 
   async function retirarme() {
-    if (!await confirmar({ titulo: "¿Retirarte del estudio?", texto: "Se borran todos tus reportes, fotos y respuestas. No se puede deshacer.", boton: "Sí, borrar todo", peligro: true })) return;
+    if (!await confirmar({ titulo: "¿Borrar tus datos?", texto: "Se borran todos tus reportes, fotos y respuestas. No se puede deshacer.", boton: "Sí, borrar todo", peligro: true })) return;
     try {
       const r = await pedir("/mis-datos/" + encodeURIComponent(ctx.codigo()), { method: "DELETE", ...cabecera() });
       ctx.olvidarCodigo();

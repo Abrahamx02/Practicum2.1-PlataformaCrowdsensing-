@@ -136,6 +136,19 @@ def exportar_csv(request: Request, f: Filtros = Depends(filtros_de_consulta), us
                              headers={"Content-Disposition": "attachment; filename=reportes.csv"})
 
 
+@router.get("/exportar.xlsx", tags=["Visualizador"])
+def exportar_xlsx(request: Request, f: Filtros = Depends(filtros_de_consulta), usuario=Depends(requiere("exportar"))):
+    """Excel legible (nombres en vez de codigos, hora de Loja), hasta 20 000 reportes con los filtros elegidos."""
+    from backend.rutas_operador import COLUMNAS_INFORME, _legible
+    _registrar_descarga(request, usuario, "xlsx")
+    with conexion() as con:
+        filas, _ = repositorio.listar_reportes(con, f, None, 20000)
+    valores = [[paquete.neutralizar(v) if isinstance(v, str) else v for v in (_legible(c, r[c]) for c, _ in COLUMNAS_INFORME)] for r in filas]
+    return Response(content=paquete.xlsx([t for _, t in COLUMNAS_INFORME], valores, "Reportes"),
+                    media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": "attachment; filename=reportes.xlsx"})
+
+
 @router.get("/exportar.geojson", tags=["Visualizador"])
 def exportar_geojson(request: Request, f: Filtros = Depends(filtros_de_consulta), usuario=Depends(requiere("exportar"))):
     _registrar_descarga(request, usuario, "geojson")

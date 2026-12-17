@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 os.environ.setdefault("SECRETO_APP", "secreto-solo-para-pruebas-automaticas-0123456789")
 os.environ.setdefault("ADMIN_USUARIO", "admin-pruebas")
 os.environ.setdefault("ADMIN_CLAVE_INICIAL", "Clave-Inicial-Pruebas-2026")
+os.environ.setdefault("DIRECCIONES", "0")      # sin consultas a Nominatim en las pruebas
 
 import psycopg
 import pytest

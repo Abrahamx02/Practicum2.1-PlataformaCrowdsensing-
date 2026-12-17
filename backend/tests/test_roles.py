@@ -11,6 +11,8 @@ RUTAS = [
     ("get", "/api/v1/encuestas", None, {"visualizador"}),
     ("get", "/api/v1/exportar.csv", None, {"visualizador"}),
     ("get", "/api/v1/exportar.geojson", None, {"visualizador"}),
+    ("get", "/api/v1/exportar.xlsx", None, {"visualizador"}),
+    ("get", "/api/v1/incidencias/informe.xlsx", None, {"operador"}),
     ("get", "/api/v1/exportar.zip", None, {"visualizador"}),
     ("get", "/api/v1/encuestas.csv", None, {"visualizador"}),
     ("get", "/api/v1/reportes", None, {"visualizador", "operador"}),

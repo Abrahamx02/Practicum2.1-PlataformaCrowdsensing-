@@ -1,5 +1,5 @@
 // Formulario del participante: coordina los tres pasos
-import { ErrorApi, buscarSimilares, enviarReporte, obtenerConfiguracion, recuperarParticipante } from "./api.js";
+import { ErrorApi, buscarSimilares, direccionAproximada, enviarReporte, obtenerConfiguracion, recuperarParticipante } from "./api.js";
 import { agregarPendiente, borrarCola, enviarPendientes, iniciarCola, leerPendientes } from "./cola.js";
 import { reducirFoto } from "./foto.js";
 import { ErrorUbicacion, crearSeguidor } from "./ubicacion.js";
@@ -24,7 +24,7 @@ const CONFIG_POR_DEFECTO = {
   ],
   zona: { lat_min: -4.010, lat_max: -3.975, lon_min: -79.220, lon_max: -79.185 },
   captura: { max_descripcion: 280, min_descripcion_otro: 8, precision_objetivo_m: 20, precision_aceptable_m: 50, espera_gps_s: 15, foto_max_lado_px: 800, foto_calidad: 0.7, max_fotos: 5 },
-  consentimiento: { version: "v4" },
+  consentimiento: { version: "v5" },
   // el mapa publico viene encendido de fabrica: la pestana «Ciudad» se ve aunque el servidor todavia no responda
   mapa_publico: { activo: true, dias: 90, dias_opciones: [30, 90, 365], redondeo_m: 50 },
 };
@@ -84,7 +84,7 @@ const hayConsentimiento = () => consentimientoVigente(leerJson("mcs.consentimien
 
 function mostrarBienvenida() {
   const anterior = leerJson("mcs.consentimiento", null);
-  $("bienvenida-sobre").textContent = anterior ? "Actualizamos el aviso de privacidad" : "Proyecto de la UTPL para Loja";
+  $("bienvenida-sobre").textContent = anterior ? "Actualizamos el aviso de privacidad" : "Reportes ciudadanos de Loja";
   $("bienvenida").hidden = false;
   $("zona-formulario").hidden = true;
   $("pantalla-exito").hidden = true;
@@ -306,7 +306,7 @@ function dibujarEtiquetasUbicacion() {
   const punto = estado.ubicacion;
   if (!punto) return;
   const dentro = dentroDeZona(punto.lat, punto.lon, estado.config.zona);
-  caja.append(el("span", { class: "etiqueta-estado " + (dentro ? "ok" : "aviso"), text: dentro ? "Dentro de la zona del estudio" : "Fuera de la zona del estudio" }));
+  caja.append(el("span", { class: "etiqueta-estado " + (dentro ? "ok" : "aviso"), text: dentro ? "Dentro del área atendida" : "Fuera del área atendida" }));
   if (punto.ajustada) caja.append(el("span", { class: "etiqueta-estado", text: "Punto corregido a mano" }));
 }
 
@@ -428,6 +428,7 @@ function pintarUbicacion(e) {
   dibujarMedidor(e.mejor || punto, e.buscando);
   minimapa.mostrar({ lat: punto.gps.lat, lon: punto.gps.lon, precision: punto.precision });
   dibujarEtiquetasUbicacion();
+  if (!e.buscando || punto.precision <= aceptable) pedirDireccion();
   // se puede seguir apenas la precision es aceptable, o cuando el GPS ya no puede dar mas
   $("siguiente-2").disabled = e.buscando && punto.precision > aceptable;
   if (e.buscando) {
@@ -493,8 +494,9 @@ async function continuarPaso2() {
       el("span", { class: "ico-cat grande c-" + estado.categoria }, icono(estado.categoria)),
       el("div", {}, el("strong", { text: nombreDeCategoria(estado.categoria) }))),
     descripcion ? el("p", { class: "resumen-texto", text: "«" + descripcion + "»" }) : null,
-    el("p", { class: "resumen-lugar" }, icono("pin"), el("span", { text: (dentro ? "Ubicación lista" : "Fuera de la zona del estudio") + " (±" +
-      Math.round(u.precision) + " m" + (u.ajustada ? ", corregida a mano" : "") + ")" })),
+    el("p", { class: "resumen-lugar" }, icono("pin"), el("span", { text: (estado.direccion ? "Cerca de " + estado.direccion : dentro ? "Ubicación lista" : "Fuera del área que atiende la plataforma") +
+      " (±" + Math.round(u.precision) + " m" + (u.ajustada ? ", corregida a mano" : "") + ")" })),
+    $("referencia").value.trim() ? el("p", { class: "resumen-texto" }, el("small", { text: "Cómo encontrarlo: " }), $("referencia").value.trim()) : null,
     estado.fotos.length ? el("div", { class: "resumen-fotos" }, ...estado.fotos.map((f, i) => el("img", { src: f.urlVistaPrevia, alt: "Foto " + (i + 1) }))) : null,
   ].filter(Boolean));     // replaceChildren escribiria "null" como texto
   mostrarAlerta("aviso-similar", "");
@@ -512,7 +514,7 @@ async function continuarPaso2() {
                       "tu reporte se suma como apoyo y ayuda a que se atienda antes.");
         $("boton-enviar").textContent = "Apoyar este reporte";
       } else if (r.zona && r.zona.concurrida) {
-        // los umbrales los decide el servidor segun la etapa (piloto o despliegue): la app es la misma
+        // los umbrales los decide el servidor segun la configuracion del administrador
         mostrarAlerta("aviso-zona", "Ya hay muchos reportes en esta zona: " + r.zona.personas + " personas a menos de " + r.zona.radio_m +
                       " m " + textoDeMinutos(r.zona.minutos) + ". ¿Es un problema distinto? Si es el mismo, envíalo igual: suma como confirmación.");
       }
@@ -536,6 +538,7 @@ function armarReporte() {
     participante_id: codigoDeParticipante(),
     categoria: estado.categoria,
     descripcion: $("descripcion").value.trim(),
+    referencia: $("referencia").value.trim(),
     lat: estado.ubicacion.lat,
     lon: estado.ubicacion.lon,
     precision_m: estado.ubicacion.precision,
@@ -613,6 +616,9 @@ function reiniciarFormulario() {
   quitarFotos();
   document.querySelectorAll('input[name="categoria"]').forEach((r) => { r.checked = false; });
   $("descripcion").value = "";
+  $("referencia").value = "";
+  mostrarDireccion("");
+  ultimaDireccion = "";
   $("descripcion").classList.remove("campo-error");
   $("contador").textContent = "0";
   actualizarNotasDeContenido();
@@ -645,7 +651,34 @@ const minimapa = crearMinimapa($("minimapa"), (c) => {
   Object.assign(estado.ubicacion, { lat: c.lat, lon: c.lon, ajustada: c.ajustada });
   if (c.ajustada && seguidor) seguidor.detener();   // la persona eligio el punto: el GPS ya no lo mueve
   dibujarEtiquetasUbicacion();
+  pedirDireccion();
 });
+
+// "Cerca de Av. Universitaria, barrio El Sagrario": ayuda a confirmar que el punto es el correcto. Se pide cuando el punto
+// deja de moverse; si no hay internet o el servidor no la sabe, simplemente no se muestra.
+let relojDireccion = null;
+let ultimaDireccion = "";
+function pedirDireccion() {
+  clearTimeout(relojDireccion);
+  const u = estado.ubicacion;
+  if (!u || !navigator.onLine) { mostrarDireccion(""); return; }
+  relojDireccion = setTimeout(async () => {
+    const clave = u.lat.toFixed(4) + "," + u.lon.toFixed(4);
+    if (clave === ultimaDireccion) return;
+    try {
+      const r = await direccionAproximada(u.lat, u.lon);
+      if (estado.ubicacion !== u || clave !== u.lat.toFixed(4) + "," + u.lon.toFixed(4)) return;
+      ultimaDireccion = clave;
+      mostrarDireccion(r.direccion || "");
+    } catch (e) { mostrarDireccion(""); }
+  }, 900);
+}
+function mostrarDireccion(texto) {
+  estado.direccion = texto;
+  const p = $("direccion-cerca");
+  p.hidden = !texto;
+  p.lastElementChild.textContent = texto ? "Cerca de " + texto : "";
+}
 
 // ---------- pestañas: Reportar / Mis reportes / Ayuda ----------
 let participante = null;

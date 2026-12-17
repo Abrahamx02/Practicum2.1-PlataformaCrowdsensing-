@@ -7,7 +7,7 @@ import { $, NOMBRE_DIMENSION, anillo, conCarga, colorDeNota, el, encabezado, hac
 const DIMENSIONES = {
   completitud: ["¿Trae lo necesario?", "Categoría, ubicación, fecha y algo de texto o una foto.", "Wang y Strong (1996)"],
   validez: ["¿Los datos tienen sentido?", "Categoría permitida y coordenadas que existen.", "Batini et al. (2009)"],
-  exactitud: ["¿La ubicación es buena?", "Dentro de la zona del piloto y con GPS preciso.", "ISO 19157-1"],
+  exactitud: ["¿La ubicación es buena?", "Dentro del área atendida y con GPS preciso.", "ISO 19157-1"],
   consistencia: ["¿La fecha cuadra?", "La hora del celular coincide con la de llegada.", "ISO 19157-1"],
   unicidad: ["¿Es un reporte nuevo?", "No repite uno cercano, del mismo tipo y de hace pocos minutos.", "Batini et al. (2009)"],
   oportunidad: ["¿Llegó rápido?", "Mejor si llega en menos de 5 minutos.", "Wang y Strong (1996)"],

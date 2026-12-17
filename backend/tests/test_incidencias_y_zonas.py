@@ -84,7 +84,7 @@ def test_resumen_e_informe_de_incidencias(anonimo, operador):
     informe = operador.get("/api/v1/incidencias/informe", params={"categoria": "bache"}).json()
     assert all(fila["categoria"] == "bache" for fila in informe["lista"]) and informe["generado_en"]
     csv = operador.get("/api/v1/incidencias/informe.csv").text
-    assert csv.startswith("﻿id,recibido_en") and str(a) in csv
+    assert csv.startswith("﻿Número,Llegó") and str(a) in csv
 
 
 def test_quitar_una_foto_reordena_las_demas(anonimo, operador):
