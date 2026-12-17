@@ -41,6 +41,12 @@
 | [PORTABILIDAD_Y_ESCALABILIDAD.md](tecnico/PORTABILIDAD_Y_ESCALABILIDAD.md) | Cambiar de proveedor o crecer |
 | [openapi.json](tecnico/openapi.json) | Especificación de la API (generada) |
 
+**`datos/`**: capas geográficas.
+
+| Archivo | Contenido |
+|---|---|
+| [parroquias_urbanas_loja.geojson](datos/parroquias_urbanas_loja.geojson) | Las 6 parroquias urbanas de Loja que el sistema usa como zonas (límites referenciales; ver [datos/LEEME.md](datos/LEEME.md)) |
+
 **`proyecto/`**: el prácticum.
 
 | Documento | Contenido |
@@ -62,4 +68,4 @@
 | Informe de pruebas | Pruebas automáticas, de seguridad y plan de usabilidad |
 | Manual de usuario | Para participantes y para cada rol del equipo |
 | Manual técnico y guía de despliegue | Docker, nube, servidor propio, apps móviles y respaldos |
-| Bitácora semanal | Horas, actividades y evidencias |
+| Bitácora semanal | Plan del proyecto, división del trabajo, horas, actividades y evidencias |

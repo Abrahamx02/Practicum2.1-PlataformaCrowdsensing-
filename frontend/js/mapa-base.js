@@ -1,7 +1,7 @@
 // Mapa propio y liviano (mosaicos CARTO/OpenStreetMap + puntos + zonas). No usa librerias externas.
 // Lo usan el panel (puntos de calidad o de atencion) y el mapa publico de transparencia. Pide solo lo que se ve en
 // pantalla; si hay muchos puntos llegan agrupados.
-import { aGeo, aMundo, dibujarMosaicos, limpiarMosaicos } from "./geomapa.js";
+import { aGeo, aMundo, dibujarMosaicos, limpiarMosaicos, avisoSinRed } from "./geomapa.js";
 import { el, icono } from "./interfaz.js";
 
 const ZMIN = 11, ZMAX = 19, SVG = "http://www.w3.org/2000/svg";
@@ -68,7 +68,7 @@ export function crearMapaBase(opciones = {}) {
   // escala del calor: solo se ve con el calor encendido
   const escalaVisible = el("div", { class: "escala-calor", role: "img", "aria-label": "Escala del mapa de calor: el color más intenso indica más reportes juntos" },
     el("span", { text: "Pocos" }), el("i", { "aria-hidden": "true" }), el("span", { text: "Muchos" }));
-  const caja = el("div", { class: "mapa" }, capaMosaicos, capaZonas, lienzo, capaMarcas,
+  const caja = el("div", { class: "mapa" }, capaMosaicos, capaZonas, lienzo, capaMarcas, avisoSinRed(),
     el("div", { class: "mapa-arriba" }, cuenta,
       el("div", { class: "interruptores" }, selectorColor,
         opciones.datos !== false && verCalor ? el("label", { class: "interruptor" }, el("input", { type: "checkbox", onchange: (e) => { calor = e.target.checked; caja.classList.toggle("con-calor", calor); dibujar(); } }), el("span", { text: "Calor" })) : null,

@@ -117,7 +117,7 @@ export async function pintarCalidad() {
         const v = dims[d] == null ? null : Math.round(100 * dims[d]), barra = el("i");
         if (v != null) barra.style.width = v + "%";
         return el("div", { class: "dimension" }, el("div", { class: "cab" }, el("span", { text: DIMENSIONES[d][0] }), el("span", { class: "etiqueta-chica", text: "vale " + Math.round(100 * reglas.pesos[d]) + " %" })),
-          el("small", { text: DIMENSIONES[d][1] + " · " + DIMENSIONES[d][2] }),
+          el("small", { text: DIMENSIONES[d][1] + ", " + DIMENSIONES[d][2] }),
           el("div", { class: "fila-barra n-" + (v == null ? "ok" : colorDeNota(v)) }, el("div", { class: "pista" }, barra), el("span", { class: "valor", text: v == null ? "—" : v + " %" })));
       })),
       el("div", { class: "rejilla" },
@@ -136,9 +136,9 @@ export async function pintarCalidad() {
           el("tbody", {}, ...gente.slice(0, 30).map((g) => el("tr", {}, el("td", {}, el("code", { text: g.participante })), el("td", { text: String(g.reportes) }),
             el("td", { text: g.reportes ? Math.round(100 * g.aceptados / g.reportes) + " %" : "—" }), el("td", { text: g.puntaje_medio != null ? String(Math.round(g.puntaje_medio)) : "—" }),
             el("td", { text: hace(g.ultimo_reporte) })))))))),
-    tarjeta("Encuesta de experiencia", el("p", { class: "sub-titulo", text: encuesta.respuestas + " respuestas · índice medio " + (encuesta.indice_medio != null ? Math.round(encuesta.indice_medio) + " de 100" : "—") + " (versión corta inspirada en SUS)." }),
+    tarjeta("Encuesta de experiencia", el("p", { class: "sub-titulo", text: encuesta.respuestas + " respuestas, índice medio " + (encuesta.indice_medio != null ? Math.round(encuesta.indice_medio) + " de 100" : "—") + " (versión corta inspirada en SUS)." }),
       ...encuesta.medias.map((m, i) => { const barra = el("i"); barra.style.width = (m ? Math.round(100 * (m - 1) / 4) : 0) + "%"; return el("div", { class: "fila-barra" }, el("span", { class: "nombre", text: PREGUNTAS[i] }), el("div", { class: "pista" }, barra), el("span", { class: "valor", text: m ? m.toFixed(1).replace(".", ",") + " / 5" : "—" })); }),
-      ...(encuesta.comentarios || []).slice(0, 5).map((c) => el("p", { class: "comentario", text: "«" + c.comentario + "» · " + hace(c.creada_en) }))),
+      ...(encuesta.comentarios || []).slice(0, 5).map((c) => el("p", { class: "comentario", text: "«" + c.comentario + "», " + hace(c.creada_en) }))),
     calibrador(reglas));
   graficoBarras(motivosGrafico, motivos);
 }

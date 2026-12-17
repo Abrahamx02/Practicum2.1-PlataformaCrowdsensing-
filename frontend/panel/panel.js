@@ -116,7 +116,7 @@ function formularioDeClave(contenedor, { titulo, texto, alTerminar, cancelable }
 function abrirMiCuenta() {
   const dialogo = $("dialogo");
   const caja = el("div", { class: "dialogo-caja ancho" });
-  formularioDeClave(caja, { titulo: "Mi cuenta", texto: estado.perfil.usuario + " · " + NOMBRE_ROL[estado.perfil.rol] + ". Al cambiar tu contraseña se cierran tus sesiones en otros equipos.",
+  formularioDeClave(caja, { titulo: "Mi cuenta", texto: estado.perfil.usuario + ", " + NOMBRE_ROL[estado.perfil.rol] + ". Al cambiar tu contraseña se cierran tus sesiones en otros equipos.",
     cancelable: true, alTerminar: () => { dialogo.close(); aviso("Contraseña cambiada."); } });
   dialogo.replaceChildren(caja);
   dialogo.showModal();

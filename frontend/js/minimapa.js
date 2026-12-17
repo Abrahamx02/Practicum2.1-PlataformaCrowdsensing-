@@ -1,6 +1,6 @@
 // Mini mapa del paso "Donde": muestra tu punto GPS con su circulo de precision y deja corregirlo moviendo el mapa
 // (el pin queda fijo al centro, como en las apps de transporte). Lo corregido se marca como "ubicacion puesta a mano".
-import { aGeo, aMundo, dibujarMosaicos, limpiarMosaicos, metrosPorPixel } from "./geomapa.js";
+import { aGeo, aMundo, dibujarMosaicos, limpiarMosaicos, metrosPorPixel, avisoSinRed } from "./geomapa.js";
 import { el, icono } from "./interfaz.js";
 
 const MAXIMO_AJUSTE_M = 150;
@@ -17,7 +17,7 @@ export function crearMinimapa(contenedor, alCambiar) {
     el("div", { class: "mini-pin" }, icono("pin")),
     el("div", { class: "mini-controles" },
       el("button", { type: "button", class: "boton-vidrio", "aria-label": "Acercar", onclick: () => zoom(1) }, icono("mas")),
-      el("button", { type: "button", class: "boton-vidrio", "aria-label": "Alejar", onclick: () => zoom(-1) }, icono("menos")), volver), aviso, el("span", { class: "mini-atribucion", text: "© OpenStreetMap · © CARTO" }));
+      el("button", { type: "button", class: "boton-vidrio", "aria-label": "Alejar", onclick: () => zoom(-1) }, icono("menos")), volver), aviso, avisoSinRed(), el("span", { class: "mini-atribucion", text: "© OpenStreetMap · © CARTO" }));
 
   function medir() { vista.w = contenedor.clientWidth; vista.h = contenedor.clientHeight; }
   function distanciaAlGps() {

@@ -58,8 +58,8 @@ export async function pintarCuentas() {
         const bloqueada = c.bloqueado_hasta && new Date(c.bloqueado_hasta) > new Date();
         return el("div", { class: "fila-cuenta-equipo" + (c.activo ? "" : " inactiva") },
           el("span", { class: "ico-cat c-otro" }, icono(c.rol === "administrador" ? "escudo" : c.rol === "operador" ? "bandeja" : "tablero")),
-          el("span", { class: "fila-texto" }, el("strong", { text: c.usuario + (c.nombre ? " · " + c.nombre : "") + (yo ? " (tú)" : "") }),
-            el("small", { text: (c.activo ? "" : "Desactivada · ") + (bloqueada ? "Bloqueada por intentos · " : "") + (c.debe_cambiar_clave ? "Con clave temporal · " : "") +
+          el("span", { class: "fila-texto" }, el("strong", { text: c.usuario + (c.nombre ? ", " + c.nombre : "") + (yo ? " (tú)" : "") }),
+            el("small", { text: (c.activo ? "" : "Desactivada, ") + (bloqueada ? "Bloqueada por intentos, " : "") + (c.debe_cambiar_clave ? "Con clave temporal, " : "") +
               (c.ultimo_acceso ? "entró " + hace(c.ultimo_acceso) : "nunca entró") })),
           cambiarRol,
           el("div", { class: "acciones-cuenta" },
@@ -104,8 +104,7 @@ export async function pintarZonas() {
         tarjeta("Zonas actuales", lista))));
   requestAnimationFrame(() => mapaZonas.mostrar());
   lista.replaceChildren(...estado.zonas.map((z) => el("div", { class: "fila-reporte fila-zona", style: "cursor:default" },
-    el("span", { class: "ico-cat c-otro" }, icono("zona")),
-    el("span", { class: "fila-texto" }, el("strong", { text: z.nombre }), el("small", { text: z.km2.toString().replace(".", ",") + " km² · " + num(z.reportes) + " reportes" })),
+    el("span", { class: "fila-texto" }, el("strong", { text: z.nombre }), el("small", { text: num(z.reportes) + (z.reportes === 1 ? " reporte, " : " reportes, ") + z.km2.toString().replace(".", ",") + " km²" })),
     el("button", { type: "button", class: "boton boton-texto boton-chico", text: "Renombrar", onclick: async () => {
       const nuevo = window.prompt("Nuevo nombre para «" + z.nombre + "»", z.nombre);
       if (!nuevo || nuevo.trim() === z.nombre) return;
@@ -127,7 +126,7 @@ export async function pintarParticipantes() {
     lista.replaceChildren(...(filas.length ? filas.map((p) => el("div", { class: "fila-reporte", style: "cursor:default" },
       el("span", { class: "ico-cat c-otro" }, icono("gente")),
       el("span", { class: "fila-texto" }, el("strong", {}, el("code", { text: p.codigo })),
-        el("small", { text: p.reportes + (p.reportes === 1 ? " reporte" : " reportes") + (p.respondio_encuesta ? " · respondió la encuesta" : "") + (p.ultimo_reporte ? " · último " + hace(p.ultimo_reporte) : "") + (p.protegido ? "" : " · sin llave (código antiguo)") })),
+        el("small", { text: p.reportes + (p.reportes === 1 ? " reporte" : " reportes") + (p.respondio_encuesta ? ", respondió la encuesta" : "") + (p.ultimo_reporte ? ", último " + hace(p.ultimo_reporte) : "") + (p.protegido ? "" : ", sin llave (código antiguo)") })),
       el("button", { type: "button", class: "boton boton-peligro boton-chico", text: "Retirar", onclick: async () => {
         if (!await confirmar({ titulo: "¿Retirar a " + p.codigo + "?", texto: "Se borran sus " + p.reportes + " reportes, sus fotos y su encuesta. No se puede deshacer; queda en la auditoría.", boton: "Retirar y borrar", peligro: true })) return;
         try { const r = await api("/participantes/" + encodeURIComponent(p.codigo), { method: "DELETE" }); aviso("Retirado: " + r.reportes_borrados + " reportes borrados."); cargar(); } catch (e) { aviso(e.message, "error"); }
@@ -301,7 +300,7 @@ async function servidor(caja) {
     const probar = el("button", { type: "button", class: "boton boton-secundario", onclick: () => conCarga(probar, async () => {
       try {
         const d = await api("/mapa-estado", {}, 30000);
-        const linea = (nombre, r, falta) => el("tr", {}, el("td", { text: nombre }), el("td", { text: r ? (r.ok ? "Funciona" : "Falla") + " · " + r.detalle + " · " + r.ms + " ms" : falta }));
+        const linea = (nombre, r, falta) => el("tr", {}, el("td", { text: nombre }), el("td", { text: r ? (r.ok ? "Funciona" : "Falla") + ", " + r.detalle + ", " + r.ms + " ms" : falta }));
         salidaMapa.replaceChildren(el("table", { class: "tabla-simple" }, el("tbody", {}, el("tr", {}, el("td", { text: "Se usa ahora" }), el("td", { text: { carto: "CARTO", stadia: "Stadia Maps", osm: "OpenStreetMap", liso: "Fondo liso (ninguna fuente responde)" }[d.proveedor] || d.proveedor })),
           linea("1. CARTO", d.carto, "Sin llave: falta CARTO_API_KEY (gratis, ver la guía del mapa)"),
           linea("2. Stadia Maps", d.stadia, "Sin llave: falta STADIA_API_KEY (gratis, ver la guía del mapa)"),
@@ -310,9 +309,9 @@ async function servidor(caja) {
       } catch (e) { aviso(e.message, "error"); }
     }) }, icono("refrescar"), "Probar el mapa ahora");
     caja.replaceChildren(el("div", { class: "rejilla dos" },
-      tarjeta("Estado del servidor", el("table", { class: "tabla-simple" }, el("tbody", {}, fila("Versión", "v" + s.version), fila("Etapa", (s.etapa === "despliegue" ? "Despliegue en la ciudad" : "Piloto") + (s.etapa_detalle ? " · " + s.etapa_detalle : "")),
+      tarjeta("Estado del servidor", el("table", { class: "tabla-simple" }, el("tbody", {}, fila("Versión", "v" + s.version), fila("Etapa", (s.etapa === "despliegue" ? "Despliegue en la ciudad" : "Piloto") + (s.etapa_detalle ? ", " + s.etapa_detalle : "")),
         fila("Base de datos", "PostgreSQL " + s.postgresql + " con PostGIS " + s.postgis), fila("Migraciones aplicadas", String(s.migraciones)),
-        fila("Entorno", s.entorno + " · Python " + s.python), fila("Caché y límites", s.cache === "Redis" ? "Redis (compartido entre servidores)" : "Memoria de este servidor"),
+        fila("Entorno", s.entorno + ", Python " + s.python), fila("Caché y límites", s.cache === "Redis" ? "Redis (compartido entre servidores)" : "Memoria de este servidor"),
         fila("Fotos guardadas en", s.almacen_fotos), fila("Hora del servidor", fechaLarga(s.hora_servidor)),
         fila("Reportes / fotos / encuestas", num(s.reportes) + " / " + num(s.fotos) + " / " + num(s.encuestas)), fila("Cuentas / zonas", s.cuentas + " / " + s.zonas)))),
       tarjeta("Espacio de la base de datos", el("p", { class: "sub-titulo", text: bytes(c.usado_bytes) + " de " + bytes(c.limite_bytes) + " (" + c.porcentaje + " %)" }),
@@ -330,7 +329,7 @@ async function seguridad(caja) {
   try {
     const r = await api("/seguridad");
     caja.replaceChildren(tarjeta("Revisión de seguridad en vivo", el("p", { class: "sub-titulo", text: r.alertas ? r.alertas + " cosa(s) por arreglar" : r.avisos ? "Todo bien; hay " + r.avisos + " aviso(s) para tener en cuenta." : "Todo en orden." }),
-      el("div", { class: "lista-chequeo" }, ...r.puntos.map((p) => el("div", { class: "chequeo " + p.nivel }, el("span", { class: "marca-chequeo" }, icono(p.nivel === "ok" ? "check" : "alerta")),
+      el("div", { class: "lista-chequeo" }, ...r.puntos.map((p) => el("div", { class: "chequeo nivel-" + p.nivel }, el("span", { class: "marca-chequeo" }, icono(p.nivel === "ok" ? "check" : "alerta")),
         el("div", {}, el("strong", { text: p.nombre }), el("small", { text: p.detalle })))))));
   } catch (e) { error(caja, e); }
 }
@@ -407,7 +406,7 @@ async function pintarRetencion(caja) {
     } catch (e) { aviso(e.message, "error"); }
   }) }, icono("archivo"), "1. Descargar archivo");
   const filas = r.archivos.map((a) => el("tr", {}, el("td", { text: fechaLarga(a.creado_en) }), el("td", { text: "antes del " + fechaLarga(a.antes_de) }),
-    el("td", { text: num(a.reportes) + " reportes · " + num(a.fotos) + " fotos" }), el("td", {}, el("code", { text: a.sha256.slice(0, 12) + "…" })),
+    el("td", { text: num(a.reportes) + " reportes, " + num(a.fotos) + " fotos" }), el("td", {}, el("code", { text: a.sha256.slice(0, 12) + "…" })),
     el("td", {}, a.purgado_en ? el("span", { class: "etiqueta-chica", text: "borrado " + hace(a.purgado_en) } )
       : el("button", { type: "button", class: "boton boton-peligro boton-chico", text: "2. Borrar de la base", onclick: async () => {
         if (!await confirmar({ titulo: "¿Borrar " + num(a.reportes) + " reportes antiguos?", texto: "Se borran de la base los reportes (y sus fotos) anteriores a esa fecha. Solo hazlo si ya guardaste el archivo descargado en un lugar seguro. No se puede deshacer.", boton: "Borrar", peligro: true })) return;

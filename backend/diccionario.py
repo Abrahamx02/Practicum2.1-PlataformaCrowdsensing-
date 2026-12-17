@@ -15,7 +15,7 @@ CAMPOS = [
     ("consentimiento", "verdadero/falso", "sí", "debe ser verdadero", "Aceptó participar"),
     ("consentimiento_version", "texto", "sí", "v + número", "Versión del texto de consentimiento aceptado"),
     ("num_fotos", "entero", "automático", "0 a 5", "Cuántas fotos tiene el reporte (JPEG sin datos EXIF, hasta 500 KB cada una)"),
-    ("zona", "texto", "automático", "", "Zona (sector o barrio) que contiene la ubicación; vacío si queda fuera de todas"),
+    ("zona", "texto", "automático", "", "Zona (parroquia urbana) que contiene la ubicación; si queda fuera, la más cercana a menos de 300 m"),
     ("ubicacion_ajustada", "verdadero/falso", "no", "", "El participante movió el pin en el mapa"),
     ("velocidad_ms", "decimal", "no", "0 a 400", "Velocidad del celular al capturar (m/s)"),
     ("gravedad", "entero", "no", "1, 2 o 3", "Solo en reportes de las versiones 5.2 y 5.3: qué tan grave lo veía la persona, de 1 (leve) a 3 (peligro). Desde la 5.4 la app ya no lo pide; vacío en los reportes nuevos"),

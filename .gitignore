@@ -26,3 +26,6 @@ logs/
 Thumbs.db
 *.zip
 ultimo-inicio.log
+
+# Diagnóstico local de diseño (unslop-anything)
+.unslop-anything/

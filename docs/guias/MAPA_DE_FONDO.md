@@ -21,9 +21,13 @@ Para cada pedazo del mapa (mosaico), el servidor prueba en este orden:
 - Los mosaicos de un respaldo se guardan en el navegador solo 10 minutos, y el fondo liso no se guarda: apenas vuelve CARTO,
   el mapa se renueva solo.
 - En el celular, los mosaicos quedan guardados: el mini mapa aparece al instante aunque haya mala señal.
+- **Sin conexión:** el mapa muestra los mosaicos que ya estaban guardados y un aviso «Sin conexión». La ubicación y los puntos
+  funcionan igual; al volver la red, el mapa se redibuja solo.
+- El fondo se muestra atenuado (menos saturación) para que los comercios y farmacias de CARTO no compitan con los puntos de los
+  reportes.
 
-En **Sistema → Servidor → Probar el mapa ahora** se ve qué fuente se usa y si cada una responde. **Sistema → Seguridad** avisa si
-falta alguna llave.
+En **Sistema → Servidor → Probar el mapa ahora** se ve qué fuente se usa y si cada una responde. **Sistema → Seguridad** sale en verde
+con `CARTO_API_KEY` puesta; la llave de Stadia es opcional.
 
 ## Paso a paso: llave de CARTO (principal)
 

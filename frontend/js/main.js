@@ -563,10 +563,9 @@ function mostrarExito(guardadoEnElCelular, id) {
   const pantalla = $("pantalla-exito");
   pantalla.hidden = false;
   pantalla.classList.toggle("guardado", guardadoEnElCelular);
-  $("titulo-exito").textContent = guardadoEnElCelular ? "Guardado en tu celular" : "¡Gracias, ya llegó!";
-  $("exito-texto").textContent = guardadoEnElCelular
-    ? "No hay internet ahora. Tu reporte queda guardado y se envía solo cuando vuelva."
-    : "Tu reporte #" + id + " ya está en la plataforma. En «Mis reportes» verás cuando lo atiendan.";
+  $("titulo-exito").textContent = guardadoEnElCelular ? "Guardado en tu celular" : "Reporte enviado";
+  if (guardadoEnElCelular) $("exito-texto").textContent = "No hay internet ahora. Tu reporte queda guardado y se envía solo cuando vuelva.";
+  else $("exito-texto").replaceChildren("Tu reporte ", el("span", { class: "placa", text: "#" + id }), " ya está en la plataforma. En «Mis reportes» verás cuando lo atiendan.");
   $("exito-icono").firstElementChild.setAttribute("href", guardadoEnElCelular ? "/iconos.svg#i-reloj" : "/iconos.svg#i-check");
   $("titulo-exito").focus({ preventScroll: true });
   window.scrollTo(0, 0);

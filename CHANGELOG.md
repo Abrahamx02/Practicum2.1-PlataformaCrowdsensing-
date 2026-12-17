@@ -2,6 +2,30 @@
 
 Formato: `MAYOR.MENOR.PARCHE`. Cada versión dice **qué cambia**, **qué debe hacer el equipo** y **qué se rompe**.
 
+## 6.5.0-beta · 2026-12-16
+
+Zonas por parroquia, estado a la vista y un diseño más sobrio.
+
+- **Zonas = parroquias urbanas de Loja.** Las 6 parroquias (El Sagrario, San Sebastián, Sucre, El Valle, Carigán y Punzara)
+  reemplazan a los 9 sectores de cuadrícula. Un reporte que cae en el borde, por la simplificación del polígono, va a la parroquia
+  más cercana a menos de 300 m. El GeoJSON queda en `docs/datos/parroquias_urbanas_loja.geojson` (límites referenciales de la DPA;
+  si el Municipio entrega su capa oficial, se sube en **Zonas** y todo se reasigna). La migración `015_parroquias_urbanas` solo
+  cambia las zonas si siguen siendo los 9 sectores de fábrica.
+- **Estado a la vista para el operador.** Cada fila de la bandeja muestra el estado con color y texto («Nuevo» en amarillo,
+  «Resuelto» en verde…), el número de reporte como placa, la descripción y la zona, sin abrir el detalle.
+- **Mapa sin conexión.** Se ven los mosaicos ya guardados y un aviso «Sin conexión»; la ubicación y los puntos siguen funcionando y
+  al volver la red el mapa se redibuja solo.
+- **Fondo del mapa atenuado.** Las farmacias y comercios de CARTO ya no compiten con los puntos de los reportes.
+- **Sistema → Seguridad:** el mapa de fondo sale en verde cuando `CARTO_API_KEY` está puesta (Stadia es opcional) y el aviso de
+  fotos con datos personales pasa a informativo, porque las fotos ya se limpian al llegar.
+- **Diseño más sobrio en la app y el panel:** listas como una sola superficie con separadores, sin íconos en recuadros de color,
+  sin animaciones de rebote, radios de esquina coherentes, amarillo solo para la acción principal, lo nuevo y la pestaña activa,
+  indicadores del panel en una sola franja y textos más cortos. El separador «·» se cambia por comas.
+- Arreglo: los avisos de **Sistema → Seguridad** salían como tarjetas angostas en amarillo (heredaban el estilo de las
+  notificaciones).
+- Qué debe hacer el equipo: desplegar (la migración corre sola) y, si aún no está, poner `CARTO_API_KEY` en Render.
+- Qué se rompe: los filtros e informes guardados con nombres de sector («Sector Centro»…) pasan a nombres de parroquia.
+
 ## 6.4.0-beta · 2026-12-14
 
 Ajustes desde el panel, más rapidez y pantallas pulidas.

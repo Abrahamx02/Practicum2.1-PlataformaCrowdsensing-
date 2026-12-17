@@ -8,8 +8,8 @@ import { $, NOMBRE_ATENCION, NOMBRE_PRIORIDAD, aviso, conCarga, duracionLegible,
 let lista = null;
 
 function tarjetaNumero(titulo, valor, nota, clase, accion) {
-  return el("button", { type: "button", class: "kpi kpi-boton " + (clase || ""), onclick: accion },
-    el("span", { text: titulo }), el("strong", { text: valor == null ? "—" : num(valor) }), el("small", { text: nota }));
+  return el("button", { type: "button", class: "kpi kpi-boton " + (clase || ""), onclick: accion, title: "Mostrar solo estos" },
+    el("span", { text: titulo }), el("strong", { text: valor == null ? "—" : num(valor) }), nota ? el("small", { text: nota }) : null);
 }
 
 export async function pintarBandeja() {
@@ -17,18 +17,18 @@ export async function pintarBandeja() {
   const resumen = el("div", { class: "kpis" }, el("div", { class: "esqueleto" }));
   lista = crearLista({ modo: "atencion", extra: { principales: "true" } });   // un renglon por problema
   raiz.replaceChildren(encabezado("Bandeja de incidencias"),
-    el("p", { class: "sub-titulo", text: "Lo más reciente primero, un renglón por problema: si varias personas reportaron el mismo, se ve una sola vez con sus confirmaciones. La prioridad sube sola donde se juntan varios reportes abiertos (de cualquier tipo) y en los problemas que confirman varias personas; si la cambias tú, el sistema ya no la toca. Toca un reporte para ver fotos, cambiar su estado o su prioridad. Si no eliges periodo, se muestran los últimos 30 días." }),
+    el("p", { class: "sub-titulo", text: "Un renglón por problema, lo más reciente arriba. La prioridad sube sola donde se juntan reportes; si la cambias tú, queda la tuya." }),
     resumen, barraDeFiltros(["texto", "periodo", "zona", "hora", "categoria", "atencion", "prioridad"]), lista.elemento);
   lista.cargar();
   try {
     const r = await api("/incidencias/resumen?" + parametros({}, { atencion: false, texto: false }).toString());
     resumen.replaceChildren(
-      tarjetaNumero("Nuevos", r.nuevos, "sin atender todavía", "k-nuevo", () => cambiarFiltros({ atencion: "nuevo", prioridad: "" })),
-      tarjetaNumero("En atención", r.en_atencion, "alguien los está viendo", "k-atencion", () => cambiarFiltros({ atencion: "en_atencion", prioridad: "" })),
-      tarjetaNumero("Prioridad alta", r.alta_abiertos, "zonas con muchos reportes o problemas muy confirmados", "k-alta", () => cambiarFiltros({ atencion: "nuevo,en_atencion", prioridad: "alta" })),
+      tarjetaNumero("Nuevos", r.nuevos, "", "k-nuevo", () => cambiarFiltros({ atencion: "nuevo", prioridad: "" })),
+      tarjetaNumero("En atención", r.en_atencion, "", "k-atencion", () => cambiarFiltros({ atencion: "en_atencion", prioridad: "" })),
+      tarjetaNumero("Prioridad alta", r.alta_abiertos, "", "k-alta", () => cambiarFiltros({ atencion: "nuevo,en_atencion", prioridad: "alta" })),
       tarjetaNumero("Resueltos", r.resueltos, r.horas_hasta_resolver != null ? "en " + duracionLegible(r.horas_hasta_resolver) + " en promedio" : "en este periodo", "k-resuelto", () => cambiarFiltros({ atencion: "resuelto", prioridad: "" })),
-      tarjetaNumero("Últimas 24 h", r.ultimas_24h, "reportes que llegaron", "", () => cambiarFiltros({ periodo: "hoy", atencion: "", prioridad: "" })),
-      tarjetaNumero("Total", r.total, (r.confirmaciones ? num(r.confirmaciones) + " confirmaciones de vecinos" : "problemas con estos filtros"), "", () => cambiarFiltros({ atencion: "", prioridad: "" })));
+      tarjetaNumero("Últimas 24 h", r.ultimas_24h, "", "", () => cambiarFiltros({ periodo: "hoy", atencion: "", prioridad: "" })),
+      tarjetaNumero("Total", r.total, (r.confirmaciones ? num(r.confirmaciones) + " confirmaciones" : ""), "", () => cambiarFiltros({ atencion: "", prioridad: "" })));
   } catch (e) { resumen.replaceChildren(el("div", { class: "alerta error" }, el("p", { text: e.message }))); }
 }
 
@@ -48,8 +48,8 @@ export async function pintarInforme() {
   const zona = filtros.zona === "" ? "todas las zonas" : filtros.zona === "0" ? "fuera de las zonas" : (estado.zonas.find((z) => String(z.id) === filtros.zona) || {}).nombre;
   const periodo = (r.desde ? "desde el " + fechaLarga(r.desde) : "desde el inicio") + (r.hasta ? " hasta el " + fechaLarga(r.hasta) : " hasta hoy");
   cuerpo.replaceChildren(
-    el("h1", { text: "Informe de incidencias urbanas · Loja" }),
-    el("p", { class: "sub-titulo", text: "Generado el " + fechaLarga(r.generado_en) + " por " + (estado.perfil.nombre || estado.perfil.usuario) + " · " + periodo + " · " + zona + "." }),
+    el("h1", { text: "Informe de incidencias urbanas de Loja" }),
+    el("p", { class: "sub-titulo", text: "Generado el " + fechaLarga(r.generado_en) + " por " + (estado.perfil.nombre || estado.perfil.usuario) + ", " + periodo + ", " + zona + "." }),
     el("div", { class: "kpis" },
       ...[["Problemas", r.total], ["Nuevos", r.nuevos], ["En atención", r.en_atencion], ["Resueltos", r.resueltos], ["No procede", r.no_procede],
           ["Tiempo hasta resolver", r.horas_hasta_resolver != null ? duracionLegible(r.horas_hasta_resolver) : null]]

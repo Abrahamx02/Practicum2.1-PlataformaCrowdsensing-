@@ -3,7 +3,7 @@
 import { reducirFoto } from "../js/foto.js";
 import { api, enviarJson, estado, olvidarFoto, parametros, urlDeFoto, urlDeFotoSolucion } from "./datos.js";
 import { $, NOMBRE_ATENCION, NOMBRE_DIMENSION, NOMBRE_PRIORIDAD, aviso, colorDeNota, confirmar, conCarga, el, fechaLarga, hace, icono,
-         nombreCategoria, num, pildora, pildoraAtencion } from "./ui.js";
+         nombreCategoria, num, pildora, pildoraAtencion, placa } from "./ui.js";
 
 export const ganchos = { irAlMapa: null, alCambiar: null };
 const NOMBRE_GRAVEDAD = { 1: "Molesta", 2: "Dificulta el paso", 3: "Es un peligro" };
@@ -30,8 +30,9 @@ export function crearLista({ modo = "calidad", extra = {} } = {}) {
       : pildora(r.estado_calidad, r.puntaje_calidad);
     return el("button", { type: "button", class: "fila-reporte", onclick: () => abrirHoja(r.id) },
       el("span", { class: "ico-cat c-" + r.categoria }, icono(r.categoria)),
-      el("span", { class: "fila-texto" }, el("strong", { text: nombreCategoria(estado.config, r.categoria) + " · #" + r.id }),
-        el("small", { text: hace(r.recibido_en) + " · " + (r.zona || "Fuera de las zonas") + " · " + (r.descripcion || "Sin descripción") + (r.num_fotos ? " · " + r.num_fotos + " foto" + (r.num_fotos > 1 ? "s" : "") : "") }),
+      el("span", { class: "fila-texto" }, el("strong", {}, nombreCategoria(estado.config, r.categoria), placa(r.id)),
+        r.descripcion ? el("span", { class: "fila-desc", text: r.descripcion }) : null,
+        el("small", { text: [r.zona || "Fuera de las zonas", hace(r.recibido_en), r.num_fotos ? r.num_fotos + (r.num_fotos > 1 ? " fotos" : " foto") : (r.descripcion ? "" : "sin descripción ni foto")].filter(Boolean).join(", ") }),
         r.confirmaciones ? el("small", { class: "confirmado", text: "Confirmado por " + r.confirmaciones + (r.confirmaciones === 1 ? " persona más" : " personas más") })
           : r.principal_id ? el("small", { class: "confirmado", text: "Mismo problema que el #" + r.principal_id }) : null),
       derecha, icono("siguiente", "icono chevron"));
@@ -179,7 +180,7 @@ function historial(r) {
   if (!r.historial || !r.historial.length) return null;
   return el("div", {}, el("h3", { text: "Historial" }), el("ol", { class: "historial" }, ...r.historial.map((h) =>
     el("li", {}, el("strong", { text: (NOMBRE_ATENCION[h.estado_nuevo] || h.estado_nuevo) + (h.estado_anterior !== h.estado_nuevo ? "" : " (sin cambio)") }),
-      el("small", { text: fechaLarga(h.cuando) + " · " + h.quien + " · prioridad " + h.prioridad }), h.nota ? el("p", { text: h.nota }) : null))));
+      el("small", { text: fechaLarga(h.cuando) + ", " + h.quien + ", prioridad " + h.prioridad }), h.nota ? el("p", { text: h.nota }) : null))));
 }
 
 function pintarHoja(r) {
@@ -202,7 +203,7 @@ function pintarHoja(r) {
     el("div", { class: "hoja-asa", "aria-hidden": "true" }),
     el("div", { class: "hoja-cabecera" },
       el("span", { class: "ico-cat grande c-" + r.categoria }, icono(r.categoria)),
-      el("div", {}, el("h2", { text: nombreCategoria(estado.config, r.categoria) }), el("small", { text: "Reporte #" + r.id + " · " + hace(r.recibido_en) + " · " + (r.zona || "Fuera de las zonas") })),
+      el("div", {}, el("h2", {}, nombreCategoria(estado.config, r.categoria), " ", placa(r.id)), el("small", { text: (r.zona || "Fuera de las zonas") + ", " + hace(r.recibido_en) })),
       el("button", { type: "button", class: "boton-icono", "aria-label": "Cerrar", onclick: () => hoja.close() }, icono("cerrar"))),
     el("div", { class: "hoja-cuerpo" },
       fotosDelReporte(r),
@@ -225,12 +226,12 @@ function pintarHoja(r) {
           ganchos.irAlMapa ? el("button", { type: "button", class: "boton-enlace", text: "Ver en el mapa", onclick: () => { hoja.close(); ganchos.irAlMapa(r.lat, r.lon); } }) : null)),
         dato("Capturado", fechaLarga(r.fecha_dispositivo)),
         dato("Llegó", fechaLarga(r.recibido_en) + (demora > 1 ? " (tardó " + demora + " min)" : "")),
-        dato("Celular", (r.plataforma === "ios" ? "iPhone" : r.plataforma === "android" ? "Android" : "Otro") + (r.canal ? " · " + CANAL[r.canal] : "") +
-          (r.version_app ? " · app " + r.version_app : "")),
+        dato("Celular", (r.plataforma === "ios" ? "iPhone" : r.plataforma === "android" ? "Android" : "Otro") + (r.canal ? ", " + CANAL[r.canal] : "") +
+          (r.version_app ? ", app " + r.version_app : "")),
         r.duracion_s != null ? dato("Tardó en reportar", r.duracion_s < 90 ? r.duracion_s + " s" : Math.round(r.duracion_s / 60) + " min") : null,
         r.ubicacion_ajustada ? dato("Pin corregido", r.ajuste_m != null ? "Sí, " + Math.round(r.ajuste_m) + " m desde el GPS" : "Sí") : null,
         dato("Participante", el("code", { text: r.participante })),
-        dato("Consentimiento", "Aceptado · " + r.consentimiento_version))),
+        dato("Consentimiento", "Aceptado, " + r.consentimiento_version))),
     acciones));
   hoja.onclick = (e) => { if (e.target === hoja) hoja.close(); };
 }

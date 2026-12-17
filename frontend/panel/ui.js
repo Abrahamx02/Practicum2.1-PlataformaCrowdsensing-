@@ -27,7 +27,7 @@ export function hace(iso) {
 
 export function pildora(estado, puntaje) {
   const clave = estado || "sin_calcular";
-  return el("span", { class: "pildora p-" + clave }, el("i"), puntaje != null ? Math.round(puntaje) + " · " + NOMBRE_ESTADO[clave] : NOMBRE_ESTADO[clave]);
+  return el("span", { class: "pildora p-" + clave }, el("i"), puntaje != null ? NOMBRE_ESTADO[clave] + " " + Math.round(puntaje) : NOMBRE_ESTADO[clave]);
 }
 
 export const colorDeNota = (p) => (p >= 80 ? "ok" : p >= 50 ? "aviso" : "malo");
@@ -59,6 +59,12 @@ export { icono as iconoPanel };
 export const NOMBRE_ATENCION = { nuevo: "Nuevo", en_atencion: "En atención", resuelto: "Resuelto", no_procede: "No procede" };
 export const NOMBRE_PRIORIDAD = { alta: "Alta", media: "Media", baja: "Baja" };
 export const NOMBRE_ROL = { visualizador: "Visualizador de datos", operador: "Operador municipal", administrador: "Administrador" };
+
+// Numero de reporte como una placa de calle: asfalto y amarillo de senal. Es la marca propia de Urbanica y se usa igual
+// en todas partes donde aparece un numero de reporte.
+export function placa(id) {
+  return el("span", { class: "placa", text: "#" + id, "aria-label": "Reporte número " + id });
+}
 
 export function pildoraAtencion(clave) {
   return el("span", { class: "pildora a-" + clave }, el("i"), NOMBRE_ATENCION[clave] || clave);

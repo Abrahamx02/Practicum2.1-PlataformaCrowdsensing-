@@ -25,7 +25,33 @@ export const temaMapa = () => (document.documentElement.dataset.tema === "oscuro
 let avisoDado = false, fallos = 0, fondo = "auto";
 const capas = new Map();             // capa -> { mosaicos, vista } (para redibujar si cambia el proveedor)
 function mosaicoFallo() {
+  if (sinRed()) { marcarSinRed(true); return; }          // sin internet lo dice el aviso del propio mapa, no un mensaje suelto
   if (++fallos >= 3 && !avisoDado) { avisoDado = true; aviso("El fondo del mapa no cargó. Los puntos y la zona se ven igual.", "error"); }
+}
+
+// ---- sin conexion: cada mapa lo dice en su esquina y muestra solo los mosaicos ya guardados; al volver la red, se redibuja ----
+const sinRed = () => typeof navigator !== "undefined" && navigator.onLine === false;
+function marcarSinRed(si) {
+  if (typeof document === "undefined") return;
+  document.documentElement.classList.toggle("mapa-sin-red", si);
+}
+export function avisoSinRed() {
+  const p = document.createElement("p");
+  p.className = "mapa-sin-red-aviso";
+  p.setAttribute("role", "status");
+  p.textContent = "Sin conexión. El mapa muestra solo lo que ya estaba guardado; tu ubicación y los puntos funcionan igual.";
+  return p;
+}
+if (typeof window !== "undefined") {
+  marcarSinRed(sinRed());
+  window.addEventListener("offline", () => marcarSinRed(true));
+  window.addEventListener("online", () => {
+    marcarSinRed(false); fallos = 0;
+    for (const [capa, { mosaicos, vista }] of capas) {       // reintenta los mosaicos que no llegaron
+      if (!capa.isConnected) { capas.delete(capa); continue; }
+      limpiarMosaicos(mosaicos); dibujarMosaicos(capa, mosaicos, vista);
+    }
+  });
 }
 
 export function crearMosaico(tx, ty, z) {

@@ -1,24 +1,77 @@
-# Bitácora del proyecto MCS Loja
+# Bitácora del proyecto Urbánica
 
 Registro semanal de horas, actividades y evidencias (lo pide la ruta de trabajo, diapositiva 14: «Registro en /docs de horas dedicadas, actividades realizadas y evidencias»).
 
 **Cómo leerla.** Lo que está escrito sale del historial de versiones (`CHANGELOG.md`), de los archivos del repositorio y de lo que registró el equipo. Las semanas se cuentan de lunes a domingo desde el 26 de octubre de 2026.
 
+## Cómo se planificó el trabajo
+
+El punto de partida es el **Plan del proyecto** del 29 de octubre de 2026 (archivo del equipo `Plan_del_proyecto_MCS.docx`). Ahí quedaron las decisiones iniciales y la división de responsabilidades. Después se armó el **Cronograma de 10 semanas** (archivo del equipo `Cronograma_10_semanas.docx`), con las tareas de cada sesión por integrante del miércoles 4 de noviembre de 2026 al jueves 7 de enero de 2027 (el lunes 2 y el martes 3 de noviembre son feriados nacionales).
+
+**Horas del Prácticum.** Cada estudiante debe cumplir **96 horas en total** para aprobar el Prácticum.
+
+**Horario.** Los tres integrantes trabajan juntos en el laboratorio **2 horas diarias, de lunes a jueves**: 8 horas por persona a la semana. Cada sesión empieza con 10 minutos para contar qué hizo cada uno, qué hará y qué lo bloquea; siguen 100 minutos de trabajo en el módulo de cada uno (con ayuda del equipo si alguien se traba más de 20 minutos) y termina con 10 minutos para subir los cambios a Git y anotar qué sigue.
+
+**Cómo se llega a las 96 horas por persona**
+
+| Concepto | Horas |
+|---|---|
+| Planificación en el laboratorio, del lunes 26 al jueves 29 de octubre (4 sesiones) | 8 |
+| Sesiones del cronograma, del 4 de noviembre al 7 de enero (38 sesiones de 2 h) | 76 |
+| Trabajo de campo del piloto con los voluntarios (semanas del 14 y del 21 de diciembre) | 8 |
+| Preparación y exposición del primer y del segundo avance ante las tutoras | 4 |
+| **Total por estudiante** | **96** |
+
+**Decisiones del plan (29 de octubre de 2026)**
+
+| Tema | Decisión inicial | Cómo quedó |
+|---|---|---|
+| Tipo de aplicación | Web responsive para celular | PWA instalable más apps de Android e iOS con Capacitor (5.0) |
+| Categorías | Lista fija de tipos de problema | Siete tipos con los mismos identificadores desde la 5.2 |
+| Sensores | GPS, cámara y reloj del celular | Igual; hasta 5 fotos por reporte (5.0) |
+| Zona de estudio | Campus UTPL para la prueba de humo | Ciudad de Loja, con las 6 parroquias urbanas como zonas (6.5) |
+| Tecnología | FastAPI con PostgreSQL + PostGIS | Igual; base en Azure y servidor en Render para el piloto |
+| Piloto | 10 a 20 personas durante 2 a 4 semanas | 15 voluntarios, dos semanas (plan del piloto) |
+
+**División del trabajo**
+
+| Integrante | Responsabilidad | Entregables a su cargo |
+|---|---|---|
+| Emilio Cueva | Captura y aplicación: formulario, ubicación, envío a la API y pruebas funcionales | Prototipo de la app, código, manual técnico y dataset del piloto |
+| Abraham Ayala | Backend y almacenamiento: PostgreSQL/PostGIS, API REST, validaciones, control de acceso, importación y exportación | Documentación de la API y pruebas del servidor |
+| Carlos Correa | Calidad, análisis y visualización: indicadores, incompletos, repetidos y fuera de rango, scripts de análisis y panel geoespacial | Informe del piloto, calidad de datos y panel |
+
+Cada uno responde por su parte, pero las sesiones son conjuntas: en la práctica los tres revisan y prueban todo, por eso la columna «Quién» dice «Equipo» casi siempre.
+
+## Hitos del cronograma
+
+| Hito | Fecha prevista | Criterio | Estado |
+|---|---|---|---|
+| Demo interna | Jueves 26 de noviembre | Un reporte enviado desde un celular con HTTPS aparece en la base y en el panel | Cumplido antes: versión 3.0.0 el 18 de noviembre y 4.1.0 el 26 de noviembre |
+| Versión del piloto congelada | Jueves 10 de diciembre | Pruebas en iOS y Android, manual de usuario listo y contrato de datos sin cambios pendientes | Cumplido: 6.1.0-beta publicada en Render con la base en Azure el 10 de diciembre |
+| Fin de la recolección | Miércoles 23 de diciembre | Meta de participantes alcanzada y copia del dataset bruto guardada | Planificado |
+| Dataset depurado | Miércoles 30 de diciembre | Reglas de calidad aplicadas y conteos de la base y del CSV iguales | Planificado |
+| Entrega final | Jueves 7 de enero de 2027 | Todos los entregables listos y presentados | Planificado |
+
+El cronograma suponía construir primero un prototipo con Streamlit y scripts sueltos; el equipo avanzó más rápido y lo reemplazó por el panel web (versión 4.0), así que las tareas de las semanas 3 a 6 se cumplieron antes y con más alcance.
+
 ## Resumen de horas
+
+Meta: **96 horas por estudiante**, repartidas como dice la tabla anterior. Si una sesión no se hizo, se corrige en la fila de su semana y se recupera antes de la entrega.
 
 | Semana | Carlos | Emilio | Abraham | Total |
 |---|---|---|---|---|
-| Semana 1 |  |  |  |  |
-| Semana 2 |  |  |  |  |
-| Semana 3 |  |  |  |  |
-| Semana 4 |  |  |  |  |
-| Semana 5 |  |  |  |  |
-| Semana 6 |  |  |  |  |
-| Semana 7 |  |  |  |  |
-| Semana 8 |  |  |  |  |
-| Semana 9 |  |  |  |  |
-| Semana 10 |  |  |  |  |
-| **Total** | | | | |
+| Semana 1 · 26 oct – 1 nov | 8 | 8 | 8 | 24 |
+| Semana 2 · 2 – 8 nov (lunes 2 y martes 3 feriados) | 4 | 4 | 4 | 12 |
+| Semana 3 · 9 – 15 nov | 8 | 8 | 8 | 24 |
+| Semana 4 · 16 – 22 nov | 8 | 8 | 8 | 24 |
+| Semana 5 · 23 – 29 nov | 8 | 8 | 8 | 24 |
+| Semana 6 · 30 nov – 6 dic (8 laboratorio + 2 primer avance) | 10 | 10 | 10 | 30 |
+| Semana 7 · 7 – 13 dic | 8 | 8 | 8 | 24 |
+| Semana 8 · 14 – 20 dic (8 laboratorio + 4 campo + 2 segundo avance) | 14 | 14 | 14 | 42 |
+| Semana 9 · 21 – 27 dic (8 laboratorio + 4 campo del piloto) | 12 | 12 | 12 | 36 |
+| Semana 10 · 28 dic – 7 ene (dos tramos de lunes a jueves) | 16 | 16 | 16 | 48 |
+| **Total** | **96** | **96** | **96** | **288** |
 
 ## Registro semanal
 
@@ -26,7 +79,8 @@ Registro semanal de horas, actividades y evidencias (lo pide la ruta de trabajo,
 
 | Fecha | Qué se hizo | Evidencia | Quién |
 |---|---|---|---|
-| Durante la semana | Lectura de la ruta de trabajo y de la bibliografía base; primeras decisiones de alcance (zona de Loja, categorías, consentimiento). | Documento de diseño, consentimiento y benchmarking (docs/entregables) | Equipo |
+| Lun 26 – Mié 28 oct | Lectura de la ruta de trabajo y de la bibliografía base; primeras decisiones de alcance (zona de Loja, categorías, consentimiento). | Documento de diseño, consentimiento y benchmarking (docs/entregables) | Equipo |
+| Jue 29 oct | Plan del proyecto: decisiones iniciales (web responsive, categorías fijas, GPS, cámara y reloj, campus UTPL, FastAPI con PostGIS, piloto de 10 a 20 personas) y división del trabajo por integrante. Horario acordado: 2 h diarias de lunes a jueves en el laboratorio. | Plan_del_proyecto_MCS.docx (archivo del equipo) · sección «Cómo se planificó el trabajo» | Equipo |
 ### Semana 2 · 2 – 8 nov 2026 · Diseño y primeras versiones
 
 | Fecha | Qué se hizo | Evidencia | Quién |
@@ -83,12 +137,18 @@ Registro semanal de horas, actividades y evidencias (lo pide la ruta de trabajo,
 | Mié 9 dic | Versión 5.2.0: revisión de flujos (bienvenida con consentimiento único, siete tipos de problema, gravedad de un toque, un solo estado en «Mis reportes»), datos automáticos para investigar, marca nueva, versión más liviana para celulares sencillos, arranque local con un clic y túnel HTTPS para celulares, documentación reorganizada con guía del código. | CHANGELOG 5.2.0 · migración 011 · docs/tecnico/GUIA_DEL_CODIGO.md | Equipo |
 | Mié 9 dic | Versiones 5.3.0 y 5.4.0: prioridad por concentración de reportes, botón de ubicación revisado, un solo botón para fotos, sin gravedad, permiso de ubicación al aceptar el aviso y detalle del reporte en «Mis reportes». Limpieza de imágenes viejas en Docker | CHANGELOG 5.3.0 y 5.4.0 · docs/tecnico/DECISIONES.md (D16 a D19) | Equipo |
 | Mié 9 dic | Versión 6.0.0-beta: marca Urbánica, mapa público de transparencia, etapas piloto y despliegue en una sola app, ventanas revisadas en todas las pantallas y apps endurecidas. | CHANGELOG 6.0.0 · docs/tecnico/DECISIONES.md (D20 a D22) | Equipo |
-| Planificado | Crear la base en Azure, desplegar en Render, crear las cuentas del equipo y definir MCS_SERVIDOR para las apps. | docs/guias/DESPLIEGUE_EN_LA_NUBE.md | Equipo |
-| Planificado | Prueba de humo: 50 observaciones en el campus, con iPhone y Android reales (PWA y apps). | docs/guias/PRUEBAS_EN_CELULARES.md | Equipo |
+| Jue 10 dic | Versiones 6.0.2 y 6.1.0-beta: revisión final, identidad visual propia y seguimiento completo de cada problema (historial visible para quien reporta). | CHANGELOG 6.0.2 y 6.1.0 | Equipo |
+| Jue 10 dic | Piloto en la nube: base Azure Database for PostgreSQL (Canada Central, 32 GB, PostGIS) y servidor en Render (plan gratis); cuentas del equipo creadas. La 6.1.0-beta es la versión que corre en el piloto. | https://mcs-loja.onrender.com · docs/guias/DESPLIEGUE_EN_LA_NUBE.md | Equipo |
 ### Semana 8 · 14 – 20 dic 2026 · Piloto (semana 1)
 
 | Fecha | Qué se hizo | Evidencia | Quién |
 |---|---|---|---|
+| Lun 14 dic | Versión 6.2.0-beta: arreglos de las pruebas del piloto, colores accesibles y recuperación del administrador solo con acceso a la base de Azure. | CHANGELOG 6.2.0 | Equipo |
+| Lun 14 dic | Versiones 6.3.0 a 6.3.2-beta: mapa de fondo gratis y sin tarjeta (CARTO con respaldo de OpenStreetMap; se descartó Google Maps porque pide tarjeta) y arreglos de la APK frente a un servidor que se duerme. | CHANGELOG 6.3.x · backend/mapa.py | Equipo |
+| Lun 14 dic | Versión 6.4.0-beta: el administrador cambia umbrales y opciones del sistema desde el panel (Sistema → Ajustes), envío más rápido y pantallas revisadas en celular, tableta y computador. APK 6.4.0 compilada en GitHub Actions. | CHANGELOG 6.4.0 · migración 014 | Equipo |
+| Mar 15 dic | Preparación del segundo avance: presentación de 4 diapositivas y guía de la demostración con los 15 reportes de ejemplo sobre la 6.1.0-beta, con las alternativas de infraestructura para un despliegue municipal. | Urbanica_segundo_avance.pptx y Guia_demo_Urbanica.pdf (archivos del equipo, fuera del repositorio) | Equipo |
+| Esta semana | Exposición del segundo avance a las tutoras y demostración en vivo sobre el piloto (6.1.0-beta). | Presentación y guía de la demostración | Equipo |
+| Mié 16 dic | Versión 6.5.0-beta: zonas como las 6 parroquias urbanas de Loja, estado de cada reporte visible en la lista del operador, mapa sin conexión con aviso, fondo del mapa atenuado para que se distingan los reportes y diseño más sobrio. | CHANGELOG 6.5.0 · migración 015 · docs/datos/parroquias_urbanas_loja.geojson | Equipo |
 | Planificado | Convocatoria y acompañamiento de voluntarios; seguimiento diario del panel. | Panel · Resumen (avance del piloto) | Equipo |
 ### Semana 9 · 21 – 27 dic 2026 · Piloto (semana 2)
 
@@ -106,16 +166,16 @@ Registro semanal de horas, actividades y evidencias (lo pide la ruta de trabajo,
 | Fecha | Temas | Acuerdos | Asistentes |
 |---|---|---|---|
 | Semanal (30 a 45 min) | Avance del proyecto y revisión de entregables | Ver el detalle de cada semana | Equipo y tutora |
-## Inventario de lo construido (versión 6.0)
+## Inventario de lo construido (versión 6.5)
 
 | Módulo | Qué incluye | Dónde está |
 |---|---|---|
 | Captura (app y apps móviles) | App instalable en tres pasos; GPS con varias lecturas y medidor; minimapa con corrección del pin; hasta 5 fotos reducidas en el celular; cola sin conexión (IndexedDB); aviso de reporte similar; consentimiento v3; Mis reportes con estado de atención, Ayuda, encuesta, retiro y código de recuperación; botones visibles con el teclado; APK e IPA con Capacitor. | frontend/js · frontend/index.html · movil/ |
-| Recepción y datos | API REST; PostgreSQL + PostGIS con 10 migraciones; validaciones; cuentas y 4 roles; zonas; incidencias con historial; importación y exportación (CSV, GeoJSON, ZIP con huellas); respaldo y archivo de datos antiguos; auditoría; límites; fotos revisadas por dentro. | backend/ · backend/migraciones |
+| Recepción y datos | API REST; PostgreSQL + PostGIS con 15 migraciones; validaciones; cuentas y 4 roles; zonas por parroquia urbana; incidencias con historial; importación y exportación (CSV, GeoJSON, ZIP con huellas); respaldo y archivo de datos antiguos; auditoría; límites; fotos revisadas por dentro. | backend/ · backend/migraciones |
 | Calidad | Seis dimensiones con pesos y umbrales en configuración; señales de confianza; reportes del mismo problema agrupados como confirmaciones; doble envío descartado; calibrador con muestra. | backend/calidad.py · frontend/panel/calidad.js |
 | Transparencia | Mapa público «Tu ciudad» sin cuenta: cifras y mapa de problemas aceptados, sin datos personales. | frontend/js/transparencia.js · /mapa/ |
-| Panel | Visualizador (Resumen, Mapa, Reportes, Calidad, Exportar), operador (Bandeja, Mapa, Informe) y administrador (Cuentas, Zonas, Participantes, Datos, Sistema). | frontend/panel |
-| Pruebas | 139 pruebas de Python con PostgreSQL + PostGIS; 23 de JavaScript; prueba de volumen con 100.000 reportes; CI con pip-audit, bandit y gitleaks. | backend/tests · pruebas_frontend · .github/workflows |
+| Panel | Visualizador (Resumen, Mapa, Reportes, Calidad, Exportar), operador (Bandeja con el estado de cada reporte a la vista, Mapa, Informe) y administrador (Cuentas, Zonas, Participantes, Datos, Sistema con Ajustes). | frontend/panel |
+| Pruebas | 158 pruebas de Python con PostgreSQL + PostGIS; 27 de JavaScript; prueba de volumen con 100.000 reportes; CI con pip-audit, bandit y gitleaks. | backend/tests · pruebas_frontend · .github/workflows |
 | Documentación | Diseño, consentimiento v3, ficha del dataset, calidad, benchmarking, plan del piloto, manuales, informe de pruebas, arquitectura, base de datos, despliegue, apps, seguridad. | docs/entregables · docs/*.md |
 
 ## Problemas y cómo se resolvieron
@@ -140,10 +200,16 @@ Registro semanal de horas, actividades y evidencias (lo pide la ruta de trabajo,
 | Con cuatro categorías, «Otro» mezclaba agua, veredas y semáforos, que atienden dependencias distintas | Siete categorías con los mismos ids para los datos viejos | 5.2.0 |
 | Marcar el consentimiento en cada reporte era el paso más lento | Se acepta una vez por versión del aviso, en la bienvenida | 5.2.0 |
 | Desenfoques y animaciones continuas cargaban a los celulares sencillos | Colores sólidos y modo liviano automático | 5.2.0 |
+| Si se perdía la clave del administrador, cualquiera con acceso al servidor podía reiniciarla | Solo se recupera con acceso a la base de Azure | 6.2.0 |
+| Google Maps pide tarjeta de crédito | CARTO gratis con llave en el servidor y respaldo de OpenStreetMap | 6.3.1 |
+| Cada cambio de umbral exigía editar archivos y reiniciar | Ajustes desde el panel, validados en el servidor y aplicados sin reiniciar | 6.4.0 |
+| Las zonas eran 9 sectores de cuadrícula que no reconoce el Municipio | Las 6 parroquias urbanas de Loja como zonas; un reporte en el borde va a la más cercana | 6.5.0 |
+| Sin conexión el mapa quedaba gris sin explicación | Se muestran los mosaicos guardados y un aviso de que no hay conexión | 6.5.0 |
+| En el fondo de CARTO las farmacias y comercios destacaban más que los reportes | Fondo atenuado; los puntos de reportes quedan como lo más visible | 6.5.0 |
 
 ## Aprendizajes y próximos pasos
 
 - Medir con celulares reales antes de decidir: precisión del GPS, teclado y cámara cambiaron varias decisiones de diseño.
 - Los reportes repetidos son información: agruparlos como confirmaciones vale más que descartarlos.
 - La privacidad se diseña desde el inicio: sin cuentas para la ciudadanía, datos mínimos y un mapa público sin datos personales.
-- Próximo paso: prueba de humo en el campus, celulares reales y piloto (ver `docs/guias/PRUEBAS_EN_CELULARES.md`).
+- Próximo paso: completar el piloto con los voluntarios, calibrar umbrales con datos reales y preparar el informe final (ver `docs/guias/PRUEBAS_EN_CELULARES.md`).

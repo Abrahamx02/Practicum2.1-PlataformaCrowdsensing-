@@ -4,6 +4,9 @@ import { BASE, pedir } from "./api.js";
 import { dibujarMosaicos, limpiarMosaicos } from "./geomapa.js";
 import { $, aviso, confirmar, el, icono, selectorTema } from "./interfaz.js";
 
+// numero de reporte como placa de calle (la misma marca que en el panel)
+const placa = (id) => el("span", { class: "placa", text: "#" + id, "aria-label": "Reporte número " + id });
+
 // Para la persona que reporta se muestra UN solo estado, en palabras simples: primero si el reporte se pudo usar y despues
 // en que va su atencion. (El detalle de calidad es para el equipo.)
 const NOMBRES_ATENCION = { nuevo: "Recibido", en_atencion: "En atención", resuelto: "Resuelto", no_procede: "No procede" };
@@ -11,7 +14,8 @@ function estadoParaPersona(f) {
   if (f.estado === "descartado") return { clase: "p-descartado", texto: "No se pudo usar" };
   if (f.estado === "en_revision") return { clase: "p-en_revision", texto: "En revisión" };
   const atencion = f.atencion || "nuevo";
-  return { clase: "a-" + atencion, texto: NOMBRES_ATENCION[atencion] || "Recibido" };
+  // para quien reporta, "recibido" es neutro (el amarillo de "nuevo" es para el operador: le dice que falta atenderlo)
+  return { clase: atencion === "nuevo" ? "p-recibido" : "a-" + atencion, texto: NOMBRES_ATENCION[atencion] || "Recibido" };
 }
 const PREGUNTAS = [
   "Me resultó fácil enviar un reporte.",
@@ -38,7 +42,7 @@ function fechaCompleta(iso) {
 function mapaFijo(lat, lon, precision) {
   const caja = el("div", { class: "mapa-fijo", role: "img", "aria-label": "Lugar del reporte en el mapa" });
   const capa = el("div", { class: "mini-mosaicos" }), mosaicos = new Map();
-  caja.append(capa, el("div", { class: "mini-pin" }, icono("pin")), el("span", { class: "mini-atribucion", text: "© OpenStreetMap · © CARTO" }));
+  caja.append(capa, el("div", { class: "mini-pin" }, icono("pin")), el("span", { class: "mini-atribucion", text: "© OpenStreetMap, © CARTO" }));
   requestAnimationFrame(() => {
     const vista = { z: precision > 60 ? 16 : 17, lat, lon, w: caja.clientWidth || 320, h: caja.clientHeight || 170 };
     limpiarMosaicos(mosaicos);
@@ -68,10 +72,10 @@ export function iniciarParticipante(ctx) {
       }
       for (const f of filas) {
         const c = ctx.config().categorias.find((x) => x.id === f.categoria);
-        const resumen = f.descripcion ? "«" + f.descripcion + "»" : hace(f.recibido_en) + (f.fotos ? " · " + f.fotos + (f.fotos === 1 ? " foto" : " fotos") : "");
+        const resumen = f.descripcion ? "«" + f.descripcion + "»" : hace(f.recibido_en) + (f.fotos ? ", " + f.fotos + (f.fotos === 1 ? " foto" : " fotos") : "");
         lista.append(el("button", { type: "button", class: "fila-reporte abrible", "aria-haspopup": "dialog", onclick: () => abrirReporte(f) },
           el("span", { class: "ico-cat c-" + f.categoria }, icono(f.categoria)),
-          el("span", { class: "fila-texto" }, el("strong", { text: (c ? c.nombre : f.categoria) + " · #" + f.id }), el("small", { text: resumen })),
+          el("span", { class: "fila-texto" }, el("strong", {}, c ? c.nombre : f.categoria, placa(f.id)), el("small", { text: resumen })),
           (() => { const e = estadoParaPersona(f); return el("span", { class: "pildora " + e.clase }, el("i"), e.texto); })()));
       }
     } catch (e) {
@@ -134,14 +138,14 @@ export function iniciarParticipante(ctx) {
     hoja.replaceChildren(el("div", { class: "hoja-caja" }, el("div", { class: "hoja-asa" }),
       el("div", { class: "hoja-cabecera" },
         el("span", { class: "ico-cat c-" + f.categoria }, icono(f.categoria)),
-        el("div", {}, el("strong", { id: "titulo-mi-reporte", text: c ? c.nombre : f.categoria }), el("small", { text: "Reporte #" + f.id })),
+        el("div", {}, el("strong", { id: "titulo-mi-reporte", text: c ? c.nombre : f.categoria }), placa(f.id)),
         el("span", { class: "pildora " + e.clase }, el("i"), e.texto)),
       el("div", { class: "hoja-cuerpo" },
         el("h3", { text: "Lo que reportaste" }),
         f.descripcion ? el("p", { class: "mi-texto", text: f.descripcion }) : el("p", { class: "paso-ayuda", text: "No escribiste una descripción." }),
         (f.fotos_ids || []).length ? fotos : null,
         tieneLugar ? mapaFijo(f.lat, f.lon, f.precision_m) : null,
-        tieneLugar ? el("p", { class: "paso-ayuda nota", text: "Precisión del GPS: ±" + Math.round(f.precision_m) + " m" + (f.ajustada ? " · corregiste el punto a mano" : "") }) : null,
+        tieneLugar ? el("p", { class: "paso-ayuda nota", text: "Precisión del GPS: ±" + Math.round(f.precision_m) + " m" + (f.ajustada ? ", corregiste el punto a mano" : "") }) : null,
         el("h3", { text: "Cómo va" }),
         el("ol", { class: "linea-tiempo" }, ...lineaDeTiempo(f).map((p) => el("li", { class: p.hecho ? "hecho" : "" },
           el("div", {}, el("strong", { text: p.titulo }), p.detalle ? el("small", { text: p.detalle }) : null, p.foto ? fotoDeSolucion(f) : null)))),
@@ -202,7 +206,7 @@ export function iniciarParticipante(ctx) {
       el("section", { class: "tarjeta", id: "caja-encuesta" }, el("h2", { text: "¿Cómo te fue con la app?" }),
         el("p", { class: "paso-ayuda", text: "Son 5 preguntas rápidas (1 = nada de acuerdo, 5 = muy de acuerdo)." }),
         el("div", { class: "escala" }, ...preguntas, comentario, enviar)),
-      el("p", { class: "paso-ayuda nota", style: "text-align:center", text: "Proyecto académico · Universidad Técnica Particular de Loja" }));
+      el("p", { class: "paso-ayuda nota", style: "text-align:center", text: "Proyecto académico, Universidad Técnica Particular de Loja" }));
   }
 
   // Sin cuentas ni correo: el código solo vive en este celular. Para no perderlo (celular nuevo, datos borrados), se guarda un código

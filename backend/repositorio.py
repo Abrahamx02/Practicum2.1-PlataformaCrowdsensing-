@@ -924,8 +924,7 @@ def borrar_zona(con, zona_id):
 
 def reasignar_zonas(con):
     """Despues de crear, cambiar o borrar zonas: cada reporte vuelve a quedar en la zona que le toca."""
-    return con.execute("""UPDATE reportes r SET zona_id = (SELECT z.id FROM zonas z WHERE ST_Covers(z.geom, r.ubicacion::geometry)
-                                                           ORDER BY ST_Area(z.geom), z.id LIMIT 1)""").rowcount
+    return con.execute("UPDATE reportes SET zona_id = mcs_zona_de(ubicacion::geometry)").rowcount
 
 
 # ---------- auditoria y capacidad ----------

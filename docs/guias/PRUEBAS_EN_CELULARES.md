@@ -11,7 +11,7 @@ Dirección probada: https://____________  ·  Versión: ____  ·  Fecha: ____  �
 | 4 | Obtener ubicación al aire libre | Medidor en verde (±20 m o menos) | | | |
 | 5 | Obtener ubicación dentro de un edificio | Precisión baja avisada, se puede continuar | | | |
 | 6 | Abrir la app por primera vez | Bienvenida con «Acepto y empiezo»; al volver a abrirla ya no aparece | | | |
-| 7 | Envío completo sin foto | «¡Gracias, ya llegó!» con el número de reporte | | | |
+| 7 | Envío completo sin foto | «Reporte enviado» con el número de reporte | | | |
 | 8 | Envío con 5 fotos (cámara y galería, con el botón «Agregar foto») | Miniaturas con peso en KB; la 6.ª no se permite; envío correcto | | | |
 | 9 | Descripción de 280 letras | Se envía completa; el contador no pasa de 280 | | | |
 | 10 | Modo avión: abrir la página, reportar y reconectar | La página abre; «Guardado en tu celular»; llega solo al volver internet | | | |

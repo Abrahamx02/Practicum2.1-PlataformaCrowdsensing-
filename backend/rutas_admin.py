@@ -375,18 +375,18 @@ def revision_de_seguridad(request: Request, usuario=Depends(requiere("gestionar_
           "pon CONFIAR_EN_PROXY=1." if detras and not seguridad.CONFIAR_EN_PROXY else "Cada visitante se cuenta por separado.")
     fuentes = [n for n, activa in (("CARTO", config.CARTO_API_KEY), ("Stadia Maps", config.STADIA_API_KEY),
                                      ("OpenStreetMap", config.MAPA_RESPALDO_OSM)) if activa]
-    punto("Mapa de fondo", "ok" if config.CARTO_API_KEY and config.STADIA_API_KEY else "aviso",
-          "Se prueba en orden: " + ", ".join(fuentes + ["lo último guardado", "un fondo liso"]) + ". " +
-          ("" if config.CARTO_API_KEY else "Falta CARTO_API_KEY (gratis, sin tarjeta). ") +
-          ("" if config.STADIA_API_KEY else "Falta STADIA_API_KEY, el segundo mapa (gratis, sin tarjeta). ") +
-          "Las llaves viven en el servidor (el navegador no las ve).")
+    # Con CARTO basta para estar en verde; Stadia es un respaldo opcional y su falta no es un problema (6.5).
+    punto("Mapa de fondo", "ok" if config.CARTO_API_KEY else "aviso",
+          ("CARTO configurado. " if config.CARTO_API_KEY else "Falta CARTO_API_KEY (gratis, sin tarjeta): se usa el respaldo. ") +
+          "Orden si algo falla: " + ", ".join(fuentes + ["lo último guardado", "un fondo liso"]) + "." +
+          ("" if config.STADIA_API_KEY or not config.CARTO_API_KEY else " Respaldo opcional: STADIA_API_KEY."))
     punto("Almacén de fotos", "ok" if almacen.configurado() else "alerta",
           ("S3 configurado." if almacen.usa_s3() else "Las fotos viven en la base de datos.") if almacen.configurado() else
           "ALMACEN_FOTOS=s3 pero faltan S3_BUCKET, S3_ACCESS_KEY o S3_SECRET_KEY: las fotos no se podrán guardar.")
     punto("Consentimiento", "ok" if sin_consentimiento == 0 else "alerta",
           "Todos los reportes tienen consentimiento." if sin_consentimiento == 0 else str(sin_consentimiento) + " reportes sin consentimiento.")
-    punto("Fotos con datos personales", "ok" if fotos == 0 else "aviso",
-          "No hay fotos." if fotos == 0 else str(fotos) + " fotos: el operador debe quitar las que muestren caras o placas.")
+    punto("Fotos con datos personales", "ok",
+          "No hay fotos." if fotos == 0 else str(fotos) + " fotos. El operador quita las que muestren caras o placas desde el detalle del reporte.")
     uso = round(100 * cap["usado_bytes"] / config.LIMITE_BYTES_BASE, 1)
     punto("Espacio de la base de datos", "ok" if uso < CONFIG["capacidad"]["aviso_porcentaje"] else "aviso", str(uso) + " % del espacio contratado.")
     punto("Sesiones", "ok", "Duran " + str(CONFIG["cuentas"]["sesion_horas"]) + " h (o " + str(CONFIG["cuentas"]["inactividad_minutos"]) +

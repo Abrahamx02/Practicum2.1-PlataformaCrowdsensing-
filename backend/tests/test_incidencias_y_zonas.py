@@ -11,7 +11,7 @@ CUADRO = {"type": "Polygon", "coordinates": [[[-79.2050, -3.9940], [-79.2030, -3
 def test_cada_reporte_cae_en_su_zona(anonimo, operador):
     dentro = enviar(anonimo)                                   # -3.9931, -79.2042: dentro de la zona del piloto
     fuera = enviar(anonimo, lat=-2.5, lon=-78.0)
-    assert operador.get("/api/v1/reportes/" + str(dentro)).json()["zona"].startswith("Sector")
+    assert operador.get("/api/v1/reportes/" + str(dentro)).json()["zona"] == "El Sagrario"   # parroquias urbanas (migracion 015)
     assert operador.get("/api/v1/reportes/" + str(fuera)).json()["zona"] is None
 
 
@@ -120,7 +120,7 @@ def test_borrar_zona_reasigna_los_reportes(admin, anonimo, operador):
     nuevo = enviar(anonimo)
     assert operador.get("/api/v1/reportes/" + str(nuevo)).json()["zona_id"] == zona_id
     assert admin.delete("/api/v1/zonas/" + str(zona_id)).status_code == 200
-    assert operador.get("/api/v1/reportes/" + str(nuevo)).json()["zona"].startswith("Sector")
+    assert operador.get("/api/v1/reportes/" + str(nuevo)).json()["zona"] == "El Sagrario"
 
 
 def test_mapa_devuelve_puntos_o_grupos(anonimo, visual):
@@ -158,3 +158,10 @@ def test_foto_de_la_solucion_la_ven_quienes_reportaron(anonimo, operador, visual
                        headers={"x-token-participante": token_de(ajeno)})
     sin_llave = anonimo.get("/api/v1/mis-reportes/" + str(principal) + "/foto-solucion", params={"participante_id": autor})
     assert otra.status_code in (403, 404) and sin_llave.status_code == 403
+
+
+def test_las_zonas_iniciales_son_las_seis_parroquias_urbanas(visual, anonimo, operador):
+    nombres = {z["nombre"] for z in visual.get("/api/v1/zonas").json()}
+    assert {"El Sagrario", "San Sebastián", "Sucre", "El Valle", "Carigán", "Punzara"} <= nombres
+    borde = enviar(anonimo, lat=-4.03266, lon=-79.19581)      # 130 m fuera del borde simplificado: va a la parroquia mas cercana
+    assert operador.get("/api/v1/reportes/" + str(borde)).json()["zona"] is not None

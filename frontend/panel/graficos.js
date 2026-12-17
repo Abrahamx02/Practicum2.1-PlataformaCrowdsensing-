@@ -26,7 +26,7 @@ export function graficoDias(contenedor, porDia) {
   const valores = dias.map((d) => porDia[d] || 0);
   const total = valores.reduce((a, b) => a + b, 0);
   const maximo = Math.max(1, ...valores);
-  const resumen = "Total: " + num(total) + " · Máximo: " + num(maximo) + " en un día · Promedio: " + (total / dias.length).toFixed(1).replace(".", ",") + " por día";
+  const resumen = "Total: " + num(total) + ", Máximo: " + num(maximo) + " en un día, Promedio: " + (total / dias.length).toFixed(1).replace(".", ",") + " por día";
 
   const grafico = el("div", "dias");
   grafico.setAttribute("role", "img");
@@ -58,7 +58,7 @@ export function graficoBarras(contenedor, datos, nombres = {}) {
     const barra = document.createElement("i");
     barra.style.width = Math.max(2, Math.round(100 * n / maximo)) + "%";
     pista.append(barra);
-    fila.append(el("span", "nombre", nombres[clave] || clave), pista, el("span", "valor", num(n) + " · " + Math.round(100 * n / total) + " %"));
+    fila.append(el("span", "nombre", nombres[clave] || clave), pista, el("span", "valor", num(n) + " (" + Math.round(100 * n / total) + " %)"));
     return fila;
   }));
 }
@@ -87,7 +87,7 @@ export function graficoAnillo(contenedor, datos, nombres = {}, etiquetaCentro = 
   const leyenda = el("ul", "leyenda");
   for (const [clave, n] of filas) {
     const item = el("li");
-    item.append(el("span", "sw sw-" + clave), el("span", "", nombres[clave] || clave), el("span", "valor", num(n) + " · " + Math.round(100 * n / total) + " %"));
+    item.append(el("span", "sw sw-" + clave), el("span", "", nombres[clave] || clave), el("span", "valor", num(n) + " (" + Math.round(100 * n / total) + " %)"));
     leyenda.append(item);
   }
   const caja = el("div", "anillo-caja");
