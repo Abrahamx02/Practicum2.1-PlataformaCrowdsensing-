@@ -1,6 +1,7 @@
 """Que puede hacer cada rol. Cada ruta del equipo pide un permiso, no un rol: asi cambiar lo que hace un rol es tocar solo esta tabla.
 
-  visualizador  -> analiza: tablero, mapa, calidad, participacion y exportaciones (solo lectura)
+  visualizador  -> analiza: tablero, mapa, calidad, participacion y exportaciones; ademas ajusta los umbrales y pesos de la
+                   calidad (6.6), que es parte de su analisis. No cambia ningun reporte a mano.
   operador      -> municipio: bandeja de incidencias recientes, cambia su estado, decide la calidad y quita fotos con caras o placas
   administrador -> plataforma: cuentas, zonas, participantes, sistema, seguridad, auditoria, datos antiguos y respaldos.
                    A proposito NO ve el tablero ni el mapa de datos (separacion de funciones).
@@ -15,7 +16,7 @@ from backend.base import conexion
 from backend.seguridad import ip_del_cliente, limite_fallos
 
 PERMISOS = {
-    "visualizador": {"ver_datos", "ver_fotos", "exportar"},
+    "visualizador": {"ver_datos", "ver_fotos", "exportar", "ajustar_calidad"},
     "operador": {"ver_incidencias", "gestionar_incidencias", "decidir_calidad", "ver_fotos", "moderar_fotos"},
     "administrador": {"gestionar_usuarios", "gestionar_zonas", "gestionar_participantes", "gestionar_sistema", "ver_auditoria",
                       "importar", "recalcular_calidad", "gestionar_retencion", "respaldo"},

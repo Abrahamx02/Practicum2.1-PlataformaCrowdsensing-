@@ -125,6 +125,13 @@ def _base(etapa):
     return base
 
 
+def valor_original(clave):
+    """El valor de configuracion.json (con la etapa activa) para una clave, sin lo que se cambio desde el panel."""
+    with _candado:
+        guardados = dict(_estado["guardados"])
+    return _leer(_base(_etapa(guardados)), clave)
+
+
 def _etapa(guardados):
     etapa = (guardados.get("etapa") or os.getenv("ETAPA") or _ORIGINAL.get("etapa") or "piloto").strip().lower()
     return etapa if etapa in _ORIGINAL.get("etapas", {}) else "piloto"

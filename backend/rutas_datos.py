@@ -4,7 +4,8 @@ from typing import Annotated, Optional
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from fastapi.responses import StreamingResponse
 
-from backend import almacen, cache, diccionario, paquete, repositorio
+from backend import ajustes, almacen, cache, diccionario, paquete, repositorio
+from backend.esquemas import ReglasCalidad
 from backend.base import conexion
 from backend.config import CONFIG, IDS_CATEGORIAS
 from backend.filtros import filtros_de_consulta
@@ -100,10 +101,52 @@ def estadisticas(f: Filtros = Depends(filtros_de_consulta), usuario=Depends(requ
     datos["reglas"] = {"pesos": cal["pesos"], "minimo_aceptar": cal["minimo_aceptar"], "minimo_revisar": cal["minimo_revisar"],
                        "precision_maxima_m": cal["precision_maxima_m"], "distancia_duplicado_m": cal["distancia_duplicado_m"],
                        "minutos_duplicado": cal["minutos_duplicado"], "zona": CONFIG["zona"],
-                       "agrupar_distancia_m": CONFIG["incidencias"]["agrupar_distancia_m"]}
+                       "agrupar_distancia_m": CONFIG["incidencias"]["agrupar_distancia_m"],
+                       "originales": {k: ajustes.valor_original(k) for k in CLAVES_CALIDAD}}
     datos["piloto"] = CONFIG["piloto"]
     cache.guardar(clave, datos, 20)           # 20 s: muchas personas mirando el tablero no repiten la consulta
     return datos
+
+
+# ---------- umbrales y pesos de la calidad (los ajusta el equipo de datos desde Calidad) ----------
+CLAVES_CALIDAD = ["calidad.minimo_aceptar", "calidad.minimo_revisar"] + ["calidad.pesos." + d for d in
+                                                                         ("completitud", "validez", "exactitud", "consistencia", "unicidad", "oportunidad")]
+
+
+def _recalcular_y_contar(con):
+    resultado = repositorio.recalcular_calidad(con)
+    cache.olvidar("estadisticas")
+    return resultado
+
+
+@router.put("/calidad/reglas", tags=["Visualizador"])
+def cambiar_reglas_de_calidad(reglas: ReglasCalidad, request: Request, usuario=Depends(requiere("ajustar_calidad"))):
+    """Guarda los umbrales y los pesos (los pesos se reparten para que sumen 100 %) y vuelve a evaluar todos los reportes.
+    Las decisiones tomadas a mano por el operador se respetan. Queda en la auditoria con el valor anterior y el nuevo."""
+    cambios = {"calidad.minimo_aceptar": reglas.minimo_aceptar, "calidad.minimo_revisar": reglas.minimo_revisar}
+    cambios.update({"calidad.pesos." + d: v for d, v in reglas.pesos_normalizados().items()})
+    try:
+        with conexion() as con:
+            detalle = ajustes.guardar(con, cambios, usuario["id"])
+            if detalle:
+                repositorio.registrar_evento(con, usuario["rol"], "ajustes_cambiados", "Calidad: " + detalle, huella(ip_del_cliente(request)), usuario["id"])
+            resultado = _recalcular_y_contar(con) if detalle else {"calculados": 0}
+    except ajustes.AjusteInvalido as error:
+        raise HTTPException(status_code=422, detail=str(error))
+    return {"cambios": detalle, "recalculados": resultado.get("calculados", 0)}
+
+
+@router.post("/calidad/reglas/restablecer", tags=["Visualizador"])
+def restablecer_reglas_de_calidad(request: Request, usuario=Depends(requiere("ajustar_calidad"))):
+    """Vuelve los umbrales y pesos a los de configuracion.json y recalcula."""
+    try:
+        with conexion() as con:
+            detalle = ajustes.restablecer(con, CLAVES_CALIDAD)
+            repositorio.registrar_evento(con, usuario["rol"], "ajustes_cambiados", "Calidad: " + detalle, huella(ip_del_cliente(request)), usuario["id"])
+            resultado = _recalcular_y_contar(con)
+    except ajustes.AjusteInvalido as error:
+        raise HTTPException(status_code=422, detail=str(error))
+    return {"recalculados": resultado.get("calculados", 0)}
 
 
 @router.get("/participacion", tags=["Visualizador"])

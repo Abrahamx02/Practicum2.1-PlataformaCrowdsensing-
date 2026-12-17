@@ -2,6 +2,17 @@
 
 Formato: `MAYOR.MENOR.PARCHE`. Cada versión dice **qué cambia**, **qué debe hacer el equipo** y **qué se rompe**.
 
+## 6.6.1-beta · 2026-12-17
+
+- **Umbrales de calidad a la vista y ajustables por el equipo de datos.** En **Calidad**, justo debajo del resumen, «Cómo se decide»
+  muestra una escala de 0 a 100 con las tres franjas (descartar, revisar, aceptar). Con **Ajustar umbrales** el visualizador mueve
+  los dos puntajes y, en un apartado avanzado, cuánto vale cada pregunta; antes de guardar ve cuántos de los reportes recientes
+  quedarían aceptados, por revisar o descartados. **Guardar y aplicar** vuelve a evaluar todos los reportes (las decisiones tomadas a
+  mano no cambian) y queda en la auditoría. También se puede volver a los valores originales.
+- Antes era un simulador escondido al final de la página, que no guardaba nada, dejaba poner «revisar» por encima de «aceptar» y
+  pedía que los pesos sumaran exactamente 1. Ahora los umbrales no se pueden cruzar y los pesos se reparten solos para sumar 100 %.
+- El administrador los sigue pudiendo cambiar en **Sistema → Ajustes**; el visualizador recibe el permiso nuevo `ajustar_calidad`.
+
 ## 6.6.0-beta · 2026-12-17
 
 Lista para que el Municipio la use: cada problema con su dirección, una bandeja de trabajo y descargas en Excel.

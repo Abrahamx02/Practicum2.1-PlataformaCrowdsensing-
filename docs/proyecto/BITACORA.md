@@ -151,6 +151,7 @@ Meta: **96 horas por estudiante**, repartidas como dice la tabla anterior. Si un
 | Mié 16 dic | Versión 6.5.0-beta: zonas como las 6 parroquias urbanas de Loja, estado de cada reporte visible en la lista del operador, mapa sin conexión con aviso, fondo del mapa atenuado para que se distingan los reportes y diseño más sobrio. | CHANGELOG 6.5.0 · migración 015 · docs/datos/parroquias_urbanas_loja.geojson | Equipo |
 | Jue 17 dic | Exposición del segundo avance y demostración en vivo sobre la 6.1.0-beta. Las tutoras indicaron que el piloto sirve para probar el sistema completo y que sus resultados se reflejan en los informes. Observaciones anotadas: ubicar cada reporte por calle o referencia, pensar la app para el ciudadano y el servidor público (no para técnicos), un solo botón de descarga con varios formatos, el mapa del operador sin color y el botón de foto que no respondía en un Android. | Notas de la exposición | Equipo |
 | Jue 17 dic | Versión 6.6.0-beta, orientada al uso municipal: dirección y referencia de cada reporte, bandeja por colas de trabajo, detalle ordenado para salir a atender, descargas en Excel, CSV, GeoJSON y PDF desde un solo botón, mapa con color y tipo visible, arreglo de la cámara en Android y textos de privacidad para el Municipio. | CHANGELOG 6.6.0 · migración 016 · docs/guias/DIRECCIONES.md | Equipo |
+| Jue 17 dic | Versión 6.6.1-beta: los umbrales y pesos de la calidad se ajustan desde Calidad (visualizador), con vista previa sobre los reportes recientes y recálculo al guardar; antes era un simulador al final de la página que no guardaba nada. | CHANGELOG 6.6.1 · backend/tests/test_reglas_calidad.py | Equipo |
 ### Semana 9 · 21 – 27 dic 2026 · Revisión del piloto y pruebas de la 6.6
 
 | Fecha | Qué se hizo | Evidencia | Quién |
@@ -176,7 +177,7 @@ Meta: **96 horas por estudiante**, repartidas como dice la tabla anterior. Si un
 | Calidad | Seis dimensiones con pesos y umbrales en configuración; señales de confianza; reportes del mismo problema agrupados como confirmaciones; doble envío descartado; calibrador con muestra. | backend/calidad.py · frontend/panel/calidad.js |
 | Transparencia | Mapa público «Tu ciudad» sin cuenta: cifras y mapa de problemas aceptados, sin datos personales. | frontend/js/transparencia.js · /mapa/ |
 | Panel | Visualizador (Resumen, Mapa, Reportes, Calidad, Exportar), operador (Bandeja por colas de trabajo con la dirección de cada problema, Mapa, Informe con descargas en PDF, Excel, CSV y GeoJSON) y administrador (Cuentas, Zonas, Participantes, Datos, Sistema con Ajustes). | frontend/panel |
-| Pruebas | 166 pruebas de Python con PostgreSQL + PostGIS; 27 de JavaScript; prueba de volumen con 100.000 reportes; CI con pip-audit, bandit y gitleaks. | backend/tests · pruebas_frontend · .github/workflows |
+| Pruebas | 169 pruebas de Python con PostgreSQL + PostGIS; 27 de JavaScript; prueba de volumen con 100.000 reportes; CI con pip-audit, bandit y gitleaks. | backend/tests · pruebas_frontend · .github/workflows |
 | Documentación | Diseño, consentimiento v3, ficha del dataset, calidad, benchmarking, plan del piloto, manuales, informe de pruebas, arquitectura, base de datos, despliegue, apps, seguridad. | docs/entregables · docs/*.md |
 
 ## Problemas y cómo se resolvieron

@@ -3,7 +3,7 @@
   "info": {
     "title": "Urbánica · API",
     "description": "\nAPI del prototipo de **Mobile Crowdsensing** para analítica urbana en Loja.\n\n- **Participante** (app): sin cuenta; se identifica con la llave secreta de su celular (`token_participante` / `X-Token-Participante`).\n- **Equipo**: cuenta con usuario y contraseña (`POST /api/v1/auth/ingresar`). La sesión viaja en una cookie HttpOnly;\n  los cambios piden además la cabecera `X-MCS: 1`. Roles: **visualizador**, **operador** (municipio) y **administrador**.\n",
-    "version": "6.6.0"
+    "version": "6.6.1"
   },
   "paths": {
     "/api/v1/salud": {
@@ -2500,6 +2500,144 @@
             },
             "description": "solo un reporte por problema (sin las confirmaciones)"
           },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/calidad/reglas": {
+      "put": {
+        "tags": [
+          "Visualizador"
+        ],
+        "summary": "Cambiar Reglas De Calidad",
+        "description": "Guarda los umbrales y los pesos (los pesos se reparten para que sumen 100 %) y vuelve a evaluar todos los reportes.\nLas decisiones tomadas a mano por el operador se respetan. Queda en la auditoria con el valor anterior y el nuevo.",
+        "operationId": "cambiar_reglas_de_calidad_api_v1_calidad_reglas_put",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReglasCalidad"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/calidad/reglas/restablecer": {
+      "post": {
+        "tags": [
+          "Visualizador"
+        ],
+        "summary": "Restablecer Reglas De Calidad",
+        "description": "Vuelve los umbrales y pesos a los de configuracion.json y recalcula.",
+        "operationId": "restablecer_reglas_de_calidad_api_v1_calidad_reglas_restablecer_post",
+        "parameters": [
           {
             "name": "authorization",
             "in": "header",
@@ -7611,6 +7749,37 @@
           "confirmacion"
         ],
         "title": "PedidoPurga"
+      },
+      "ReglasCalidad": {
+        "properties": {
+          "minimo_aceptar": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 50.0,
+            "title": "Minimo Aceptar"
+          },
+          "minimo_revisar": {
+            "type": "integer",
+            "maximum": 99.0,
+            "minimum": 0.0,
+            "title": "Minimo Revisar"
+          },
+          "pesos": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Pesos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "minimo_aceptar",
+          "minimo_revisar",
+          "pesos"
+        ],
+        "title": "ReglasCalidad",
+        "description": "Umbrales y pesos de la calidad que el equipo de datos cambia desde Calidad. Los pesos pueden venir en cualquier escala\n(por ejemplo, porcentajes): se reparten para que sumen 1. La validez no puede quedar en cero (sin ella entra cualquier dato)."
       },
       "ReporteNuevo": {
         "properties": {

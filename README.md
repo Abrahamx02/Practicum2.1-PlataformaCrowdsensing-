@@ -1,8 +1,8 @@
 # Urbánica
 
-Plataforma de reportes ciudadanos para la ciudad de Loja. Versión 6.6.0 (beta).
+Plataforma de reportes ciudadanos para la ciudad de Loja. Versión 6.6.1 (beta).
 
-![Pruebas](https://github.com/Abrahamx02/Practicum2.1-PlataformaCrowdsensing-/actions/workflows/ci.yml/badge.svg) ![Versión](https://img.shields.io/badge/versi%C3%B3n-6.6.0--beta-1a2229) ![Python](https://img.shields.io/badge/python-3.12-1a2229)
+![Pruebas](https://github.com/Abrahamx02/Practicum2.1-PlataformaCrowdsensing-/actions/workflows/ci.yml/badge.svg) ![Versión](https://img.shields.io/badge/versi%C3%B3n-6.6.1--beta-1a2229) ![Python](https://img.shields.io/badge/python-3.12-1a2229)
 
 Una persona ve un bache, un foco apagado o basura acumulada y lo reporta desde el celular en menos de un minuto. El reporte
 llega con la ubicación GPS, la calle aproximada y, si la persona quiere, fotos y una referencia («frente a la escuela»).

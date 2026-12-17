@@ -207,3 +207,38 @@ class PedidoArchivo(BaseModel):
 class PedidoPurga(PedidoArchivo):
     archivo_id: int = Field(ge=1, le=2147483647)
     confirmacion: Literal["BORRAR"]
+
+
+class ReglasCalidad(BaseModel):
+    """Umbrales y pesos de la calidad que el equipo de datos cambia desde Calidad. Los pesos pueden venir en cualquier escala
+    (por ejemplo, porcentajes): se reparten para que sumen 1. La validez no puede quedar en cero (sin ella entra cualquier dato)."""
+    minimo_aceptar: int = Field(ge=50, le=100)
+    minimo_revisar: int = Field(ge=0, le=99)
+    pesos: dict[str, float]
+
+    @field_validator("pesos")
+    @classmethod
+    def seis_pesos(cls, valor):
+        esperadas = {"completitud", "validez", "exactitud", "consistencia", "unicidad", "oportunidad"}
+        if set(valor) != esperadas:
+            raise ValueError("faltan pesos o sobran: deben ser los de las seis dimensiones")
+        if any(not (0 <= v <= 100) for v in valor.values()):
+            raise ValueError("cada peso va de 0 a 100")
+        if sum(valor.values()) <= 0:
+            raise ValueError("al menos una dimensión tiene que pesar algo")
+        return valor
+
+    @model_validator(mode="after")
+    def umbrales_en_orden(self):
+        if self.minimo_revisar >= self.minimo_aceptar:
+            raise ValueError("el puntaje para revisión tiene que ser menor que el de aceptar")
+        return self
+
+    def pesos_normalizados(self):
+        total = sum(self.pesos.values())
+        nombres = list(self.pesos)
+        salida = {d: round(self.pesos[d] / total, 4) for d in nombres}
+        # el redondeo puede dejar 0,9999: la diferencia va a la dimension con mas peso
+        mayor = max(nombres, key=lambda d: salida[d])
+        salida[mayor] = round(salida[mayor] + 1 - sum(salida.values()), 4)
+        return salida

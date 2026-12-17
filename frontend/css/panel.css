@@ -338,3 +338,20 @@ td small.referencia { display: block; color: var(--texto-suave); }
 .plegable > summary { cursor: pointer; padding: 10px 2px; font-weight: 700; font-size: .95rem; }
 .plegable[open] > summary { margin-bottom: 6px; }
 @media print { .panel .barra { display: none; } }
+
+/* ---- 6.6: umbrales de calidad a la vista y ajustables ---- */
+.escala-calidad { margin: 4px 0 14px; }
+.escala-calidad .tramos { display: flex; height: 34px; border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 1px var(--borde); }
+.escala-calidad .tramo { display: grid; place-items: center; min-width: 0; font-size: .78rem; font-weight: 700; color: #fff; overflow: hidden; white-space: nowrap; }
+.escala-calidad .t-descartar { background: var(--rojo); } .escala-calidad .t-revisar { background: var(--naranja); color: #1a2229; } .escala-calidad .t-aceptar { background: var(--verde); color: #1a2229; }
+.escala-calidad .marcas { position: relative; display: flex; justify-content: space-between; height: 20px; margin-top: 4px; font-size: .76rem; color: var(--texto-suave); font-variant-numeric: tabular-nums; }
+.escala-calidad .marca-umbral { position: absolute; top: 0; transform: translateX(-50%); font-weight: 700; color: var(--texto); }
+.umbrales { display: grid; gap: 14px; margin: 6px 0 4px; }
+@media (min-width: 900px) { .umbrales { grid-template-columns: 1fr 1fr; column-gap: 28px; } }
+.umbral { display: grid; grid-template-columns: minmax(0, 1fr) 3.6rem; grid-template-rows: auto auto; column-gap: 10px; align-items: center; }
+.umbral > span { grid-column: 1 / -1; display: grid; } .umbral > span small { color: var(--texto-suave); font-size: .8rem; }
+.umbral input[type="range"] { accent-color: var(--senal); width: 100%; min-height: 32px; padding: 0; background: none; box-shadow: none; }
+.umbral output { text-align: right; font-weight: 700; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.umbral.peso output { font-size: .8rem; font-weight: 600; color: var(--texto-suave); grid-column: 1 / -1; text-align: left; }
+.nota-cambiada { color: var(--texto-suave); }
+.acciones-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 12px; }
