@@ -42,7 +42,9 @@ export function graficoDias(contenedor, porDia) {
     grafico.append(columna);
   });
   const eje = el("div", "dias-eje");
-  eje.append(el("span", "", corto(dias[0])), el("span", "", corto(dias[Math.floor(dias.length / 2)])), el("span", "", corto(dias[dias.length - 1])));
+  // con uno o dos días de datos, cada fecha una sola vez
+  for (const i of [...new Set([0, Math.floor((dias.length - 1) / 2), dias.length - 1])]) eje.append(el("span", "", corto(dias[i])));
+  if (dias.length === 1) eje.classList.add("un-dia");
   contenedor.replaceChildren(el("p", "resumen-grafico", resumen), grafico, eje);
 }
 
@@ -96,7 +98,7 @@ export function graficoAnillo(contenedor, datos, nombres = {}, etiquetaCentro = 
 }
 
 // Columnas con etiquetas fijas (horas del dia, dias de la semana)
-export function graficoColumnas(contenedor, etiquetas, valores, descripcion) {
+export function graficoColumnas(contenedor, etiquetas, valores, descripcion, unidad = "") {
   const total = valores.reduce((a, b) => a + b, 0);
   if (!total) { contenedor.replaceChildren(el("p", "vacio", "Sin datos todavía.")); return; }
   const maximo = Math.max(1, ...valores);
@@ -112,5 +114,5 @@ export function graficoColumnas(contenedor, etiquetas, valores, descripcion) {
     col.append(barra, el("span", "", etiquetas[i]));
     grafico.append(col);
   });
-  contenedor.replaceChildren(el("p", "resumen-grafico", "Pico: " + etiquetas[pico] + " (" + num(maximo) + ")"), grafico);
+  contenedor.replaceChildren(el("p", "resumen-grafico", "Pico: " + etiquetas[pico] + unidad + " (" + num(maximo) + ")"), grafico);
 }

@@ -7,15 +7,21 @@ import { $, aviso, confirmar, el, icono, selectorTema } from "./interfaz.js";
 // numero de reporte como placa de calle (la misma marca que en el panel)
 const placa = (id) => el("span", { class: "placa", text: "#" + id, "aria-label": "Reporte número " + id });
 
-// Para la persona que reporta se muestra UN solo estado, en palabras simples: primero si el reporte se pudo usar y despues
-// en que va su atencion. (El detalle de calidad es para el equipo.)
+// Para la persona que reporta se muestra UN solo estado y con los mismos nombres que en el panel y en «Ciudad»: Recibido,
+// En atención, Resuelto o No procede. (El detalle de calidad es para el equipo.)
 const NOMBRES_ATENCION = { nuevo: "Recibido", en_atencion: "En atención", resuelto: "Resuelto", no_procede: "No procede" };
 function estadoParaPersona(f) {
-  if (f.estado === "descartado") return { clase: "p-descartado", texto: "No se pudo usar" };
-  if (f.estado === "en_revision") return { clase: "p-en_revision", texto: "En revisión" };
+  if (f.repetido) return { clase: "p-recibido", texto: "Repetido" };          // ni bueno ni malo: ya estaba contado
+  if (f.estado === "descartado") return { clase: "a-no_procede", texto: "No procede" };
   const atencion = f.atencion || "nuevo";
   // para quien reporta, "recibido" es neutro (el amarillo de "nuevo" es para el operador: le dice que falta atenderlo)
   return { clase: atencion === "nuevo" ? "p-recibido" : "a-" + atencion, texto: NOMBRES_ATENCION[atencion] || "Recibido" };
+}
+const textoDeRepetido = (f) => (f.problema && f.problema_propio ? "Lo contamos en tu reporte #" + f.problema : "Ya habías reportado este problema");
+// debajo del tipo, en la lista: si el reporte se sumó a otro, eso es lo primero que hay que saber
+function relacion(f) {
+  if (f.repetido) return textoDeRepetido(f);
+  return f.confirma && f.estado !== "descartado" ? "Apoyo al #" + f.problema : "";
 }
 const PREGUNTAS = [
   "Me resultó fácil enviar un reporte.",
@@ -35,7 +41,7 @@ function hace(iso) {
 
 function fechaCompleta(iso) {
   if (!iso) return "";
-  return new Date(iso).toLocaleString("es-EC", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).replace(".", "");
+  return new Date(iso).toLocaleString("es-EC", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).replace(/\./g, "");
 }
 
 // Mapa quieto con el punto del reporte (sin arrastrar: solo para recordar donde fue)
@@ -56,7 +62,10 @@ export function iniciarParticipante(ctx) {
   const cabecera = () => ({ headers: { "x-token-participante": ctx.token() } });
 
   // ---------- Mis reportes ----------
+  let filas = [];
+  let pedidoLista = 0;
   async function cargarMisReportes() {
+    const mio = ++pedidoLista;
     const raiz = $("vista-mis");
     raiz.replaceChildren(el("div", { class: "encabezado-vista" }, el("h2", { text: "Mis reportes" }),
       el("button", { type: "button", class: "boton-icono", "aria-label": "Actualizar", onclick: cargarMisReportes }, icono("refrescar"))), el("div", { class: "lista", id: "mis-lista" }));
@@ -64,7 +73,8 @@ export function iniciarParticipante(ctx) {
     const pendientes = ctx.pendientes();
     if (pendientes) lista.append(el("div", { class: "alerta aviso" }, icono("reloj"), el("p", { text: pendientes + (pendientes === 1 ? " reporte espera" : " reportes esperan") + " internet para enviarse. Se mandan solos." })));
     try {
-      const filas = await pedir("/mis-reportes?participante_id=" + encodeURIComponent(ctx.codigo()), cabecera());
+      filas = await pedir("/mis-reportes?participante_id=" + encodeURIComponent(ctx.codigo()), cabecera());
+      if (mio !== pedidoLista) return;                       // se volvió a pedir la lista: esta respuesta ya no va
       if (!filas.length) {
         lista.append(el("div", { class: "vacio-grande" }, icono("lista"), el("strong", { text: "Aún no tienes reportes" }), el("span", { text: "Cuando envíes uno, aquí ves cómo le fue." }),
           el("button", { type: "button", class: "boton boton-primario", text: "Hacer mi primer reporte", onclick: () => ctx.irA("reportar") })));
@@ -75,10 +85,11 @@ export function iniciarParticipante(ctx) {
         const resumen = f.descripcion ? "«" + f.descripcion + "»" : hace(f.recibido_en) + (f.fotos ? ", " + f.fotos + (f.fotos === 1 ? " foto" : " fotos") : "");
         lista.append(el("button", { type: "button", class: "fila-reporte abrible", "aria-haspopup": "dialog", onclick: () => abrirReporte(f) },
           el("span", { class: "ico-cat c-" + f.categoria }, icono(f.categoria)),
-          el("span", { class: "fila-texto" }, el("strong", {}, c ? c.nombre : f.categoria, placa(f.id)), el("small", { text: resumen })),
+          el("span", { class: "fila-texto" }, el("strong", {}, c ? c.nombre : f.categoria, placa(f.id)), relacion(f) ? el("small", { class: "confirmado", text: relacion(f) }) : null, el("small", { text: resumen })),
           (() => { const e = estadoParaPersona(f); return el("span", { class: "pildora " + e.clase }, el("i"), e.texto); })()));
       }
     } catch (e) {
+      if (mio !== pedidoLista) return;
       const sinLlave = e.estado === 403;      // codigo de antes de la llave secreta: se activa con el siguiente reporte
       lista.append(el("div", { class: "alerta " + (sinLlave ? "aviso" : "error") }, icono("alerta"), el("p", { text: sinLlave
         ? "Aún no hay reportes protegidos en este celular. Envía uno nuevo y aquí verás cómo le va."
@@ -111,13 +122,17 @@ export function iniciarParticipante(ctx) {
   function lineaDeTiempo(f) {
     const pasos = [];
     pasos.push({ hecho: true, titulo: "Recibido", detalle: fechaCompleta(f.recibido_en) });
+    if (f.repetido) {
+      pasos.push({ hecho: true, titulo: "Repetido", detalle: textoDeRepetido(f) });
+      return pasos;
+    }
     if (f.estado === "descartado") {
-      pasos.push({ hecho: true, titulo: "No se pudo usar", detalle: "" });
+      pasos.push({ hecho: true, titulo: "No procede", detalle: "" });
       return pasos;
     }
     const a = f.atencion || "nuevo";
     const cuando = f.atencion_actualizada_en ? fechaCompleta(f.atencion_actualizada_en) : "";
-    pasos.push({ hecho: a !== "nuevo", titulo: "En proceso", detalle: a === "en_atencion" ? "El Municipio lo está atendiendo. " + cuando : "" });
+    pasos.push({ hecho: a !== "nuevo", titulo: "En atención", detalle: a === "en_atencion" ? "El Municipio lo está atendiendo. " + cuando : "" });
     if (a === "no_procede") pasos.push({ hecho: true, titulo: "No procede", detalle: cuando });
     else pasos.push({ hecho: a === "resuelto", titulo: "Resuelto", detalle: a === "resuelto" ? cuando : "", foto: a === "resuelto" && f.foto_solucion });
     return pasos;
@@ -150,11 +165,25 @@ export function iniciarParticipante(ctx) {
         el("h3", { text: "Cómo va" }),
         el("ol", { class: "linea-tiempo" }, ...lineaDeTiempo(f).map((p) => el("li", { class: p.hecho ? "hecho" : "" },
           el("div", {}, el("strong", { text: p.titulo }), p.detalle ? el("small", { text: p.detalle }) : null, p.foto ? fotoDeSolucion(f) : null)))),
+        f.confirma && !f.repetido && f.estado !== "descartado" ? el("div", { class: "alerta ok" }, icono("check"), el("p", { text: "Sumaste tu apoyo al reporte #" + f.problema + "." +
+          (f.otras_personas ? " Ya lo apoyan " + (f.otras_personas + 1) + " personas." : "") })) : null,
         f.otras_personas > 0 && !f.confirma ? el("div", { class: "alerta ok" }, icono("check"), el("p", { text: (f.otras_personas === 1 ? "Otra persona también lo reportó." : "Otras " + f.otras_personas + " personas también lo reportaron.") + " Eso ayuda a que se atienda antes." })) : null,
-        f.consejos.length ? el("div", { class: "alerta" }, icono("alerta"), el("p", { text: f.consejos.join(" ") })) : null),
-      el("div", { class: "hoja-acciones" }, el("button", { type: "button", class: "boton boton-primario", text: "Cerrar", onclick: () => hoja.close() }))));
+        consejos(f).length ? el("div", { class: "alerta" }, icono("info"), el("p", { text: consejos(f).join(" ") })) : null),
+      el("div", { class: "hoja-acciones" }, f.repetido && f.problema_propio && filas.some((x) => x.id === f.problema)
+        ? el("button", { type: "button", class: "boton boton-secundario boton-ancho", text: "Ver el #" + f.problema, onclick: () => { hoja.close(); abrirPorNumero(f.problema); } }) : null, el("button", { type: "button", class: "boton boton-primario", text: "Cerrar", onclick: () => hoja.close() }))));
     hoja.onclick = (ev) => { if (ev.target === hoja) hoja.close(); };
     hoja.showModal();
+  }
+
+  // lo que ya dicen los avisos de apoyo y repetido no se dice dos veces
+  function consejos(f) {
+    return f.consejos.filter((t) => !(f.confirma || f.repetido) || !/ya lo había(s)? reportado|contamos solo uno|lo habías enviado|habías enviado/i.test(t));
+  }
+
+  // desde «Ya reportaste esto»: abre ese reporte (si la lista no llegó, la pestaña ya dice por qué)
+  function abrirPorNumero(id) {
+    const f = filas.find((x) => x.id === id);
+    if (f) abrirReporte(f);
   }
 
   // ---------- Ayuda ----------
@@ -178,10 +207,15 @@ export function iniciarParticipante(ctx) {
       return el("div", { class: "pregunta" }, el("strong", { text: texto }), el("div", { class: "opciones-escala" }, ...botones),
         el("div", { class: "extremos" }, el("span", { text: "Nada de acuerdo" }), el("span", { text: "Muy de acuerdo" })));
     });
+    const m = ctx.config().municipio || {}, fotos = ctx.config().captura.max_fotos ?? 5;
+    const telefono = (m.telefono_emergencias || "").replace(/[^0-9+*#]/g, "");
     $("vista-ayuda").replaceChildren(
       el("div", { class: "encabezado-vista" }, el("h2", { text: "Ayuda" })),
+      ...(telefono || m.contacto ? [el("section", { class: "tarjeta" },
+        telefono ? el("p", {}, "¿Hay peligro ahora mismo (cables caídos, un accidente)? No esperes al reporte: llama al ", el("a", { href: "tel:" + telefono, text: m.telefono_emergencias }), ".") : null,
+        m.contacto ? el("p", { class: "paso-ayuda", text: "Contacto del Municipio: " + m.contacto }) : null)] : []),
       el("section", { class: "tarjeta" }, el("h2", { text: "Cómo se reporta" }),
-        el("ol", { class: "pasos-ayuda" }, el("li", { text: "Elige qué problema ves. Si quieres, agrega hasta 5 fotos (tómalas en el momento o elígelas de tu galería) o cuéntalo con tus palabras." }),
+        el("ol", { class: "pasos-ayuda" }, el("li", { text: "Elige qué problema ves. Si quieres, " + (fotos ? "agrega " + (fotos === 1 ? "una foto (tómala en el momento o elígela de tu galería)" : "hasta " + fotos + " fotos (tómalas en el momento o elígelas de tu galería)") + " o " : "") + "cuéntalo con tus palabras." }),
           el("li", { text: "La app busca tu ubicación sola desde que eliges el problema (el permiso se pide una vez, al empezar). Cuando el círculo se pone verde puedes seguir; si el pin no queda justo, mueve el mapa." }),
           el("li", { text: "Revisa y envía. Si no hay internet, se guarda y se manda solo después." }),
           el("li", { text: "En «Mis reportes» ves si lo recibieron, si lo están atendiendo o si ya se resolvió. Toca uno para ver lo que enviaste: tu texto, tus fotos y el lugar en el mapa." }))),
@@ -200,7 +234,7 @@ export function iniciarParticipante(ctx) {
           el("li", { text: "Qué se guarda: tipo de problema, descripción, la referencia que escribas, ubicación y su precisión, la calle aproximada, fecha y hora, tipo de celular, cómo te movías (velocidad), si moviste el pin, cuánto tardaste en reportar, hasta 5 fotos (si las agregas) y un código al azar." }),
           el("li", { text: "Qué NO se guarda: tu nombre, correo, teléfono ni cédula. La ubicación solo se toma mientras haces un reporte, nunca en segundo plano ni con la app cerrada. Una cookie técnica recuerda tu código en este navegador; no hay cookies de publicidad." }),
           el("li", { text: "Quién lo ve: el personal autorizado del Municipio (para atender el problema) y el equipo técnico que mantiene la plataforma, cada uno con su propia cuenta. Nadie ve tu código. Pueden reportar personas de 18 años o más." }),
-          el("li", { text: "Puedes borrar tus datos cuando quieras: se borran tus reportes, fotos y respuestas." })),
+          el("li", { text: "Cuando quieras, con «Borrar mis reportes y retirarme» se borran tus reportes, fotos y respuestas." })),
         el("p", { class: "paso-ayuda nota" }, "Tu código: ", el("span", { class: "codigo", text: ctx.codigo() })),
         recuperacion(),
         el("button", { type: "button", class: "boton boton-peligro boton-ancho", style: "margin-top:12px", text: "Borrar mis reportes y retirarme", onclick: retirarme })),
@@ -235,7 +269,7 @@ export function iniciarParticipante(ctx) {
   }
 
   async function retirarme() {
-    if (!await confirmar({ titulo: "¿Borrar tus datos?", texto: "Se borran todos tus reportes, fotos y respuestas. No se puede deshacer.", boton: "Sí, borrar todo", peligro: true })) return;
+    if (!await confirmar({ titulo: "¿Borrar mis reportes y retirarme?", texto: "Se borran todos tus reportes, fotos y respuestas. No se puede deshacer.", boton: "Sí, borrar todo", peligro: true })) return;
     try {
       const r = await pedir("/mis-datos/" + encodeURIComponent(ctx.codigo()), { method: "DELETE", ...cabecera() });
       ctx.olvidarCodigo();
@@ -244,5 +278,5 @@ export function iniciarParticipante(ctx) {
     } catch (e) { aviso(e.message || "No se pudo borrar. Intenta de nuevo.", "error"); }
   }
 
-  return { cargarMisReportes, pintarAyuda };
+  return { abrirPorNumero, cargarMisReportes, pintarAyuda };
 }

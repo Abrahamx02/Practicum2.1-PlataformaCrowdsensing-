@@ -1,5 +1,6 @@
 // Panel del equipo: entrada con usuario y contraseña, cambio de la clave temporal, menu segun el rol y navegacion.
-import { botonTema } from "../js/interfaz.js";
+import { botonTema, selectorTema } from "../js/interfaz.js";
+import { anotar, iniciarNavegacion, terminarNavegacion } from "../js/navegacion.js";
 import { pedir } from "../js/api.js";
 import { iniciarTeclado } from "../js/teclado.js";
 import { pintarCuentas, pintarDatos, pintarParticipantes, pintarSistema, pintarZonas } from "./administracion.js";
@@ -29,7 +30,7 @@ function pintarMapa() {
   if (!mapa) {
     mapa = crearMapa({ modo: estado.perfil.rol === "operador" ? "atencion" : "calidad", alAbrir: abrirHoja });
   }
-  const filtros = estado.perfil.rol === "operador" ? ["periodo", "zona", "hora", "categoria", "atencion", "prioridad"] : ["periodo", "zona", "hora", "categoria", "estado"];
+  const filtros = estado.perfil.rol === "operador" ? ["periodo", "zona", "hora", "categoria", "estado", "atencion", "prioridad"] : ["periodo", "zona", "hora", "categoria", "estado"];
   raiz.replaceChildren(encabezado("Mapa"), barraDeFiltros(filtros), mapa.elemento);
   requestAnimationFrame(() => mapa.mostrar());
 }
@@ -49,17 +50,20 @@ ganchos.filtrar = (cambios) => {
   irA(estado.perfil.rol === "operador" ? "bandeja" : "reportes");
 };
 
+ganchos.irA = (vista) => irA(vista);
+
 const PINTAR = { tablero: pintarTablero, mapa: pintarMapa, reportes: pintarReportes, calidad: pintarCalidad, exportar: pintarExportar,
   bandeja: pintarBandeja, informe: pintarInforme, cuentas: pintarCuentas, zonas: pintarZonas, participantes: pintarParticipantes, datos: pintarDatos, sistema: pintarSistema };
 
-export function irA(vista) {
+export function irA(vista, nueva = true) {
+  if (!estado.perfil) return;
   if (!vistas().some(([id]) => id === vista)) vista = vistas()[0][0];
   actual = vista;
   document.querySelectorAll("#contenido-panel > .vista").forEach((v) => { v.hidden = v.id !== "vista-" + vista; });
   document.querySelectorAll("#nav button[data-vista]").forEach((b) => (b.dataset.vista === vista ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
   if (mapa && vista !== "mapa") mapa.ocultar();
   PINTAR[vista]();
-  if (location.hash !== "#" + vista) history.replaceState(null, "", "#" + vista);
+  if (nueva) anotar({ vista });                 // la flecha «atrás» del navegador vuelve a la pestaña anterior
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -74,14 +78,38 @@ function dibujarNavegacion() {
     el("button", { type: "button", "data-vista": id, onclick: () => irA(id) }, icono(ico), el("span", { text: nombre })))));
 }
 
+// quién es: el nombre, o el usuario si la cuenta no tiene nombre (o si le pusieron el del rol)
+const quienEs = (perfil) => (perfil.nombre && perfil.nombre !== NOMBRE_ROL[perfil.rol] ? perfil.nombre : perfil.usuario);
+
 function dibujarBarra() {
   const perfil = estado.perfil;
-  const cuenta = el("button", { type: "button", class: "chip-cuenta", "aria-label": "Mi cuenta: " + perfil.usuario, onclick: abrirMiCuenta },
-    icono("llave"), el("span", { text: perfil.nombre || perfil.usuario }), el("small", { text: NOMBRE_ROL[perfil.rol] }));
-  $("acciones").replaceChildren(cuenta, botonTema(),
-    el("button", { type: "button", class: "boton-icono", "aria-label": "Actualizar", title: "Actualizar", onclick: () => irA(actual) }, icono("refrescar")),
-    el("button", { type: "button", class: "boton-barra", title: "Cerrar sesión", onclick: cerrarSesion }, icono("salir"), el("span", { text: "Salir" })));
+  const cuenta = el("button", { type: "button", class: "chip-cuenta solo-ancho", title: "Mi cuenta y contraseña", onclick: abrirMiCuenta },
+    icono("llave"), el("span", { text: quienEs(perfil) }), el("small", { text: NOMBRE_ROL[perfil.rol] }));
+  const tema = botonTema();
+  tema.classList.add("solo-ancho");
+  $("acciones").replaceChildren(cuenta, tema,
+    el("button", { type: "button", class: "boton-barra solo-ancho", title: "Volver a pedir los datos", onclick: actualizar }, icono("refrescar"), el("span", { text: "Actualizar" })),
+    el("button", { type: "button", class: "boton-barra solo-ancho", title: "Cerrar sesión", onclick: cerrarSesion }, icono("salir"), el("span", { text: "Salir" })),
+    // en el celular no caben cuatro botones con texto: van en un menú, cada uno con su nombre
+    el("button", { type: "button", class: "boton-barra solo-celular", "aria-haspopup": "dialog", onclick: abrirMenu }, icono("lista"), el("span", { text: "Menú" })));
   $("acciones").hidden = false;
+}
+
+// vuelve a pedir los datos y también los permisos y ajustes (el administrador pudo cambiarlos mientras tanto)
+async function actualizar() {
+  try { const perfil = await api("/auth/yo"); if (!estado.perfil) return; estado.perfil = perfil; await cargarBase(); irA(actual, false); }
+  catch (e) { if (estado.perfil) aviso(e.message, "error"); }
+}
+
+function abrirMenu() {
+  const menu = $("dialogo"), perfil = estado.perfil;
+  const opcion = (dibujo, texto, accion) => el("button", { type: "button", class: "opcion-menu", onclick: () => { menu.close(); accion(); } }, icono(dibujo), texto);
+  menu.replaceChildren(el("div", { class: "dialogo-caja menu-cuenta" }, el("h2", { text: quienEs(perfil) }), el("p", { class: "paso-ayuda", text: NOMBRE_ROL[perfil.rol] }),
+    opcion("refrescar", "Actualizar los datos", actualizar),
+    opcion("llave", "Cambiar mi contraseña", abrirMiCuenta),
+    el("div", { class: "menu-tema" }, el("span", { text: "Apariencia" }), selectorTema()),
+    opcion("salir", "Cerrar sesión", cerrarSesion)));
+  menu.showModal();
 }
 
 // ---------- pantallas de acceso ----------
@@ -91,7 +119,11 @@ function mostrar(id) {
 
 function mostrarAcceso(mensaje) {
   limpiarDatos();
-  mapa = null;
+  mapa = null; listaVisual = null; actual = "";
+  // Sin sesión no queda nada que ver: ni ventanas abiertas, ni datos en la página, ni pantallas a las que volver con «atrás»
+  terminarNavegacion(location.pathname);
+  document.querySelectorAll("dialog[open]").forEach((d) => d.close());
+  document.querySelectorAll("#contenido-panel > .vista, #nav, #hoja, #dialogo, #cambio-clave").forEach((v) => v.replaceChildren());
   $("acciones").hidden = true;
   mostrar("acceso");
   $("clave").value = "";
@@ -102,18 +134,28 @@ function mostrarAcceso(mensaje) {
 
 function formularioDeClave(contenedor, { titulo, texto, alTerminar, cancelable }) {
   const actualC = el("input", { type: "password", autocomplete: "current-password", placeholder: "Contraseña actual (o la temporal)", "aria-label": "Contraseña actual", required: true });
-  const nueva = el("input", { type: "password", autocomplete: "new-password", placeholder: "Contraseña nueva (12 caracteres o más)", "aria-label": "Contraseña nueva", minlength: "12", required: true });
+  const minimo = (estado.perfil && estado.perfil.clave_minima) || 12;
+  const nueva = el("input", { type: "password", autocomplete: "new-password", placeholder: "Contraseña nueva (" + minimo + " caracteres o más)", "aria-label": "Contraseña nueva", "aria-describedby": "largo-clave", maxlength: "128", required: true });
+  const largo = el("p", { class: "paso-ayuda nota largo-clave", id: "largo-clave", "aria-live": "polite" });
+  const medir = () => {
+    const faltan = minimo - nueva.value.length;
+    largo.textContent = !nueva.value ? "Mínimo " + minimo + " caracteres." : faltan > 0 ? (faltan === 1 ? "Falta 1 carácter" : "Faltan " + faltan + " caracteres") + " (mínimo " + minimo + ")."
+      : repetir.value && repetir.value !== nueva.value ? "El largo está bien, pero las dos no coinciden." : "El largo está bien.";
+    largo.classList.toggle("bien", faltan <= 0 && (!repetir.value || repetir.value === nueva.value));
+  };
   const repetir = el("input", { type: "password", autocomplete: "new-password", placeholder: "Repite la contraseña nueva", "aria-label": "Repite la contraseña nueva", required: true });
+  nueva.addEventListener("input", medir); repetir.addEventListener("input", medir); medir();
   const mensaje = el("div", { class: "alerta error", role: "alert", hidden: true }, icono("alerta"), el("p"));
   const guardar = el("button", { type: "submit", class: "boton boton-primario boton-ancho", text: "Guardar contraseña" });
   const fallo = (t) => { mensaje.hidden = false; mensaje.lastChild.textContent = t; };
   const form = el("form", { class: "form-clave", onsubmit: (e) => { e.preventDefault(); mensaje.hidden = true;
+    if (nueva.value.length < minimo) { fallo("La contraseña nueva es muy corta: necesita " + minimo + " caracteres o más."); nueva.focus(); return; }
     if (nueva.value !== repetir.value) { fallo("Las dos contraseñas nuevas no coinciden."); return; }
     conCarga(guardar, async () => {
       try { await enviarJson("/auth/clave", "POST", { actual: actualC.value, nueva: nueva.value }); alTerminar(); }
       catch (err) { fallo(err.message); }
     }); } },
-    actualC, nueva, repetir,
+    actualC, nueva, largo, repetir,
     el("p", { class: "paso-ayuda nota", text: "Consejo: usa una frase fácil de recordar para ti y difícil de adivinar, como «la-tortuga-de-Vilcabamba-come-mango». No la reutilices en otros sitios." }),
     mensaje, guardar,
     cancelable ? el("button", { type: "button", class: "boton boton-texto boton-ancho", text: "Cancelar", onclick: () => $("dialogo").close() }) : null);
@@ -173,7 +215,7 @@ async function entrar(perfil) {
   estado.perfil = perfil;
   if (perfil.debe_cambiar_clave) {
     mostrar("cambio-clave");
-    formularioDeClave($("cambio-clave"), { titulo: "Elige tu contraseña", texto: "Hola " + (perfil.nombre || perfil.usuario) + ". Estás usando una clave temporal: elige una tuya para continuar.",
+    formularioDeClave($("cambio-clave"), { titulo: "Elige tu contraseña", texto: "Hola, " + quienEs(perfil) + ". Estás usando una clave temporal: elige una tuya para continuar.",
       alTerminar: async () => { aviso("Listo, contraseña guardada."); entrar(await api("/auth/yo")); } });
     return;
   }
@@ -182,12 +224,13 @@ async function entrar(perfil) {
   botonCelulares().then((b) => { if (b) $("acciones").prepend(b); });
   dibujarNavegacion();
   mostrar("app");
-  irA(location.hash.slice(1));
+  const pedida = location.hash.slice(1), vista = vistas().some(([id]) => id === pedida) ? pedida : vistas()[0][0];
+  iniciarNavegacion({ vista }, (e) => { irA(e.vista, false); return { vista: actual }; }, (e) => "#" + e.vista);
+  irA(vista, false);
 }
 
 async function cerrarSesion() {
   try { await api("/auth/salir", { method: "POST" }); } catch (e) { /* si ya vencio, da igual */ }
-  history.replaceState(null, "", location.pathname);
   mostrarAcceso();
 }
 
@@ -208,7 +251,13 @@ $("formulario-acceso").addEventListener("submit", (e) => {
 });
 
 document.addEventListener("mcs-sesion-vencida", () => mostrarAcceso("Tu sesión venció o se cerró. Entra de nuevo."));
-window.addEventListener("hashchange", () => { if (estado.perfil && !$("app").hidden) irA(location.hash.slice(1)); });
+// si alguien escribe #mapa en la dirección a mano (la flecha «atrás» ya la atiende navegacion.js)
+window.addEventListener("hashchange", () => { const v = location.hash.slice(1); if (estado.perfil && !$("app").hidden && v !== actual) irA(v); });
+// Sin sesión, las pantallas anteriores no llevan a ningún lado: se queda en la entrada y la dirección lo dice
+window.addEventListener("popstate", () => { if (!estado.perfil && location.hash) history.replaceState(null, "", location.pathname); });
+// Al volver con «atrás» desde otra página, algunos navegadores muestran el panel tal como quedó, sin preguntar al servidor.
+// Se recarga: si la sesión ya se cerró, aparece la entrada y no los datos.
+window.addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
 // si la persona no hace nada por mucho tiempo, el servidor cierra la sesion; el panel lo nota al siguiente pedido
 iniciarTeclado();
 

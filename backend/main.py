@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.gzip import GZipMiddleware
 
-from backend import ajustes, base, cuentas, repositorio
+from backend import ajustes, area, base, cuentas, repositorio
 from backend.config import CONFIG, HABILITAR_DOCS, MIGRAR_AL_INICIAR, RAIZ
 from backend.errores import instalar_errores
 from backend.registro import configurar_registro, instalar_middleware, registro
@@ -20,7 +20,7 @@ from backend.rutas_operador import router as rutas_operador
 from backend.rutas_publicas import router as rutas_publicas
 
 DESCRIPCION = """
-API del prototipo de **Mobile Crowdsensing** para analítica urbana en Loja.
+API de **Urbánica**, la plataforma de reportes urbanos de Loja (Mobile Crowdsensing).
 
 - **Participante** (app): sin cuenta; se identifica con la llave secreta de su celular (`token_participante` / `X-Token-Participante`).
 - **Equipo**: cuenta con usuario y contraseña (`POST /api/v1/auth/ingresar`). La sesión viaja en una cookie HttpOnly;
@@ -43,6 +43,7 @@ def _al_encender():
             ajustes.cargar(con)                     # los umbrales que el administrador cambio desde el panel
     except Exception as error:
         registro.warning("No se pudieron leer los ajustes guardados: %s", str(error).splitlines()[0][:150])
+    area.contorno()                                 # queda en memoria: la primera persona que abra la app no lo espera
     try:
         with base.conexion() as con:
             for usuario, resultado in cuentas.aplicar_recuperaciones(con):   # las pendientes, y vence las viejas

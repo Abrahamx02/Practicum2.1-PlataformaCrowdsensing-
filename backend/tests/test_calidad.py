@@ -72,7 +72,8 @@ def test_un_problema_resuelto_no_recibe_reportes_nuevos(anonimo, visual, operado
     assert leer(visual, despues)["principal_id"] is None     # volvio a fallar: es un problema nuevo
 
 
-def test_tres_confirmaciones_suben_la_prioridad(anonimo, visual):
+def test_tres_confirmaciones_suben_la_prioridad(anonimo, visual, monkeypatch):
+    monkeypatch.setitem(repositorio.AGRUPAR, "prioridad_alta_desde_confirmaciones", 3)
     primero = enviar(anonimo, lat=-4.0030, lon=-79.2010, categoria="basura", fecha_dispositivo=(ahora() - timedelta(hours=2)).isoformat())
     for n in range(3):
         enviar(anonimo, lat=-4.0030 + 0.00003 * n, lon=-79.2010, categoria="basura", participante_id=PREFIJO + "vecino" + str(n),
@@ -146,7 +147,9 @@ def test_la_gravedad_se_guarda_pero_no_decide_la_prioridad(anonimo, visual):
     assert fila["duracion_s"] == 41 and fila["canal"] == "pwa" and fila["version_app"] == "5.2.0" and fila["ajuste_m"] == 6.5
 
 
-def test_la_prioridad_sube_cuando_se_concentran_reportes_en_la_zona(anonimo, visual, operador):
+def test_la_prioridad_sube_cuando_se_concentran_reportes_en_la_zona(anonimo, visual, operador, monkeypatch):
+    monkeypatch.setitem(repositorio.PRIORIDAD, "media_desde", 3)
+    monkeypatch.setitem(repositorio.PRIORIDAD, "alta_desde", 6)
     # seis problemas distintos (tipos distintos, personas distintas) a menos de 150 m entre si
     tipos = ["bache", "basura", "agua", "veredas", "transito", "luminaria_danada"]
     ids = []
@@ -179,20 +182,9 @@ def test_valores_de_contexto_fuera_de_rango_se_rechazan(anonimo):
         assert anonimo.post("/api/v1/reportes", json=reporte(**malo)).status_code == 422, malo
 
 
-def test_la_etapa_cambia_solo_los_umbrales():
-    import copy
-    from backend.config import CONFIG, aplicar_etapa
-    base = copy.deepcopy(CONFIG)
-    despliegue = aplicar_etapa(copy.deepcopy(base), "despliegue")
-    assert despliegue["etapa"] == "despliegue" and despliegue["zona_concurrida"]["minimo"] == 10 and despliegue["zona_concurrida"]["minutos"] == 15
-    assert despliegue["incidencias"]["prioridad_alta_desde_confirmaciones"] == 10
-    assert despliegue["incidencias"]["agrupar_distancia_m"] == base["incidencias"]["agrupar_distancia_m"]   # lo demas se queda
-    assert despliegue["categorias"] == base["categorias"]
-    assert aplicar_etapa(copy.deepcopy(base), "inventada")["etapa"] == "piloto"
-
-
-def test_aviso_de_zona_concurrida_antes_de_enviar(anonimo):
-    # piloto: 3 personas distintas a menos de 50 m (cualquier tipo) ya cuentan como zona concurrida
+def test_aviso_de_zona_concurrida_antes_de_enviar(anonimo, monkeypatch):
+    monkeypatch.setitem(repositorio.ZONA_CONCURRIDA, "minimo", 3)
+    # 3 personas distintas a menos de 50 m (cualquier tipo) ya cuentan como zona concurrida
     for k, tipo in enumerate(["bache", "basura", "agua"]):
         enviar(anonimo, lat=-3.9850 + 0.0001 * k, lon=-79.1990, categoria=tipo, participante_id=PREFIJO + "zona" + str(k))
     r = anonimo.get("/api/v1/reportes/similares", params={"lat": -3.9851, "lon": -79.1990, "categoria": "veredas"}).json()
@@ -201,7 +193,7 @@ def test_aviso_de_zona_concurrida_antes_de_enviar(anonimo):
     assert lejos["zona"]["concurrida"] is False
 
 
-def test_rafaga_de_reportes_sube_a_alta_en_despliegue(anonimo, visual, monkeypatch):
+def test_rafaga_de_reportes_sube_a_alta(anonimo, visual, monkeypatch):
     monkeypatch.setitem(repositorio.ZONA_CONCURRIDA, "subir_a_alta", True)
     monkeypatch.setitem(repositorio.ZONA_CONCURRIDA, "minutos", 15)
     monkeypatch.setitem(repositorio.ZONA_CONCURRIDA, "minimo", 4)

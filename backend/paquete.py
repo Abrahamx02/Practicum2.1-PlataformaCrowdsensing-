@@ -11,11 +11,13 @@ import tempfile
 import zipfile
 from datetime import datetime, timezone
 from xml.sax.saxutils import escape
+from zoneinfo import ZoneInfo
 
 from backend import almacen, calidad, diccionario
 from backend.config import CONFIG
 from backend.repositorio import COLUMNAS_EXPORTAR
 
+HORA_LOJA = ZoneInfo("America/Guayaquil")
 COLUMNAS_CSV = COLUMNAS_EXPORTAR + ["p_" + d for d in calidad.DIMENSIONES]
 TEXTOS_LIBRES = ("participante", "descripcion", "motivo_calidad", "zona", "direccion", "referencia")
 
@@ -27,8 +29,9 @@ def neutralizar(valor):
     return valor
 
 
-def _fila_csv(original):
+def _fila_csv(original, para_excel=False):
     fila = dict(original)
+    fila["fecha_loja"] = fila["fecha_dispositivo"].astimezone(HORA_LOJA).strftime("%Y-%m-%d %H:%M") if fila.get("fecha_dispositivo") else ""
     dimensiones = fila.pop("dimensiones_calidad", None) or {}
     for d in calidad.DIMENSIONES:
         fila["p_" + d] = dimensiones.get(d)
@@ -37,18 +40,22 @@ def _fila_csv(original):
     for campo, valor in fila.items():
         if isinstance(valor, datetime):
             fila[campo] = valor.isoformat()
+        elif isinstance(valor, bool):
+            fila[campo] = "verdadero" if valor else "falso"
+        elif para_excel and isinstance(valor, float):
+            fila[campo] = str(valor).replace(".", ",")          # Excel en espanol lee el punto como separador de miles
     return fila
 
 
-def csv_por_partes(filas, bom=True):
+def csv_por_partes(filas, bom=True, para_excel=False):
     """Generador: va entregando el CSV de a 500 filas."""
     salida = io.StringIO()
-    escritor = csv.DictWriter(salida, fieldnames=COLUMNAS_CSV, extrasaction="ignore")
+    escritor = csv.DictWriter(salida, fieldnames=COLUMNAS_CSV, extrasaction="ignore", delimiter=";" if para_excel else ",")
     if bom:
         salida.write("﻿")                     # para que Excel lea bien las tildes
     escritor.writeheader()
     for i, fila in enumerate(filas, start=1):
-        escritor.writerow(_fila_csv(fila))
+        escritor.writerow(_fila_csv(fila, para_excel))
         if i % 500 == 0:
             yield salida.getvalue()
             salida.seek(0)
@@ -161,7 +168,7 @@ def construir_zip(filas, publico=False, fotos=None):
         cal = CONFIG["calidad"]
         manifiesto = {
             "version": CONFIG["version_api"], "generado_en": ahora.isoformat(), "reportes": n_filas, "reportes_depurados": n_depurados,
-            "zona_del_piloto": CONFIG["zona"], "reglas_de_calidad": {"pesos": cal["pesos"], "minimo_aceptar": cal["minimo_aceptar"],
+            "area_atendida": CONFIG["zona"]["nombre"], "reglas_de_calidad": {"pesos": cal["pesos"], "minimo_aceptar": cal["minimo_aceptar"],
                                                                   "minimo_revisar": cal["minimo_revisar"]},
             "agrupacion_de_repetidos": {k: CONFIG["incidencias"][k] for k in ("agrupar_distancia_m", "agrupar_dias")},
             "archivos": resumen,

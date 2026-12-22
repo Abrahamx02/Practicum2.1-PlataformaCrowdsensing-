@@ -10,7 +10,7 @@ export function crearMapa(opciones = {}) {
     ...opciones,
     contexto: () => ({ config: estado.config, zonas: estado.zonas }),
     // el operador ve un punto por problema (las confirmaciones van dentro); el visualizador ve todos los reportes
-    pedir: (bbox, zoom) => api("/mapa-datos?" + parametros({ bbox, zoom, ...(modo === "atencion" ? { principales: "true" } : {}) }).toString()),
+    pedir: (bbox, zoom) => api("/mapa-datos?" + parametros({ bbox, zoom, ...(modo === "atencion" ? { principales: "true", sin_descartados: "true" } : {}) }).toString()),
     nombres: modo === "atencion" ? NOMBRE_ATENCION : NOMBRE_ESTADO,
     nombreCategoria: (id) => nombreCategoria(estado.config, id),
     colorPorTipo: true,

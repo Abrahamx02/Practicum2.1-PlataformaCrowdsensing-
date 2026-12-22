@@ -5,6 +5,9 @@ discutir lo mismo y para que quien llegue después sepa qué se puede cambiar si
 
 | # | Decisión | Por qué | Qué implica |
 |---|---|---|---|
+| D23 | **Un solo perfil, el de la ciudad**; el área atendida son las zonas (6.7) | El piloto terminó. Dos etapas obligaban a acordarse de cambiarlas, y el rectángulo del piloto descartaba reportes de Carigán y Sucre | Reemplaza a D20. La variable `ETAPA` ya no se usa; los umbrales se afinan en Ajustes |
+| D24 | **Ruta con OSRM a través del servidor** (6.7) | Gratis y sin cuenta, como el resto del mapa; así la persona no sale de la plataforma y su ubicación no llega a terceros junto con su IP | Depende de un servicio comunitario: con mucho uso conviene uno propio. Si falla, línea recta |
+| D25 | **Permisos que el administrador puede quitar, nunca dar** (6.7) | El Municipio decide si el equipo de datos mueve los umbrales, sin que un ajuste pueda subirle el nivel a nadie | `APAGABLES` en `permisos.py`; se revisa en cada pedido |
 | D22 | **Marca propia: Urbánica** (6.0) | Un proyecto que se entrega al Municipio necesita nombre e identidad; «Observatorio Loja» era descriptivo y el logo anterior parecía genérico | Nombre, logo (una «U» que sostiene un punto) y paleta sobria tipo iOS; el `appId` de las apps no cambia para no romper las instalaciones |
 | D21 | **Mapa público de transparencia** (6.0) | El mayor valor para el Municipio y la ciudadanía: ver qué se reporta y si se resuelve, sin cuenta | Solo problemas aceptados, ubicación redondeada a 50 m y sin hora; nada de descripciones, fotos ni participantes |
 | D20 | **Una sola app con etapas piloto/despliegue** (6.0) | Los umbrales buenos para el piloto (pocas personas) no sirven con toda la ciudad, pero no se quieren dos apps | La etapa (variable `ETAPA` o `configuracion.json`) cambia solo los umbrales de «zona concurrida» y prioridad; el resto es igual |

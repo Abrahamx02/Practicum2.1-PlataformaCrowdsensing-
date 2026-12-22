@@ -354,12 +354,12 @@ dialog::backdrop { background: rgba(0, 0, 0, .5); animation: velo .3s both; }
 [data-tema="oscuro"] .mini-atribucion { background: rgba(0,0,0,.55); color: #ddd; }
 
 /* ---- varias fotos (hasta 5) ---- */
-.fotos { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.fotos { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
 .foto-mini { position: relative; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: var(--superficie-2); animation: pop .35s var(--suave); }
 .foto-mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .foto-mini .peso { position: absolute; left: 6px; bottom: 6px; background: var(--vidrio); padding: 1px 7px; border-radius: 999px; font-size: .68rem; }
 .foto-mini .quitar { position: absolute; top: 6px; right: 6px; width: 34px; height: 34px; border: 0; border-radius: 50%; background: var(--vidrio); color: var(--texto); display: grid; place-items: center; cursor: pointer; }
-.foto-agregar { aspect-ratio: 1; min-height: 84px; display: grid; place-content: center; justify-items: center; gap: 4px; border: 2px dashed color-mix(in srgb, var(--acento) 45%, transparent); border-radius: 12px;
+.foto-agregar { aspect-ratio: 1; min-height: 104px; display: grid; place-content: center; justify-items: center; gap: 4px; border: 2px dashed color-mix(in srgb, var(--acento) 45%, transparent); border-radius: 12px;
   background: color-mix(in srgb, var(--acento) 8%, var(--superficie)); color: var(--acento-oscuro); font: inherit; font-weight: 650; font-size: .85rem; cursor: pointer; transition: transform .2s var(--salto); }
 .foto-agregar:active { transform: scale(.95); }
 .foto-agregar .icono { width: 28px; height: 28px; }
@@ -455,7 +455,6 @@ body.teclado-abierto main { padding-bottom: calc(var(--teclado) + 24px); }
 .leyenda-mapa span { color: var(--texto-suave); } .leyenda-mapa i { background: var(--c); }
 .leyenda-mapa .m-aceptar i { --c: var(--verde); } .leyenda-mapa .m-revisar i { --c: var(--naranja); } .leyenda-mapa .m-descartar i { --c: var(--rojo); }
 .capa-zonas { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
-.zona-piloto { fill: none; stroke: var(--acento); stroke-width: 2; stroke-dasharray: 7 6; }
 .zona-forma { fill: color-mix(in srgb, var(--texto) 5%, transparent); stroke: var(--texto-suave); stroke-width: 1.6; stroke-linejoin: round; }
 .zona-nombre { font-size: 12px; font-weight: 700; fill: var(--texto); text-anchor: middle; paint-order: stroke; stroke: rgba(255, 255, 255, .85); stroke-width: 3px; }
 :root[data-tema="oscuro"] .zona-nombre { stroke: rgba(0, 0, 0, .7); }
@@ -589,21 +588,56 @@ h2 .placa { font-size: .8rem; vertical-align: .2em; }
 #paso-2 .etiqueta[for="referencia"] { margin-top: 14px; }
 #referencia { width: 100%; }
 
-/* ---- 6.6: el tipo de problema como una lista (como se elige en una ventanilla en una ventanilla), no como tarjetas iguales ----
-   Una sola superficie con separadores; a la derecha, una marca de elección que se llena en amarillo de señal. */
-.categorias { grid-template-columns: 1fr; gap: 0; background: var(--superficie); border-radius: 12px; box-shadow: 0 0 0 1px var(--borde); overflow: hidden; }
-.categoria .contenido, .categoria.ancha .contenido { grid-template-columns: 30px minmax(0, 1fr) 22px; grid-template-rows: auto auto; column-gap: 14px; row-gap: 1px;
-  align-items: center; align-content: center; min-height: 62px; padding: 10px 14px; border-radius: 0; background: none; box-shadow: inset 0 -1px 0 var(--borde); }
-.categoria:last-child .contenido { box-shadow: none; }
-.categoria .icono, .categoria.ancha .icono { grid-column: 1; grid-row: 1 / span 2; margin: 0; width: 28px; height: 28px; }
-.categoria strong { grid-column: 2; grid-row: 1; font-size: .98rem; }
-.categoria small { grid-column: 2; grid-row: 2; font-size: .8rem; }
-.categoria .contenido::after { content: ""; grid-column: 3; grid-row: 1 / span 2; width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--borde-fuerte, rgba(26, 34, 41, .3)); }
-[data-tema="oscuro"] .categoria .contenido::after { box-shadow: inset 0 0 0 2px rgba(238, 241, 243, .3); }
-.categoria:active .contenido { background: var(--superficie-2); }
-.categoria input:checked + .contenido { background: color-mix(in srgb, var(--senal) 12%, var(--superficie)); box-shadow: inset 0 -1px 0 var(--borde); }
-.categoria input:checked + .contenido::after { position: static; top: auto; right: auto; animation: none; box-shadow: none;
+/* ---- 6.7: el tipo de problema vuelve a ser una cuadrícula de tarjetas (la preferida al probar la app con gente) ----
+   Dos columnas para verlas todas de un vistazo; cada tipo se reconoce por el color de su ícono. Elegida: borde y fondo en
+   amarillo de señal, y una marca en la esquina. */
+.categoria .contenido { height: 100%; min-height: 104px; padding: 13px 12px 12px; border-radius: 14px; }
+.categoria .icono { box-sizing: border-box; width: 38px; height: 38px; padding: 6px; margin-bottom: 7px; border-radius: 10px; stroke-width: 1.8;
+  color: color-mix(in srgb, var(--c) 82%, var(--texto)); background: color-mix(in srgb, var(--c) 17%, var(--superficie)); }
+.categoria.ancha .icono { margin: 0; }
+.categoria strong { font-size: .95rem; }
+.categoria small { font-size: .77rem; line-height: 1.3; }
+.categoria input:checked + .contenido { background: color-mix(in srgb, var(--senal) 16%, var(--superficie)); box-shadow: inset 0 0 0 2.5px var(--senal); }
+.categoria input:checked + .contenido::after, :root[data-tema="oscuro"] .categoria input:checked + .contenido::after { top: 9px; right: 9px; width: 22px; height: 22px; box-shadow: none; animation: none;
   background: var(--senal) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231a2229' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E") center / 13px no-repeat; }
-.categoria input:focus-visible + .contenido { outline-offset: -3px; }
+@media (hover: hover) { .categoria:hover .contenido { background: color-mix(in srgb, var(--texto) 5%, var(--superficie-2)); } .categoria:hover input:checked + .contenido { background: color-mix(in srgb, var(--senal) 20%, var(--superficie)); } }
 /* prioridad alta: un anillo fino rojo (el contorno grueso se encimaba entre puntos cercanos) */
 .marcador.alta { outline: 0; box-shadow: 0 0 0 2px var(--rojo), 0 3px 8px rgba(0, 0, 0, .35); }
+
+/* ---- 6.7: aviso del Municipio, arriba de todo ---- */
+.aviso-municipio { margin: 0 0 12px; }
+.aviso-municipio p { overflow-wrap: anywhere; }
+#ver-propio { margin-top: 10px; }
+
+/* ---- 6.7: el campo que se escribe nunca queda debajo de la barra «Continuar» ----
+   Al enfocarlo o al saltar a él, el navegador deja libre la altura de la barra fija más la de las pestañas. */
+#paso-1 textarea, #paso-1 input, #paso-2 input { scroll-margin-bottom: calc(var(--alto-pestanas) + 96px); }
+/* entre la barra y las pestañas no se asoma el texto que pasa por debajo */
+.acciones.fija::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 9px; background: var(--superficie); }
+#boton-enviar { flex: 1; }
+.hoja-cabecera .placa { justify-self: start; }
+.hoja-acciones .boton-ancho { grid-column: 1 / -1; }
+/* en el celular el medidor va en una fila con su texto: el mapa y «Cómo encontrarlo» se ven sin desplazarse */
+@media (max-width: 899px) {
+  #paso-2 .ubicacion { display: flex; align-items: center; gap: 14px; margin: 12px 0; text-align: left; }
+  #paso-2 .medidor { flex: none; width: 92px; height: 92px; margin: 0; } #paso-2 .medidor .centro strong { font-size: 1.15rem; } #paso-2 .medidor .centro span { font-size: .62rem; max-width: 62px; }
+  #paso-2 .etiquetas { margin: 0; justify-content: flex-start; }
+  #paso-2 .minimapa { height: clamp(170px, 30vh, 260px); }
+}
+
+/* ---- 6.7: en computador, la app deja de verse como un celular estirado ----
+   Las pestañas pasan arriba, alineadas con el contenido, y el botón de cada paso queda dentro de su tarjeta. */
+@media (min-width: 900px) {
+  :root { --alto-pestanas: 0px; }
+  body:not(.panel):not(.pagina-publica) .pestanas { position: sticky; top: var(--alto-barra, 64px); bottom: auto; z-index: 20; padding: 0 var(--g); background: var(--fondo); border-top: 0; border-bottom: 1px solid var(--borde); }
+  body:not(.panel):not(.pagina-publica) { display: flex; flex-direction: column; }
+  body:not(.panel):not(.pagina-publica) .barra { order: 0; } body:not(.panel):not(.pagina-publica) .pestanas { order: 1; } body:not(.panel):not(.pagina-publica) main { order: 2; width: 100%; max-width: 720px; padding-bottom: 48px; }
+  body:not(.panel) .pestanas > div { max-width: 720px; justify-content: flex-start; gap: 4px; }
+  body:not(.panel) .pestanas button { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 16px; font-size: .95rem; }
+  body:not(.panel) .pestanas button .icono { width: 20px; height: 20px; }
+  body:not(.panel) .pestanas button[aria-current="page"]::after { left: 16px; right: 16px; width: auto; }
+  body:not(.panel) .pestanas .insignia { position: static; }
+  body:not(.panel) .barra-interior { max-width: 720px; }
+  #paso-1 .categorias { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .acciones.fija { bottom: 0; }
+}

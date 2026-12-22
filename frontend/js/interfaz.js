@@ -1,5 +1,7 @@
 // Piezas de interfaz que comparten el formulario y el panel. Los textos entran siempre con textContent (nunca innerHTML):
 // asi un dato raro no puede ejecutar codigo.
+import { ventanaAbierta, ventanaCerrada } from "./navegacion.js";
+
 const SVG = "http://www.w3.org/2000/svg";
 export const $ = (id) => document.getElementById(id);
 
@@ -55,7 +57,7 @@ export function aviso(texto, tipo = "ok") {
 
 // pregunta de confirmacion con el mismo estilo del sistema; devuelve true o false.
 // Se resuelve al cerrarse la ventana por cualquier camino (botones, X, Esc o tocar fuera): solo "Confirmar" da true.
-export function confirmar({ titulo, texto, boton = "Confirmar", peligro = false }) {
+export function confirmar({ titulo, texto, boton = "Confirmar", cancelar = "Cancelar", peligro = false }) {
   let dialogo = $("dialogo");
   if (!dialogo) { dialogo = el("dialog", { class: "dialogo", id: "dialogo" }); document.body.append(dialogo); }
   return new Promise((resolver) => {
@@ -63,7 +65,7 @@ export function confirmar({ titulo, texto, boton = "Confirmar", peligro = false 
     dialogo.replaceChildren(el("div", { class: "dialogo-caja" },
       el("h2", { text: titulo }), el("p", { class: "paso-ayuda", text: texto }),
       el("div", { class: "acciones" },
-        el("button", { type: "button", class: "boton boton-secundario", text: "Cancelar", onclick: () => dialogo.close("no") }),
+        el("button", { type: "button", class: "boton boton-secundario", text: cancelar, onclick: () => dialogo.close("no") }),
         el("button", { type: "button", class: "boton " + (peligro ? "boton-peligro" : "boton-primario"), text: boton, onclick: () => dialogo.close("si") }))));
     dialogo.addEventListener("close", () => resolver(dialogo.returnValue === "si"), { once: true });
     dialogo.showModal();
@@ -73,7 +75,7 @@ export function confirmar({ titulo, texto, boton = "Confirmar", peligro = false 
 // Todas las ventanas (dialog) se pueden cerrar igual en cualquier pantalla: con una X arriba a la derecha, con Esc y
 // tocando fuera. Se agrega aqui una sola vez para no depender de que cada ventana se acuerde. data-fija="" lo evita.
 if (typeof HTMLDialogElement !== "undefined" && !HTMLDialogElement.prototype.__urbanica) {
-  const abrir = HTMLDialogElement.prototype.showModal;
+  const abrir = HTMLDialogElement.prototype.showModal, cerrar = HTMLDialogElement.prototype.close;
   HTMLDialogElement.prototype.__urbanica = true;
   const ponerX = (d) => {
     if ("fija" in d.dataset) return;
@@ -101,7 +103,14 @@ if (typeof HTMLDialogElement !== "undefined" && !HTMLDialogElement.prototype.__u
         });
       }
     }
-    return abrir.call(this);
+    if (!this.__historial) { this.__historial = true; this.addEventListener("close", () => { if (!this.open) ventanaCerrada(this); }); }    // cierre con Esc (si ya se reabrió, no)
+    abrir.call(this);
+    ventanaAbierta(this);             // la flecha «atrás» la cierra
+  };
+  HTMLDialogElement.prototype.close = function (...valor) {
+    const estaba = this.open;
+    cerrar.apply(this, valor);
+    if (estaba) ventanaCerrada(this);
   };
 }
 

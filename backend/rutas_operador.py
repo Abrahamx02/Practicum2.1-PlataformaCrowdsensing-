@@ -10,15 +10,15 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response
 
-from backend import almacen, cache, paquete, repositorio
+from backend import almacen, cache, caminos, mapa, paquete, repositorio
 from backend.fotos import revisar_foto
 from backend.base import conexion
 from backend.config import CONFIG
-from backend.esquemas import CambioDeAtencion, Decision
+from backend.esquemas import CambioDeAtencion, Decision, PedidoRuta
 from backend.filtros import filtros_de_consulta
 from backend.permisos import requiere
 from backend.repositorio import Filtros
-from backend.seguridad import huella, ip_del_cliente
+from backend.seguridad import huella, ip_del_cliente, limite_rutas
 
 router = APIRouter(tags=["Operador municipal"])
 ID = Annotated[int, Path(ge=1, le=2147483647)]
@@ -29,8 +29,8 @@ def _periodo_por_defecto(f: Filtros):
     """La bandeja muestra lo reciente (corto plazo): si no se elige fecha, los ultimos N dias. Y cuenta problemas, no
     reportes: las confirmaciones de un mismo bache van dentro de su reporte principal.
     """
-    f.solo_principales = True
-    if not f.desde and not f.hasta:
+    f.solo_principales = f.sin_descartados = True          # los descartados se ven pidiendolos (estado=descartar)
+    if not f.desde and not f.hasta and CONFIG["incidencias"]["dias_bandeja"]:            # 0 = todos
         f.desde = datetime.now(timezone.utc) - timedelta(days=CONFIG["incidencias"]["dias_bandeja"])
     return f
 
@@ -49,6 +49,9 @@ def atender(reporte_id: ID, cambio: CambioDeAtencion, request: Request, usuario=
     foto = revisar_foto(cambio.foto_solucion_base64)  # 400/413 si no es un JPEG valido; quita los metadatos
     if foto is not None and cambio.estado_atencion != "resuelto":
         raise HTTPException(status_code=422, detail="La foto de la solución va con el estado «Resuelto»")
+    if cambio.estado_atencion in ("resuelto", "no_procede") and CONFIG["incidencias"]["nota_al_cerrar"] == "exigir" and foto is None and not cambio.nota:
+        raise HTTPException(status_code=422, detail="Antes de cerrarlo cuenta en la nota qué se hizo" +
+                            (", o agrega la foto de la solución." if cambio.estado_atencion == "resuelto" else "."))
     clave_vieja = None
     with conexion() as con:
         fila = repositorio.cambiar_atencion(con, reporte_id, usuario["id"], cambio.estado_atencion, cambio.prioridad, cambio.nota)
@@ -106,6 +109,23 @@ def quitar_foto(foto_id: ID, request: Request, usuario=Depends(requiere("moderar
     return {"foto_borrada": foto_id, "reporte": reporte_id}
 
 
+@router.post("/reportes/{reporte_id}/ruta", tags=["Visualizador y operador"])
+def ruta_al_reporte(reporte_id: ID, pedido: PedidoRuta, usuario=Depends(requiere("ver_incidencias", "ver_datos"))):
+    """La ruta por calles desde donde esta la persona hasta el reporte, para dibujarla en el mapa del panel. No guarda la
+    ubicacion de nadie. Si el servicio de rutas no responde, devuelve la linea recta (tipo "recta")."""
+    if not limite_rutas.permitir(str(usuario["id"])):
+        raise HTTPException(status_code=429, detail="Pediste muchas rutas seguidas. Espera un minuto.")
+    with conexion() as con:
+        destino = con.execute("SELECT lat, lon FROM reportes WHERE id = %s", (reporte_id,)).fetchone()
+    if destino is None:
+        raise HTTPException(status_code=404, detail="No existe ese reporte")
+    for lat, lon, quien in ((pedido.lat, pedido.lon, "Tu ubicación está"), (destino[0], destino[1], "El reporte está")):
+        if not mapa.area_permitida(lon, lat, lon, lat):
+            raise HTTPException(status_code=422, detail=quien + " demasiado lejos de Loja para calcular la ruta")
+    # la conexion a la base ya se devolvio: no queda tomada mientras responde el servicio de rutas
+    return caminos.calcular(pedido.modo, (pedido.lat, pedido.lon), (destino[0], destino[1]))
+
+
 @router.get("/incidencias/informe")
 def informe(f: Filtros = Depends(filtros_de_consulta), usuario=Depends(requiere("ver_incidencias"))):
     """Informe de incidencias para el municipio: totales, por zona y categoria, tiempos y la lista (hasta 1000)."""
@@ -121,15 +141,18 @@ def informe(f: Filtros = Depends(filtros_de_consulta), usuario=Depends(requiere(
 
 COLUMNAS_INFORME = [("id", "Número"), ("recibido_en", "Llegó"), ("categoria", "Tipo"), ("direccion", "Dirección"),
                     ("referencia", "Referencia"), ("zona", "Parroquia"), ("descripcion", "Descripción"),
-                    ("estado_atencion", "Estado"), ("prioridad", "Prioridad"), ("confirmaciones", "Confirmado por (personas)"),
+                    ("atiende", "Área responsable"), ("estado_atencion", "Estado"), ("prioridad", "Prioridad"), ("confirmaciones", "Confirmado por (personas)"),
                     ("num_fotos", "Fotos"), ("atencion_actualizada_en", "Último cambio"), ("lat", "Latitud"), ("lon", "Longitud")]
 NOMBRES_ESTADO = {e["id"]: e["nombre"] for e in CONFIG["incidencias"]["estados"]}
 NOMBRES_PRIORIDAD = {p["id"]: p["nombre"] for p in CONFIG["incidencias"]["prioridades"]}
 NOMBRES_CATEGORIA = {c["id"]: c["nombre"] for c in CONFIG["categorias"]}
 
 
-def _legible(clave, valor):
+def _legible(clave, fila):
     """Lo que ve una persona del Municipio: nombres en vez de codigos y fechas en hora de Loja."""
+    if clave == "atiende":
+        return CONFIG["tipos"].get(fila["categoria"], {}).get("atiende", "")
+    valor = fila[clave]
     if clave == "categoria":
         return NOMBRES_CATEGORIA.get(valor, valor)
     if clave == "estado_atencion":
@@ -153,12 +176,12 @@ def informe_descarga(request: Request, formato: Literal["csv", "xlsx", "geojson"
     claves = [c for c, _ in COLUMNAS_INFORME]
     if formato == "geojson":
         puntos = [{"type": "Feature", "geometry": {"type": "Point", "coordinates": [r["lon"], r["lat"]]},
-                   "properties": {t: (lambda v: v.isoformat() if isinstance(v, datetime) else v)(_legible(c, r[c]))
+                   "properties": {t: (lambda v: v.isoformat() if isinstance(v, datetime) else v)(_legible(c, r))
                                   for c, t in COLUMNAS_INFORME if c not in ("lat", "lon")}} for r in filas]
         return Response(content=json.dumps({"type": "FeatureCollection", "features": puntos}, ensure_ascii=False),
                         media_type="application/geo+json",
                         headers={"Content-Disposition": "attachment; filename=informe_incidencias.geojson"})
-    valores = [[paquete.neutralizar(v) if isinstance(v, str) else v for v in (_legible(c, r[c]) for c in claves)] for r in filas]
+    valores = [[paquete.neutralizar(v) if isinstance(v, str) else v for v in (_legible(c, r) for c in claves)] for r in filas]
     if formato == "xlsx":
         return Response(content=paquete.xlsx([t for _, t in COLUMNAS_INFORME], valores, "Incidencias"),
                         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

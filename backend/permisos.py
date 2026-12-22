@@ -1,7 +1,7 @@
 """Que puede hacer cada rol. Cada ruta del equipo pide un permiso, no un rol: asi cambiar lo que hace un rol es tocar solo esta tabla.
 
   visualizador  -> analiza: tablero, mapa, calidad, participacion y exportaciones; ademas ajusta los umbrales y pesos de la
-                   calidad (6.6), que es parte de su analisis. No cambia ningun reporte a mano.
+                   calidad (6.6) si el administrador lo permite (6.7). No cambia ningun reporte a mano.
   operador      -> municipio: bandeja de incidencias recientes, cambia su estado, decide la calidad y quita fotos con caras o placas
   administrador -> plataforma: cuentas, zonas, participantes, sistema, seguridad, auditoria, datos antiguos y respaldos.
                    A proposito NO ve el tablero ni el mapa de datos (separacion de funciones).
@@ -13,6 +13,7 @@ from fastapi import Depends, Header, HTTPException, Request
 
 from backend import cuentas
 from backend.base import conexion
+from backend.config import CONFIG
 from backend.seguridad import ip_del_cliente, limite_fallos
 
 PERMISOS = {
@@ -21,11 +22,18 @@ PERMISOS = {
     "administrador": {"gestionar_usuarios", "gestionar_zonas", "gestionar_participantes", "gestionar_sistema", "ver_auditoria",
                       "importar", "recalcular_calidad", "gestionar_retencion", "respaldo"},
 }
+# permisos que el administrador puede quitar desde Sistema -> Ajustes. Solo se quitan: desde un ajuste nadie gana permisos.
+APAGABLES = {("visualizador", "ajustar_calidad"): "visualizador_ajusta_calidad", ("visualizador", "exportar"): "visualizador_exporta",
+             ("visualizador", "ver_fotos"): "visualizador_ve_fotos", ("operador", "decidir_calidad"): "operador_decide_calidad"}
 METODOS_SEGUROS = ("GET", "HEAD", "OPTIONS")
 
 
+def _vigentes(rol):
+    return {p for p in PERMISOS.get(rol, set()) if CONFIG["equipo"].get(APAGABLES.get((rol, p)), True)}
+
+
 def permisos_de(rol):
-    return sorted(PERMISOS.get(rol, set()))
+    return sorted(_vigentes(rol))
 
 
 def _token(request: Request, authorization: Optional[str]):
@@ -61,12 +69,13 @@ def requiere(*necesarios):
     def revisar(request: Request, usuario=Depends(usuario_actual)):
         if usuario["debe_cambiar_clave"]:
             raise HTTPException(status_code=403, detail="Primero cambia tu contraseña temporal")
-        propios = PERMISOS.get(usuario["rol"], set())
-        if not any(p in propios for p in necesarios):
+        if not any(p in _vigentes(usuario["rol"]) for p in necesarios):
+            if any((usuario["rol"], p) in APAGABLES for p in necesarios):
+                raise HTTPException(status_code=403, detail="El administrador desactivó esta opción para tu rol")
             raise HTTPException(status_code=403, detail="Tu rol no tiene permiso para esto")
         return usuario
     return revisar
 
 
 def tiene(usuario, permiso):
-    return permiso in PERMISOS.get(usuario["rol"], set())
+    return permiso in _vigentes(usuario["rol"])

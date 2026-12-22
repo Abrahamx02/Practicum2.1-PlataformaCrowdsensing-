@@ -2,6 +2,65 @@
 
 Formato: `MAYOR.MENOR.PARCHE`. Cada versión dice **qué cambia**, **qué debe hacer el equipo** y **qué se rompe**.
 
+## 6.7.0-beta · 2026-12-22
+
+La plataforma pasa a ser la del Municipio: atiende toda la ciudad, la ruta se ve adentro y el administrador puede ajustar más
+cosas sin poder romperlas. Recoge las pruebas del equipo sobre la 6.6.1.
+
+**Lo más importante**
+
+- **El área atendida son las 6 parroquias, no el rectángulo del piloto.** Hasta la 6.6.1 los reportes de Carigán, buena parte de
+  Sucre y todo lo que quedaba lejos del campus se descartaban como «fuera de la zona». Ahora vale estar en una parroquia (o a menos
+  de 300 m). Al desplegar, los que se habían descartado por eso se vuelven a evaluar solos; los que decidió una persona no cambian.
+- **«Cómo llegar» dentro de Urbánica.** La ruta se calcula desde la ubicación de quien va y se dibuja en el mapa del panel, en vehículo
+  o a pie, con el tiempo, la distancia y las indicaciones. Se actualiza al moverse y, si alguien se sale del camino, se vuelve a
+  calcular. También se puede tocar el mapa para elegir desde dónde salir. Ya no abre Google Maps. Guía: `docs/guias/COMO_LLEGAR.md`.
+- **La flecha «atrás» funciona** en la app, en el panel y en la app de Android: vuelve a la pantalla anterior o cierra la ventana
+  abierta, sin perder lo escrito. Después de cerrar sesión no muestra nada del panel.
+- **El tipo de problema vuelve a las tarjetas** de dos columnas con su color.
+
+**Ajustes del administrador**
+
+- Desaparece la etapa «pocas personas / toda la ciudad»: queda un solo juego de umbrales, el de la ciudad.
+- Los ajustes de tiempo aceptan **Siempre**, **Todos** o **Todo el tiempo**.
+- Nuevos: aviso para la ciudadanía, teléfono de emergencias y contacto, metas de atención, encender o apagar cada tipo de problema y
+  decir qué área lo atiende, qué hacer con los reportes fuera de las parroquias, exigir una nota al cerrar, largo mínimo de las claves
+  y **qué puede hacer cada rol**, con un interruptor para que el visualizador ajuste o no los umbrales de calidad.
+- Antes de guardar se ve cada cambio con su valor anterior y el nuevo. Los valores fuera de rango o que chocan entre sí no se
+  guardan, y uno inválido puesto a mano en la base se ignora: el servidor siempre enciende con una configuración válida.
+
+**App ciudadana**
+
+- Si la misma persona vuelve a reportar lo suyo, se le dice «Ya reportaste esto» y se la lleva a su reporte; si lo envía igual, sale
+  como «Repetido» y no como «No se pudo usar».
+- Un punto fuera de las parroquias se avisa antes de enviar, con la opción de mover el pin, y el mensaje final lo repite.
+- Al apoyar un reporte, el mensaje dice a cuál se sumó y cuántas personas lo apoyan.
+- «Mis reportes» se pone al día sola cuando se envía lo que estaba en espera.
+- Un solo nombre por estado en todas partes: Recibido, En atención, Resuelto y No procede.
+- «Cómo encontrarlo» ya no queda debajo del botón, el permiso de ubicación se explica según el sistema y en computador las
+  pestañas van arriba.
+
+**Panel**
+
+- Bandeja: los datos descartados no aparecen salvo que se pidan; los envíos repetidos se separan de los apoyos; un reporte repetido
+  lleva al principal en lugar de ofrecer controles; se recuerda dejar foto o nota al marcar «Resuelto».
+- Resumen: las metas del piloto se cambian por cómo va la atención (resueltos, a tiempo y atrasados).
+- CSV con verdadero/falso, columna con la hora de Loja y una opción para Excel en español.
+- En el celular, los botones de arriba van en un menú con sus nombres. Horas en formato de 24 h, coma decimal y plurales correctos.
+
+**Correcciones que no se veían**
+
+- El servidor rechazaba las descripciones de más de 280 caracteres aunque el ajuste permitiera más, y bajar ese ajuste hacía perder
+  reportes guardados sin internet.
+- La app instalada no recibía la calle aproximada («Cerca de …»).
+- Borrar una zona con reportes pide confirmarlo y no descarta lo ya aceptado.
+
+- **Qué debe hacer el equipo:** desplegar en Render (la migración `017_despliegue_municipal` corre sola) y revisar **Sistema →
+  Ajustes**. Instalar la APK nueva para que funcione el botón «atrás» de Android. La variable `ETAPA`, si existe, ya no hace nada y
+  se puede borrar.
+- **Qué se rompe:** el CSV trae una columna más (`fecha_loja`) y «verdadero/falso» en lugar de «True/False»; el importador acepta los
+  dos. `GET /configuracion` ya no trae `etapa`.
+
 ## 6.6.1-beta · 2026-12-17
 
 - **Umbrales de calidad a la vista y ajustables por el equipo de datos.** En **Calidad**, justo debajo del resumen, «Cómo se decide»
@@ -36,7 +95,7 @@ Recoge las observaciones de la presentación del segundo avance.
 - **Diseño:** el tipo de problema se elige de una lista; el panel tiene una cabecera oscura con la navegación en una franja
   horizontal; los filtros dicen «Parroquia».
 - **Textos para uso municipal:** el aviso de privacidad explica que los reportes los atiende el personal del Municipio (versión v5:
-  cada persona lo acepta de nuevo una vez). «Retirarse del estudio» pasa a «Borrar mis datos».
+  cada persona lo acepta de nuevo una vez). «Retirarse del estudio» pasa a «Borrar mis reportes y retirarme».
 - Qué debe hacer el equipo: desplegar (la migración `016_direcciones` corre sola), poner `DIRECCIONES_CONTACTO` con un correo del
   equipo en Render y, una vez desplegado, tocar **Completar direcciones** en Datos.
 

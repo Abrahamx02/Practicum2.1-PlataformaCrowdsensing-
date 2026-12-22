@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Urbánica · API",
-    "description": "\nAPI del prototipo de **Mobile Crowdsensing** para analítica urbana en Loja.\n\n- **Participante** (app): sin cuenta; se identifica con la llave secreta de su celular (`token_participante` / `X-Token-Participante`).\n- **Equipo**: cuenta con usuario y contraseña (`POST /api/v1/auth/ingresar`). La sesión viaja en una cookie HttpOnly;\n  los cambios piden además la cabecera `X-MCS: 1`. Roles: **visualizador**, **operador** (municipio) y **administrador**.\n",
-    "version": "6.6.1"
+    "description": "\nAPI de **Urbánica**, la plataforma de reportes urbanos de Loja (Mobile Crowdsensing).\n\n- **Participante** (app): sin cuenta; se identifica con la llave secreta de su celular (`token_participante` / `X-Token-Participante`).\n- **Equipo**: cuenta con usuario y contraseña (`POST /api/v1/auth/ingresar`). La sesión viaja en una cookie HttpOnly;\n  los cambios piden además la cabecera `X-MCS: 1`. Roles: **visualizador**, **operador** (municipio) y **administrador**.\n",
+    "version": "6.7.0"
   },
   "paths": {
     "/api/v1/salud": {
@@ -54,7 +54,7 @@
           "Estado"
         ],
         "summary": "Configuracion",
-        "description": "El formulario lee de aqui las categorias, la zona, los limites y la version del consentimiento (una sola fuente de verdad).\nSolo lo que el formulario necesita: ni metas del piloto, ni reglas de calidad, ni ninguna clave.",
+        "description": "El formulario lee de aqui las categorias, la zona, los limites y la version del consentimiento (una sola fuente de verdad).\nSolo lo que el formulario necesita: ni metas, ni reglas de calidad, ni ninguna clave.",
         "operationId": "configuracion_api_v1_configuracion_get",
         "responses": {
           "200": {
@@ -399,6 +399,18 @@
             "description": "oeste,sur,este,norte"
           },
           {
+            "name": "sin_descartados",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "deja fuera los datos descartados (si no se pide un estado)",
+              "default": false,
+              "title": "Sin Descartados"
+            },
+            "description": "deja fuera los datos descartados (si no se pide un estado)"
+          },
+          {
             "name": "principales",
             "in": "query",
             "required": false,
@@ -525,7 +537,7 @@
           "Participante"
         ],
         "summary": "Reportes Similares",
-        "description": "Antes de enviar: avisa si ese problema ya esta reportado y sigue abierto. El reporte se puede enviar igual: se suma\ncomo confirmacion y ayuda a priorizarlo. Solo devuelve cuantos hay, a que distancia y cuantas confirmaciones.",
+        "description": "Antes de enviar: avisa si ese problema ya esta reportado y sigue abierto. El reporte se puede enviar igual: se suma\ncomo confirmacion y ayuda a priorizarlo. Solo devuelve cuantos hay, a que distancia y cuantas confirmaciones.\nSi la persona se identifica con la llave de su celular, tambien dice si ese problema ya lo reporto ella misma (\"propio\").",
         "operationId": "reportes_similares_api_v1_reportes_similares_get",
         "parameters": [
           {
@@ -558,6 +570,40 @@
               "type": "string",
               "maxLength": 40,
               "title": "Categoria"
+            }
+          },
+          {
+            "name": "participante_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{3,40}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Participante Id"
+            }
+          },
+          {
+            "name": "x-token-participante",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{16,128}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Token-Participante"
             }
           }
         ],
@@ -2170,6 +2216,18 @@
             "description": "oeste,sur,este,norte"
           },
           {
+            "name": "sin_descartados",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "deja fuera los datos descartados (si no se pide un estado)",
+              "default": false,
+              "title": "Sin Descartados"
+            },
+            "description": "deja fuera los datos descartados (si no se pide un estado)"
+          },
+          {
             "name": "principales",
             "in": "query",
             "required": false,
@@ -2487,6 +2545,18 @@
               "title": "Bbox"
             },
             "description": "oeste,sur,este,norte"
+          },
+          {
+            "name": "sin_descartados",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "deja fuera los datos descartados (si no se pide un estado)",
+              "default": false,
+              "title": "Sin Descartados"
+            },
+            "description": "deja fuera los datos descartados (si no se pide un estado)"
           },
           {
             "name": "principales",
@@ -2946,6 +3016,18 @@
             "description": "oeste,sur,este,norte"
           },
           {
+            "name": "sin_descartados",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "deja fuera los datos descartados (si no se pide un estado)",
+              "default": false,
+              "title": "Sin Descartados"
+            },
+            "description": "deja fuera los datos descartados (si no se pide un estado)"
+          },
+          {
             "name": "principales",
             "in": "query",
             "required": false,
@@ -3081,8 +3163,23 @@
           "Visualizador"
         ],
         "summary": "Exportar Csv",
+        "description": "Con separador=punto_y_coma (y coma decimal) se abre directo en Excel en español. Con coma, el formato estandar.",
         "operationId": "exportar_csv_api_v1_exportar_csv_get",
         "parameters": [
+          {
+            "name": "separador",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "coma",
+                "punto_y_coma"
+              ],
+              "type": "string",
+              "default": "coma",
+              "title": "Separador"
+            }
+          },
           {
             "name": "categoria",
             "in": "query",
@@ -3326,6 +3423,18 @@
               "title": "Bbox"
             },
             "description": "oeste,sur,este,norte"
+          },
+          {
+            "name": "sin_descartados",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "deja fuera los datos descartados (si no se pide un estado)",
+              "default": false,
+              "title": "Sin Descartados"
+            },
+            "description": "deja fuera los datos descartados (si no se pide un estado)"
           },
           {
             "name": "principales",
@@ -3648,6 +3757,18 @@
             "description": "oeste,sur,este,norte"
           },
           {
+            "name": "sin_descartados",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "deja fuera los datos descartados (si no se pide un estado)",
+              "default": false,
+              "title": "Sin Descartados"
+            },
+            "description": "deja fuera los datos descartados (si no se pide un estado)"
+          },
+          {
             "name": "principales",
             "in": "query",
             "required": false,
@@ -3965,6 +4086,18 @@
               "title": "Bbox"
             },
             "description": "oeste,sur,este,norte"
+          },
+          {
+            "name": "sin_descartados",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "deja fuera los datos descartados (si no se pide un estado)",
+              "default": false,
+              "title": "Sin Descartados"
+            },
+            "description": "deja fuera los datos descartados (si no se pide un estado)"
           },
           {
             "name": "principales",
@@ -4295,6 +4428,18 @@
               "title": "Bbox"
             },
             "description": "oeste,sur,este,norte"
+          },
+          {
+            "name": "sin_descartados",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "deja fuera los datos descartados (si no se pide un estado)",
+              "default": false,
+              "title": "Sin Descartados"
+            },
+            "description": "deja fuera los datos descartados (si no se pide un estado)"
           },
           {
             "name": "principales",
@@ -4680,6 +4825,18 @@
             "description": "oeste,sur,este,norte"
           },
           {
+            "name": "sin_descartados",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "deja fuera los datos descartados (si no se pide un estado)",
+              "default": false,
+              "title": "Sin Descartados"
+            },
+            "description": "deja fuera los datos descartados (si no se pide un estado)"
+          },
+          {
             "name": "principales",
             "in": "query",
             "required": false,
@@ -4989,6 +5146,92 @@
         }
       }
     },
+    "/api/v1/reportes/{reporte_id}/ruta": {
+      "post": {
+        "tags": [
+          "Operador municipal",
+          "Visualizador y operador"
+        ],
+        "summary": "Ruta Al Reporte",
+        "description": "La ruta por calles desde donde esta la persona hasta el reporte, para dibujarla en el mapa del panel. No guarda la\nubicacion de nadie. Si el servicio de rutas no responde, devuelve la linea recta (tipo \"recta\").",
+        "operationId": "ruta_al_reporte_api_v1_reportes__reporte_id__ruta_post",
+        "parameters": [
+          {
+            "name": "reporte_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Reporte Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoRuta"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/incidencias/informe": {
       "get": {
         "tags": [
@@ -5241,6 +5484,18 @@
               "title": "Bbox"
             },
             "description": "oeste,sur,este,norte"
+          },
+          {
+            "name": "sin_descartados",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "deja fuera los datos descartados (si no se pide un estado)",
+              "default": false,
+              "title": "Sin Descartados"
+            },
+            "description": "deja fuera los datos descartados (si no se pide un estado)"
           },
           {
             "name": "principales",
@@ -5575,6 +5830,18 @@
               "title": "Bbox"
             },
             "description": "oeste,sur,este,norte"
+          },
+          {
+            "name": "sin_descartados",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "deja fuera los datos descartados (si no se pide un estado)",
+              "default": false,
+              "title": "Sin Descartados"
+            },
+            "description": "deja fuera los datos descartados (si no se pide un estado)"
           },
           {
             "name": "principales",
@@ -6096,6 +6363,7 @@
           "Administrador"
         ],
         "summary": "Borrar Zona",
+        "description": "Las zonas son el area que atiende el Municipio: borrar una con reportes deja a esos vecinos fuera, asi que se pide\nconfirmarlo aparte. Los reportes no se borran ni se descartan: quedan sin parroquia.",
         "operationId": "borrar_zona_api_v1_zonas__zona_id__delete",
         "parameters": [
           {
@@ -6107,6 +6375,16 @@
               "maximum": 2147483647,
               "minimum": 1,
               "title": "Zona Id"
+            }
+          },
+          {
+            "name": "confirmar",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Confirmar"
             }
           },
           {
@@ -7750,6 +8028,38 @@
         ],
         "title": "PedidoPurga"
       },
+      "PedidoRuta": {
+        "properties": {
+          "lat": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Lon"
+          },
+          "modo": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "pie"
+            ],
+            "title": "Modo",
+            "default": "auto"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lat",
+          "lon"
+        ],
+        "title": "PedidoRuta",
+        "description": "Donde esta la persona del equipo. Va en el cuerpo (no en la direccion) para que no quede en ningun registro."
+      },
       "ReglasCalidad": {
         "properties": {
           "minimo_aceptar": {
@@ -7806,7 +8116,7 @@
           },
           "descripcion": {
             "type": "string",
-            "maxLength": 280,
+            "maxLength": 1000,
             "title": "Descripcion",
             "default": ""
           },
@@ -8005,7 +8315,7 @@
         "properties": {
           "usuario": {
             "type": "string",
-            "pattern": "^[A-Za-z0-9._-]{3,40}$",
+            "maxLength": 40,
             "title": "Usuario"
           },
           "nombre": {

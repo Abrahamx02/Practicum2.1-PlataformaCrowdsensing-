@@ -5,11 +5,12 @@ import { reducirFoto } from "./foto.js";
 import { ErrorUbicacion, crearSeguidor } from "./ubicacion.js";
 import { precargarMosaicos } from "./geomapa.js";
 import { crearMinimapa } from "./minimapa.js";
-import { aviso, el, icono } from "./interfaz.js";
+import { aviso, confirmar, el, icono } from "./interfaz.js";
+import { anotar, iniciarNavegacion, reemplazar, volverA } from "./navegacion.js";
 import { iniciarTeclado } from "./teclado.js";
 import { iniciarParticipante } from "./participante.js";
-import { VERSION_APP, consentimientoVigente, crearCodigoParticipante, crearTokenParticipante, crearUuid, dentroDeZona, detectarCanal,
-         detectarPlataforma, distanciaM, errorDeContenido, formatearBytes, guardarJson, leerJson, nivelDePrecision } from "./utilidades.js";
+import { VERSION_APP, consentimientoVigente, crearCodigoParticipante, crearTokenParticipante, crearUuid, ayudaPermisoUbicacion, dentroDelArea, detectarCanal,
+         detectarPlataforma, distanciaM, errorDeContenido, formatearBytes, guardarJson, leerJson, nivelDePrecision, textoDeMinutos } from "./utilidades.js";
 
 const CONFIG_POR_DEFECTO = {
   version: "",
@@ -22,7 +23,9 @@ const CONFIG_POR_DEFECTO = {
     { id: "transito", nombre: "Señales y semáforos", ayuda: "Semáforo o señal dañada" },
     { id: "otro", nombre: "Otro", ayuda: "Cuéntanos qué pasa" },
   ],
-  zona: { lat_min: -4.010, lat_max: -3.975, lon_min: -79.220, lon_max: -79.185 },
+  zona: { lat_min: -4.06, lat_max: -3.93, lon_min: -79.26, lon_max: -79.175 },     // la ciudad entera; el contorno exacto llega en "area"
+  area: { contorno: null, fuera: "descartar" },
+  municipio: { aviso: "", telefono_emergencias: "911", contacto: "" },
   captura: { max_descripcion: 280, min_descripcion_otro: 8, precision_objetivo_m: 20, precision_aceptable_m: 50, espera_gps_s: 15, foto_max_lado_px: 800, foto_calidad: 0.7, max_fotos: 5 },
   consentimiento: { version: "v5" },
   // el mapa publico viene encendido de fabrica: la pestana «Ciudad» se ve aunque el servidor todavia no responda
@@ -84,7 +87,8 @@ const hayConsentimiento = () => consentimientoVigente(leerJson("mcs.consentimien
 
 function mostrarBienvenida() {
   const anterior = leerJson("mcs.consentimiento", null);
-  $("bienvenida-sobre").textContent = anterior ? "Actualizamos el aviso de privacidad" : "Reportes ciudadanos de Loja";
+  $("bienvenida-sobre").textContent = anterior ? "Actualizamos el aviso de privacidad" : "";
+  $("bienvenida-sobre").hidden = !anterior;            // el nombre de la plataforma ya está en la cabecera
   $("bienvenida").hidden = false;
   $("zona-formulario").hidden = true;
   $("pantalla-exito").hidden = true;
@@ -114,6 +118,31 @@ function mostrarPaso(numero) {
   const titulo = $("titulo-" + numero);
   titulo.focus({ preventScroll: true });
   window.scrollTo(0, 0);
+  anotar({ vista: "reportar", paso: numero });
+}
+
+// Lo que hay a la vista en la pestaña «Reportar», para que la flecha «atrás» sepa a dónde volver
+const pantallaDeReportar = () => ($("pantalla-exito").hidden ? { vista: "reportar", paso: estado.pasoActual } : { vista: "reportar", listo: true });
+
+// La flecha «atrás» (o «adelante») del navegador llegó a esta pantalla. Devuelve la que de verdad se puede mostrar: si el
+// reporte ya se envió, «Revisa y envía» no existe y se empieza uno nuevo.
+function aplicarPantalla(e) {
+  if (!hayConsentimiento()) { irA("reportar", false); mostrarBienvenida(); return { vista: "reportar", paso: 1 }; }
+  if (e.vista !== "reportar") { irA(e.vista, false); return e; }
+  let paso = e.paso || 1;
+  if (!estado.categoria || paso < 1) paso = 1;
+  else if (paso === 3 && !estado.ubicacion) paso = 2;
+  irA("reportar", false);
+  mostrarPaso(paso);
+  if (paso === 2) entrarAlPaso2();
+  return { vista: "reportar", paso };
+}
+
+// Aviso que el Municipio escribe en Sistema → Ajustes (un feriado, un mantenimiento). Vacío = no se ve.
+function pintarAvisoDelMunicipio() {
+  const texto = (estado.config.municipio && estado.config.municipio.aviso) || "";
+  $("aviso-municipio").hidden = !texto;
+  $("aviso-municipio").lastElementChild.textContent = texto;
 }
 
 function mostrarAlerta(id, texto) {
@@ -143,9 +172,10 @@ function actualizarRed() {
 function dibujarCategorias() {
   const contenedor = $("categorias");
   contenedor.replaceChildren();
-  for (const categoria of estado.config.categorias) {
+  const visibles = estado.config.categorias.filter((c) => c.activo !== false);       // el Municipio puede apagar un tipo
+  for (const categoria of visibles) {
     const etiqueta = document.createElement("label");
-    etiqueta.className = "categoria c-" + categoria.id + (categoria.id === "otro" ? " ancha" : "");
+    etiqueta.className = "categoria c-" + categoria.id + (categoria.id === "otro" && visibles.length % 2 ? " ancha" : "");
     const entrada = document.createElement("input");
     entrada.type = "radio";
     entrada.name = "categoria";
@@ -172,7 +202,7 @@ function dibujarCategorias() {
       actualizarNotasDeContenido();
       ubicacionEnSegundoPlano();   // el GPS empieza a afinar mientras la persona escribe o saca fotos
       $("detalles").hidden = false;
-      if (primeraVez) requestAnimationFrame(() => $("titulo-fotos").scrollIntoView({ behavior: "smooth", block: "center" }));
+      if (primeraVez) requestAnimationFrame(() => $(maxFotos() ? "titulo-fotos" : "detalles").scrollIntoView({ behavior: "smooth", block: "center" }));
     });
     etiqueta.append(entrada, contenido);
     contenedor.append(etiqueta);
@@ -182,7 +212,7 @@ function dibujarCategorias() {
 }
 
 // ---------- fotos (hasta 5) ----------
-const maxFotos = () => estado.config.captura.max_fotos || 5;
+const maxFotos = () => estado.config.captura.max_fotos ?? 5;
 
 function dibujarFotos() {
   const caja = $("fotos");
@@ -195,6 +225,7 @@ function dibujarFotos() {
       el("button", { type: "button", class: "quitar", "aria-label": "Quitar la foto " + (i + 1), onclick: () => quitarFoto(i) }, icono("cerrar")));
     caja.insertBefore(mini, boton);
   });
+  for (const id of ["titulo-fotos", "fotos", "nota-fotos"]) $(id).hidden = maxFotos() === 0;      // el Municipio puede no pedir fotos
   $("fotos-cuenta").textContent = estado.fotos.length + " de " + maxFotos();
   boton.hidden = estado.fotos.length >= maxFotos();
 }
@@ -257,7 +288,7 @@ function quitarFotos() {
 function actualizarNotasDeContenido() {
   const minimo = estado.config.captura.min_descripcion_otro || 8;
   const pide = estado.categoria === "otro";
-  $("descripcion-nota").textContent = pide ? "(obligatorio si no hay foto)" : "(opcional)";
+  $("descripcion-nota").textContent = pide ? (maxFotos() ? "(obligatorio si no hay foto)" : "(obligatorio)") : "(opcional)";
   $("foto-nota").textContent = pide ? "(obligatoria si no escribes nada; hasta " + maxFotos() + ")" : "(opcional, hasta " + maxFotos() + ")";
   $("descripcion").placeholder = pide ? "Cuéntanos qué pasa (mínimo " + minimo + " letras)" : "Ej.: bache profundo frente a la entrada";
 }
@@ -305,18 +336,15 @@ function dibujarEtiquetasUbicacion() {
   caja.replaceChildren();
   const punto = estado.ubicacion;
   if (!punto) return;
-  const dentro = dentroDeZona(punto.lat, punto.lon, estado.config.zona);
-  caja.append(el("span", { class: "etiqueta-estado " + (dentro ? "ok" : "aviso"), text: dentro ? "Dentro del área atendida" : "Fuera del área atendida" }));
+  const dentro = dentroDelArea(punto.lat, punto.lon, estado.config);
+  caja.append(el("span", { class: "etiqueta-estado " + (dentro ? "ok" : "aviso"), text: dentro ? "Dentro de las parroquias" : "Fuera de las parroquias" }));
   if (punto.ajustada) caja.append(el("span", { class: "etiqueta-estado", text: "Punto corregido a mano" }));
 }
 
 function explicarErrorUbicacion(error) {
   if (error instanceof ErrorUbicacion) {
     if (error.codigo === "denegado") {
-      const ios = detectarPlataforma(navigator.userAgent) === "ios";
-      return ios
-        ? "El permiso de ubicación está desactivado. En el iPhone: Ajustes > Privacidad y seguridad > Localización, activa Localización y permite a Safari “Al usar la app”."
-        : "El permiso de ubicación está desactivado. Toca el candado junto a la dirección, entra a Permisos > Ubicación y elige Permitir.";
+      return ayudaPermisoUbicacion(esIos() ? "ios" : detectarPlataforma(navigator.userAgent), detectarCanal(window)) + " Después toca «Intentar de nuevo».";
     }
     if (error.codigo === "sin_soporte") return "Este navegador no permite obtener la ubicación. Prueba con Safari o Chrome.";
     if (error.codigo === "no_disponible") return "No hay señal de ubicación. Activa el GPS del celular y sal a un lugar abierto.";
@@ -483,18 +511,31 @@ function nombreDeCategoria(id) {
   return c ? c.nombre : id;
 }
 
+// Antes de seguir con un punto que el Municipio no atiende: se dice claro y la persona decide
+function preguntarFueraDelArea() {
+  const revisan = estado.config.area && estado.config.area.fuera === "revisar";
+  return confirmar({ titulo: "Este punto está fuera de Loja",
+    texto: "Está fuera de las parroquias urbanas de Loja" + (revisan ? ". Puedes enviarlo: una persona del Municipio revisará si lo puede atender." : " y el Municipio no podrá atenderlo.") +
+      " Si el pin no está bien puesto, muévelo en el mapa.",
+    boton: "Enviarlo igual", cancelar: "Mover el pin" });
+}
+
 async function continuarPaso2() {
   if (!estado.ubicacion) return;
+  if (!dentroDelArea(estado.ubicacion.lat, estado.ubicacion.lon, estado.config) && !await preguntarFueraDelArea()) {
+    $("minimapa").scrollIntoView({ behavior: "smooth", block: "center" });
+    return;
+  }
   obtenerSeguidor().detener();   // se usa el mejor punto hasta ahora y se apaga el GPS
   const descripcion = $("descripcion").value.trim();
   const u = estado.ubicacion;
-  const dentro = dentroDeZona(u.lat, u.lon, estado.config.zona);
+  const dentro = dentroDelArea(u.lat, u.lon, estado.config);
   $("resumen").replaceChildren(...[
     el("div", { class: "resumen-problema" },
       el("span", { class: "ico-cat grande c-" + estado.categoria }, icono(estado.categoria)),
       el("div", {}, el("strong", { text: nombreDeCategoria(estado.categoria) }))),
     descripcion ? el("p", { class: "resumen-texto", text: "«" + descripcion + "»" }) : null,
-    el("p", { class: "resumen-lugar" }, icono("pin"), el("span", { text: (estado.direccion ? "Cerca de " + estado.direccion : dentro ? "Ubicación lista" : "Fuera del área que atiende la plataforma") +
+    el("p", { class: "resumen-lugar" }, icono("pin"), el("span", { text: (estado.direccion ? "Cerca de " + estado.direccion : dentro ? "Ubicación lista" : "Fuera de las parroquias de Loja") +
       " (±" + Math.round(u.precision) + " m" + (u.ajustada ? ", corregida a mano" : "") + ")" })),
     $("referencia").value.trim() ? el("p", { class: "resumen-texto" }, el("small", { text: "Cómo encontrarlo: " }), $("referencia").value.trim()) : null,
     estado.fotos.length ? el("div", { class: "resumen-fotos" }, ...estado.fotos.map((f, i) => el("img", { src: f.urlVistaPrevia, alt: "Foto " + (i + 1) }))) : null,
@@ -502,12 +543,15 @@ async function continuarPaso2() {
   mostrarAlerta("aviso-similar", "");
   mostrarAlerta("aviso-zona", "");
   mostrarAlerta("error-paso-3", "");
-  $("boton-enviar").textContent = "Enviar reporte";
+  ofrecerElPropio(null);
   mostrarPaso(3);
   if (navigator.onLine) {
     try {
-      const r = await buscarSimilares(estado.ubicacion.lat, estado.ubicacion.lon, estado.categoria);
-      if (r.similares > 0) {
+      const r = await buscarSimilares(u.lat, u.lon, estado.categoria, leerJson("mcs.participante", null), leerJson("mcs.token", null));
+      if (estado.ubicacion !== u || estado.pasoActual !== 3) return;          // la persona ya volvió atrás o cambió el punto
+      if (r.propio) {
+        ofrecerElPropio(r.propio);
+      } else if (r.similares > 0) {
         const ya = r.confirmaciones > 0 ? " y ya lo apoyan " + (r.confirmaciones + 1) + " personas" : "";
         const donde = r.mas_cercano_m < 5 ? "en este mismo punto" : "a unos " + r.mas_cercano_m + " m de aquí";
         mostrarAlerta("aviso-similar", "Alguien ya reportó esto " + donde + ya + ". ¿Quieres apoyarlo? Si es el mismo problema, " +
@@ -524,10 +568,20 @@ async function continuarPaso2() {
   }
 }
 
-function textoDeMinutos(m) {
-  if (m < 60) return "en los últimos " + m + " minutos";
-  if (m < 1440) return "en las últimas " + Math.round(m / 60) + " horas";
-  return "en los últimos " + Math.round(m / 1440) + " días";
+// La misma persona vuelve a reportar lo suyo: no se le ofrece «apoyarse» a sí misma, se la lleva al reporte que ya hizo.
+// Igual puede enviarlo (por ejemplo, con una foto nueva).
+function ofrecerElPropio(propio) {
+  const boton = $("boton-enviar"), ver = $("ver-propio");
+  ver.hidden = !propio;
+  boton.classList.toggle("boton-primario", !propio);
+  boton.classList.toggle("boton-secundario", Boolean(propio));
+  boton.textContent = propio ? "Enviar de todas formas" : "Enviar reporte";
+  if (!propio) return;
+  const min = Math.max(0, (Date.now() - new Date(propio.fecha).getTime()) / 60000);
+  const cuando = min < 60 ? "hace un momento" : min < 1440 ? "hoy" : "hace " + (Math.round(min / 1440) === 1 ? "un día" : Math.round(min / 1440) + " días");
+  mostrarAlerta("aviso-similar", "Ya reportaste esto " + cuando + ". Es tu reporte #" + propio.id + " y sigue abierto: no hace falta enviarlo otra vez.");
+  ver.textContent = "Ver mi reporte #" + propio.id;
+  ver.onclick = () => irA("mis").then(() => participante.abrirPorNumero(propio.id));
 }
 
 function armarReporte() {
@@ -561,17 +615,36 @@ function enviarAhora(datos) {
   return enviarReporte(datos, tokenDeParticipante());
 }
 
-function mostrarExito(guardadoEnElCelular, id) {
+// Qué pasó con el reporte, dicho según lo que hizo el servidor con él
+function textoDeExito(r) {
+  const placa = (id) => el("span", { class: "placa", text: "#" + id });
+  if (r.resultado === "apoyo") {
+    return ["Sumaste tu apoyo", ["Tu reporte se sumó al ", placa(r.problema), r.personas > 1 ? ". Ya lo apoyan " + r.personas + " personas" : "", ", y eso ayuda a que se atienda antes. En «Mis reportes» verás cómo va."]];
+  }
+  if (r.resultado === "repetido") {
+    return ["Ya lo teníamos", r.problema_propio ? ["Lo contamos en tu reporte ", placa(r.problema), ". En «Mis reportes» verás cómo va."] : ["Ya habías reportado este problema. En «Mis reportes» verás cómo va."]];
+  }
+  if (r.resultado === "fuera_de_area") {
+    const revisan = estado.config.area && estado.config.area.fuera === "revisar";
+    return ["Reporte enviado", ["Tu reporte ", placa(r.id), " quedó guardado, pero está fuera de las parroquias urbanas de Loja" +
+      (revisan ? ": una persona del Municipio revisará si lo puede atender." : " y el Municipio no podrá atenderlo.")]];
+  }
+  return ["Reporte enviado", ["Tu reporte ", placa(r.id), " ya está en la plataforma. En «Mis reportes» verás cuando lo atiendan."]];
+}
+
+function mostrarExito(guardadoEnElCelular, respuesta) {
   $("zona-formulario").hidden = true;
   const pantalla = $("pantalla-exito");
   pantalla.hidden = false;
   pantalla.classList.toggle("guardado", guardadoEnElCelular);
-  $("titulo-exito").textContent = guardadoEnElCelular ? "Guardado en tu celular" : "Reporte enviado";
-  if (guardadoEnElCelular) $("exito-texto").textContent = "No hay internet ahora. Tu reporte queda guardado y se envía solo cuando vuelva.";
-  else $("exito-texto").replaceChildren("Tu reporte ", el("span", { class: "placa", text: "#" + id }), " ya está en la plataforma. En «Mis reportes» verás cuando lo atiendan.");
+  const [titulo, texto] = guardadoEnElCelular
+    ? ["Guardado en tu celular", ["No hay internet ahora. Tu reporte queda guardado y se envía solo cuando vuelva."]] : textoDeExito(respuesta);
+  $("titulo-exito").textContent = titulo;
+  $("exito-texto").replaceChildren(...texto.filter(Boolean));
   $("exito-icono").firstElementChild.setAttribute("href", guardadoEnElCelular ? "/iconos.svg#i-reloj" : "/iconos.svg#i-check");
   $("titulo-exito").focus({ preventScroll: true });
   window.scrollTo(0, 0);
+  reemplazar({ vista: "reportar", listo: true });        // con «atrás» no se vuelve a un formulario que ya se envió
 }
 
 async function enviar() {
@@ -588,7 +661,7 @@ async function enviar() {
     if (!navigator.onLine) throw new ErrorApi("Sin conexión", 0, "sin_conexion");
     const respuesta = await enviarAhora(datos);
     reiniciarFormulario();
-    mostrarExito(false, respuesta.id);
+    mostrarExito(false, respuesta);
   } catch (error) {
     const sinRed = error instanceof ErrorApi && (error.estado === 0 || error.estado >= 500);
     if (sinRed) {
@@ -642,7 +715,16 @@ async function vaciarPendientes() {
   if (vaciando) return;                        // nunca dos envios de la cola a la vez
   if (!navigator.onLine || leerPendientes().length === 0) { actualizarRed(); return; }
   vaciando = true;
-  try { await identidadLista; await enviarPendientes(enviarAhora); } finally { vaciando = false; actualizarRed(); }
+  let r = null;
+  try { await identidadLista; r = await enviarPendientes(enviarAhora); } finally { vaciando = false; actualizarRed(); }
+  if (r.enviados) aviso(r.enviados === 1 ? "Tu reporte guardado ya se envió." : "Tus " + r.enviados + " reportes guardados ya se enviaron.");
+  if (r.descartados) aviso(r.descartados === 1 ? "Un reporte guardado no se pudo enviar: el servidor no lo aceptó." : r.descartados + " reportes guardados no se pudieron enviar: el servidor no los aceptó.", "error");
+  if (r.enviados || r.descartados) actualizarMisReportes();
+}
+
+// si «Mis reportes» está abierta, se pone al día sola (volvió internet o se envió lo que estaba en espera)
+function actualizarMisReportes() {
+  if (participante && !$("vista-mis").hidden) participante.cargarMisReportes();
 }
 
 // ---------- arranque ----------
@@ -700,12 +782,14 @@ function pestanaCiudad() {
 
 // Cambiar de pestaña es inmediato: se muestra la vista y se sube al inicio sin animacion (la animacion larga hacia
 // sentir lenta la app). Devuelve una promesa que se cumple cuando la vista ya tiene su contenido dibujado.
-function irA(vista) {
+function irA(vista, nueva = true) {
+  if (vista === "ciudad" && $("pestana-ciudad").hidden) vista = "reportar";
   for (const nombre of ["reportar", "ciudad", "mis", "ayuda"]) $("vista-" + nombre).hidden = nombre !== vista;
   if (vista === "ciudad") mostrarCiudad(); else if (transparencia) transparencia.ocultar();
   document.querySelectorAll(".pestanas button").forEach((b) => b.toggleAttribute("aria-current", b.dataset.vista === vista));
   document.querySelectorAll(".pestanas button").forEach((b) => { if (b.dataset.vista === vista) b.setAttribute("aria-current", "page"); });
   window.scrollTo(0, 0);
+  if (nueva) anotar(vista === "reportar" ? pantallaDeReportar() : { vista });
   if (vista === "mis") return identidadLista.then(() => participante.cargarMisReportes());
   if (vista === "ayuda") return identidadLista.then(() => participante.pintarAyuda());
   return Promise.resolve();
@@ -727,6 +811,14 @@ async function irAParte(vista, id) {
 }
 
 let identidadLista = Promise.resolve();
+
+// En la app de Android, el botón o el gesto de «atrás» recorre las pantallas igual que en la web; en la primera, minimiza
+// la app como hacen las demás (sin esto se cerraba desde cualquier pantalla y se perdía lo escrito).
+function botonAtrasDeAndroid() {
+  const c = window.Capacitor;
+  if (!c || !c.isNativePlatform || !c.isNativePlatform() || c.getPlatform() !== "android" || !c.addListener) return;
+  c.addListener("App", "backButton", (datos) => { if (datos && datos.canGoBack) history.back(); else c.nativePromise("App", "minimizeApp"); });
+}
 
 async function iniciar() {
   identidadLista = restaurarIdentidad();   // en paralelo: la pantalla no espera a la red
@@ -757,15 +849,15 @@ async function iniciar() {
   $("camara-foto").addEventListener("change", elegirFoto);
   $("siguiente-1").addEventListener("click", continuarPaso1);
   $("boton-ubicacion").addEventListener("click", buscarUbicacion);
-  $("atras-2").addEventListener("click", () => mostrarPaso(1));
+  $("atras-2").addEventListener("click", () => volverA({ vista: "reportar", paso: 1 }, () => mostrarPaso(1)));
   $("siguiente-2").addEventListener("click", continuarPaso2);
-  $("atras-3").addEventListener("click", () => mostrarPaso(2));
+  $("atras-3").addEventListener("click", () => volverA({ vista: "reportar", paso: 2 }, () => mostrarPaso(2)));
   $("boton-enviar").addEventListener("click", enviar);
   $("otro-reporte").addEventListener("click", () => mostrarPaso(1));
   $("aceptar-bienvenida").addEventListener("click", aceptarBienvenida);
   $("ver-privacidad").addEventListener("click", () => irAParte("ayuda", "caja-privacidad"));
   $("estado-red").addEventListener("click", vaciarPendientes);
-  window.addEventListener("online", vaciarPendientes);
+  window.addEventListener("online", () => { if (leerPendientes().length) vaciarPendientes(); else { actualizarRed(); actualizarMisReportes(); } });
   // si el servidor estaba dormido o fallo un envio, se reintenta solo cada minuto y al volver a la app
   setInterval(() => { if (!document.hidden && leerPendientes().length) vaciarPendientes(); }, 60000);
   window.addEventListener("offline", actualizarRed);
@@ -785,6 +877,9 @@ async function iniciar() {
   // primero con la configuracion guardada (o la de fabrica): la app se usa al instante aunque el servidor este dormido
   const guardada = leerJson("mcs.config", null);
   if (guardada) estado.config = { ...CONFIG_POR_DEFECTO, ...guardada };    // una copia vieja puede no traer todo
+  iniciarNavegacion({ vista: "reportar", paso: 1 }, aplicarPantalla);
+  botonAtrasDeAndroid();
+  pintarAvisoDelMunicipio();
   addEventListener("servidor-despertando", () => aviso("Conectando con el servidor. La primera vez del día puede tardar hasta un minuto.", "info"));
   pestanaCiudad();
   dibujarCategorias();
@@ -794,6 +889,7 @@ async function iniciar() {
   } else mostrarBienvenida();
   const antes = JSON.stringify(estado.config.categorias);
   await cargarConfiguracion();
+  pintarAvisoDelMunicipio();
   pestanaCiudad();
   if (JSON.stringify(estado.config.categorias) !== antes) dibujarCategorias();
   dibujarFotos();

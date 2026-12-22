@@ -99,7 +99,11 @@ celulares) → campo en `ReporteNuevo` (`esquemas.py`) → `guardar_reporte` y l
 la hoja del panel (`panel/reportes.js`). Si se pide a la persona, actualizar el aviso de privacidad y subir la versión del
 consentimiento en `configuracion.json`. Ejemplo completo: la migración `011_gravedad_y_contexto.sql`.
 
-**Cambiar los umbrales del piloto o del despliegue.** `configuracion.json` → `etapas.piloto` y `etapas.despliegue` (zona concurrida y prioridad). La etapa activa sale de la variable `ETAPA` o del campo `etapa`; `backend/config.py` (`aplicar_etapa`) mezcla esos umbrales sobre el resto de la configuración al encender. Una sola app para las dos etapas.
+**Agregar un ajuste al panel.** El valor de fábrica va en `configuracion.json` y una línea en `CATALOGO` (`backend/ajustes.py`) con su tipo y su rango; el panel lo dibuja solo. Si depende de otro ajuste, la regla va en `_revisar_juntos`. Para que acepte «Siempre», se le pone `cero="Siempre"` y donde se usa se pasa por `dias_o_siempre` o `minutos_o_siempre` (`backend/config.py`).
+
+**Agregar una pantalla o una ventana.** La flecha «atrás» la maneja `frontend/js/navegacion.js`: una pantalla nueva llama a `anotar({ vista })`; una ventana `<dialog>` no necesita nada, porque `interfaz.js` avisa al abrir y cerrar.
+
+**Cambiar el área atendida.** Son las zonas que se suben en el panel. `backend/area.py` arma el contorno que recibe la app y `mcs_zona_de` (migración 015) decide a qué zona va cada reporte. El rectángulo `zona` de `configuracion.json` solo vale si no hay zonas y para limitar el mapa.
 
 **Cambiar el mapa público.** `configuracion.json` → `mapa_publico` (periodos, redondeo en metros). El servidor arma los datos en `repositorio.py` (`mapa_publico`, `resumen_publico`) y las rutas están en `rutas_publicas.py` (`/publico/mapa`, `/publico/resumen`); el dibujo, en `frontend/js/transparencia.js`. Solo problemas aceptados, ubicación redondeada y sin hora.
 

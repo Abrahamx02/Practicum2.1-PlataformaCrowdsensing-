@@ -40,7 +40,7 @@ export function barraDeFiltros(que) {
       piezas.push(selector("Calidad", "estado", [["", "Toda la calidad"], ...["aceptar", "revisar", "descartar"].map((k) => [k, NOMBRE_ESTADO[k]])]));
     }
     if (que.includes("atencion")) {
-      piezas.push(selector("Atención", "atencion", [["", "Todos los estados"], ["nuevo,en_atencion", "Abiertos (nuevo o en atención)"],
+      piezas.push(selector("Atención", "atencion", [["", "Todos los estados"], ["nuevo,en_atencion", "Abiertos (recibido o en atención)"],
         ...Object.entries(NOMBRE_ATENCION).map(([k, t]) => [k, t])]));
     }
     if (que.includes("prioridad")) piezas.push(selector("Prioridad", "prioridad", [["", "Toda prioridad"], ["alta", "Alta"], ["media", "Media"], ["baja", "Baja"]]));

@@ -119,8 +119,11 @@ def test_borrar_zona_reasigna_los_reportes(admin, anonimo, operador):
     zona_id = admin.post("/api/v1/zonas", json={"nombre": "Prueba temporal", "geometria": CUADRO}).json()["id"]
     nuevo = enviar(anonimo)
     assert operador.get("/api/v1/reportes/" + str(nuevo)).json()["zona_id"] == zona_id
-    assert admin.delete("/api/v1/zonas/" + str(zona_id)).status_code == 200
-    assert operador.get("/api/v1/reportes/" + str(nuevo)).json()["zona"] == "El Sagrario"
+    # tiene reportes: sin confirmar aparte no se borra
+    assert admin.delete("/api/v1/zonas/" + str(zona_id)).status_code == 409
+    assert admin.delete("/api/v1/zonas/" + str(zona_id) + "?confirmar=true").status_code == 200
+    despues = operador.get("/api/v1/reportes/" + str(nuevo)).json()
+    assert despues["zona"] == "El Sagrario" and despues["estado_calidad"] == "aceptar"
 
 
 def test_mapa_devuelve_puntos_o_grupos(anonimo, visual):

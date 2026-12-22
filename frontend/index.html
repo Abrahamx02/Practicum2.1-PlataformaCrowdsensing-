@@ -37,10 +37,11 @@
     <noscript><div class="tarjeta">Esta página necesita JavaScript para funcionar.</div></noscript>
 
     <div class="vista" id="vista-reportar">
+    <div class="alerta aviso-municipio" id="aviso-municipio" role="status" hidden><svg class="icono"><use href="/iconos.svg#i-info"/></svg><p></p></div>
 
     <!-- BIENVENIDA: el consentimiento se da una sola vez (y otra vez solo si cambia el aviso) -->
     <section class="tarjeta bienvenida" id="bienvenida" aria-labelledby="titulo-bienvenida" hidden>
-      <p class="sobretitulo" id="bienvenida-sobre">Reportes ciudadanos de Loja</p>
+      <p class="sobretitulo" id="bienvenida-sobre" hidden></p>
       <h1 class="paso-titulo" id="titulo-bienvenida" tabindex="-1">Reporta lo que ves en tu barrio</h1>
       <p class="paso-ayuda">Un bache, un foco apagado, basura acumulada. Tu reporte llega al personal del Municipio que lo atiende y puedes seguir su estado.</p>
       <ol class="pasos-intro">
@@ -54,7 +55,7 @@
         <ul class="garantias">
           <li><svg class="icono"><use href="/iconos.svg#i-escudo"/></svg>Sin tu nombre, correo ni teléfono.</li>
           <li><svg class="icono"><use href="/iconos.svg#i-pin"/></svg>La ubicación solo se toma mientras haces un reporte.</li>
-          <li><svg class="icono"><use href="/iconos.svg#i-cerrar"/></svg>Te puedes retirar cuando quieras y se borra todo lo tuyo.</li>
+          <li><svg class="icono"><use href="/iconos.svg#i-cerrar"/></svg>Con «Borrar mis reportes y retirarme», en Ayuda, se borra todo lo tuyo.</li>
         </ul>
         <ul class="aviso-completo">
           <li>Para qué: para que el personal autorizado del Municipio ubique y atienda cada problema, y para estadísticas de la ciudad que no identifican a nadie.</li>
@@ -98,7 +99,7 @@
                (el selector de fotos de Android 14 ya no ofrece la camara); en un computador abre los archivos -->
           <input type="file" id="camara-foto" accept="image/*" capture="environment" hidden>
           <input type="file" id="archivo-foto" accept="image/*" multiple hidden>
-          <p class="paso-ayuda nota">Sin caras ni placas de carros en la foto.</p>
+          <p class="paso-ayuda nota" id="nota-fotos">Sin caras ni placas de carros en la foto.</p>
 
           <label class="etiqueta" for="descripcion">Cuéntanos más <small id="descripcion-nota">(opcional)</small></label>
           <textarea id="descripcion" rows="2" maxlength="280" placeholder="Ej.: el hueco ocupa medio carril"></textarea>
@@ -143,6 +144,7 @@
 
         <div class="resumen" id="resumen"></div>
         <div class="alerta" id="aviso-similar" hidden><svg class="icono"><use href="/iconos.svg#i-enlace"/></svg><p></p></div>
+        <button type="button" class="boton boton-primario boton-ancho" id="ver-propio" hidden></button>
         <div class="alerta aviso" id="aviso-zona" role="status" hidden><svg class="icono"><use href="/iconos.svg#i-gente"/></svg><p></p></div>
         <p class="paso-ayuda nota sin-nombre"><svg class="icono"><use href="/iconos.svg#i-escudo"/></svg>Se envía sin tu nombre. <button type="button" class="boton-enlace" id="ver-privacidad">Privacidad</button></p>
 

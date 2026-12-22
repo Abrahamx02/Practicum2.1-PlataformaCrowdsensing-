@@ -10,6 +10,7 @@ const num = (n) => Number(n).toLocaleString("es-EC");
 // opciones:
 //   modo: "calidad" | "atencion"         contexto(): { config, zonas }      pedir(bbox, zoom) -> { tipo, total, puntos|grupos }
 //   nombres: { estado: texto }           nombreCategoria(id)               datos: false (solo fondo y zonas)
+//   alTocar(lat, lon): toque en un lugar vacio del mapa      trazar({ puntos, recta, aqui, destino }): dibuja una ruta encima
 //   alAbrir(id, punto)                   alCambiarCuenta(texto)            interruptores: { calor, zonas }   unidad: ["problema", "problemas"]
 export function crearMapaBase(opciones = {}) {
   const modo = opciones.modo || "calidad";
@@ -19,7 +20,7 @@ export function crearMapaBase(opciones = {}) {
   const verCalor = opciones.interruptores ? opciones.interruptores.calor !== false : true;
   const vista = { z: 14, lon: -79.2, lat: -3.99, w: 0, h: 0 };
   const mosaicos = new Map(), marcas = new Map(), punteros = new Map();
-  let activo = false, ajustado = false, calor = false, verZonas = true, datos = { tipo: "puntos", puntos: [], total: 0 };
+  let activo = false, ajustado = false, calor = false, verZonas = !(opciones.interruptores && opciones.interruptores.zonas === false), trazo = null, datos = { tipo: "puntos", puntos: [], total: 0 };
   // Colorear puntos y calor por estado (calidad o atencion) o por tipo de problema; cada elemento de la leyenda se toca
   // para mostrarlo u ocultarlo (tambien en el calor). Asi cualquiera controla el mapa sin menus ni filtros escondidos.
   const porTipoPosible = opciones.colorPorTipo === true && opciones.datos !== false;
@@ -51,6 +52,9 @@ export function crearMapaBase(opciones = {}) {
   const capaZonas = document.createElementNS(SVG, "svg");
   capaZonas.setAttribute("class", "capa-zonas");
   capaZonas.setAttribute("aria-hidden", "true");
+  const capaRuta = document.createElementNS(SVG, "svg");
+  capaRuta.setAttribute("class", "capa-zonas capa-ruta");
+  capaRuta.setAttribute("aria-hidden", "true");
   const capaMarcas = el("div", { class: "capa-marcas" });
   const lienzo = el("canvas", { class: "capa-calor", "aria-hidden": "true" });
   const cuenta = el("span", { class: "mapa-cuenta" });
@@ -68,7 +72,7 @@ export function crearMapaBase(opciones = {}) {
   // escala del calor: solo se ve con el calor encendido
   const escalaVisible = el("div", { class: "escala-calor", role: "img", "aria-label": "Escala del mapa de calor: el color más intenso indica más reportes juntos" },
     el("span", { text: "Pocos" }), el("i", { "aria-hidden": "true" }), el("span", { text: "Muchos" }));
-  const caja = el("div", { class: "mapa" }, capaMosaicos, capaZonas, lienzo, capaMarcas, avisoSinRed(),
+  const caja = el("div", { class: "mapa" }, capaMosaicos, capaZonas, capaRuta, lienzo, capaMarcas, avisoSinRed(),
     el("div", { class: "mapa-arriba" }, cuenta,
       el("div", { class: "interruptores" }, selectorColor,
         opciones.datos !== false && verCalor ? el("label", { class: "interruptor" }, el("input", { type: "checkbox", onchange: (e) => { calor = e.target.checked; caja.classList.toggle("con-calor", calor); dibujar(); } }), el("span", { text: "Calor" })) : null,
@@ -126,6 +130,13 @@ export function crearMapaBase(opciones = {}) {
     const c = caja.getBoundingClientRect();
     zoomEn(e.deltaY < 0 ? 1 : -1, e.clientX - c.left, e.clientY - c.top);
   }, { passive: false });
+  // un toque quieto en el fondo (no en un punto ni en un boton): sirve para elegir un lugar, por ejemplo de donde salir
+  if (opciones.alTocar) caja.addEventListener("click", (e) => {
+    if (arrastrado || e.detail > 1 || e.target.closest("button, a, .mapa-arriba, .mapa-controles, .mapa-pie")) return;
+    const c = caja.getBoundingClientRect(), [cx, cy] = aMundo(vista.lon, vista.lat, vista.z);
+    const [lon, lat] = aGeo(cx - vista.w / 2 + e.clientX - c.left, cy - vista.h / 2 + e.clientY - c.top, vista.z);
+    opciones.alTocar(lat, lon);
+  });
   caja.addEventListener("dblclick", (e) => { const c = caja.getBoundingClientRect(); zoomEn(1, e.clientX - c.left, e.clientY - c.top); });
   capaMarcas.addEventListener("click", (e) => {
     const marca = e.target.closest(".marcador, .grupo");
@@ -205,10 +216,6 @@ export function crearMapaBase(opciones = {}) {
   function dibujarZonas(ox, oy) {
     capaZonas.setAttribute("width", vista.w); capaZonas.setAttribute("height", vista.h);
     const piezas = [];
-    const z = ctx().config.zona, [x1, y1] = aMundo(z.lon_min, z.lat_max, vista.z), [x2, y2] = aMundo(z.lon_max, z.lat_min, vista.z);
-    const marco = document.createElementNS(SVG, "rect");
-    Object.entries({ x: x1 - ox, y: y1 - oy, width: x2 - x1, height: y2 - y1, class: "zona-piloto", rx: 8 }).forEach(([k, v]) => marco.setAttribute(k, v));
-    piezas.push(marco);
     if (verZonas) {
       for (const zona of ctx().zonas || []) {
         if (!zona.geometria) continue;
@@ -238,13 +245,50 @@ export function crearMapaBase(opciones = {}) {
     capaZonas.replaceChildren(...piezas);
   }
 
+  // La ruta: una linea con borde (se lee sobre cualquier calle), el circulo de quien va y el pin del destino.
+  const marcaAqui = el("div", { class: "ruta-aqui", role: "img", "aria-label": "Tu ubicación" }, el("i"));
+  const marcaDestino = el("div", { class: "ruta-destino", role: "img", "aria-label": "El reporte" }, icono("pin"));
+  function dibujarTrazo(ox, oy) {
+    capaRuta.replaceChildren();
+    for (const [marca, punto] of [[marcaAqui, trazo && trazo.aqui], [marcaDestino, trazo && trazo.destino]]) {
+      if (!punto) { marca.remove(); continue; }
+      const [x, y] = aMundo(punto[1], punto[0], vista.z);
+      marca.style.transform = "translate(" + (x - ox).toFixed(1) + "px," + (y - oy).toFixed(1) + "px)";
+      if (!marca.isConnected) capaMarcas.append(marca);
+    }
+    if (!trazo || !trazo.puntos || trazo.puntos.length < 2) return;
+    capaRuta.setAttribute("width", vista.w); capaRuta.setAttribute("height", vista.h);
+    const d = trazo.puntos.map(([lat, lon], i) => { const [x, y] = aMundo(lon, lat, vista.z); return (i ? "L" : "M") + (x - ox).toFixed(1) + " " + (y - oy).toFixed(1); }).join("");
+    for (const clase of ["ruta-borde", "ruta-linea"]) {
+      const linea = document.createElementNS(SVG, "path");
+      linea.setAttribute("d", d);
+      linea.setAttribute("class", clase + (trazo.recta ? " recta" : ""));
+      capaRuta.append(linea);
+    }
+  }
+
+  function encuadrar(puntos) {
+    medir();                                  // el panel de abajo pudo crecer y achicar el mapa
+    if (!puntos.length || !vista.w) return;
+    const lats = puntos.map((p) => p[0]), lons = puntos.map((p) => p[1]);
+    const [sur, norte, oeste, este] = [Math.min(...lats), Math.max(...lats), Math.min(...lons), Math.max(...lons)];
+    vista.lat = (sur + norte) / 2; vista.lon = (oeste + este) / 2; vista.z = ZMIN;
+    for (let zoom = 17; zoom >= ZMIN; zoom--) {
+      const [x1, y1] = aMundo(oeste, norte, zoom), [x2, y2] = aMundo(este, sur, zoom);
+      if (x2 - x1 <= vista.w * 0.74 && y2 - y1 <= vista.h * 0.62) { vista.z = zoom; break; }
+    }
+    ajustado = true;
+    dibujar();
+  }
+
   function dibujar() {
     if (!vista.w || !ctx().config) return;
     const [ox, oy] = dibujarMosaicos(capaMosaicos, mosaicos, vista);
     dibujarZonas(ox, oy);
+    dibujarTrazo(ox, oy);
     const centros = [];
     if (datos.tipo === "grupos") {
-      cuenta.textContent = num(datos.total) + " " + varios + " en esta área (agrupados)";
+      cuenta.textContent = num(datos.total) + " " + varios + " en el mapa (agrupados)";
       for (const g of datos.grupos) {
         const [x, y] = aMundo(g.lon, g.lat, vista.z), px = x - ox, py = y - oy;
         const clave = "g" + g.lat.toFixed(5) + g.lon.toFixed(5);
@@ -260,7 +304,7 @@ export function crearMapaBase(opciones = {}) {
         centros.push([px, py, g.n]);
       }
     } else {
-      cuenta.textContent = num(datos.total) + " " + (datos.total === 1 ? uno : varios) + " en esta área";
+      cuenta.textContent = num(datos.total) + " " + (datos.total === 1 ? uno : varios) + " en el mapa";
       for (const r of datos.puntos) {
         const [x, y] = aMundo(r.lon, r.lat, vista.z), px = x - ox, py = y - oy;
         const clase = modo === "atencion" ? r.estado_atencion : (r.estado_calidad || "sin_calcular");
@@ -317,6 +361,9 @@ export function crearMapaBase(opciones = {}) {
     ocultar() { activo = false; },
     recargar() { cambio(); },
     redibujar() { dibujar(); },
+    trazar(nuevo) { trazo = nuevo; dibujar(); },
+    encuadrar,
+    centrar(lat, lon) { vista.lat = lat; vista.lon = lon; dibujar(); },
     centrarEn(lat, lon) { vista.lat = lat; vista.lon = lon; vista.z = 18; ajustado = true; limpiarMarcas(); if (activo) { dibujar(); cambio(); } },
   };
 }

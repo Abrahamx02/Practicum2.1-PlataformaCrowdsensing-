@@ -4,7 +4,7 @@ import pytest
 
 from backend import ajustes, seguridad
 from backend.config import CONFIG
-from backend.tests.conftest import URL
+from backend.tests.conftest import PREFIJO, URL, enviar, reporte
 
 RUTA = "/api/v1/ajustes"
 
@@ -58,15 +58,91 @@ def test_los_pesos_se_cambian_juntos_si_siguen_sumando_uno(admin):
     assert r.status_code == 200 and CONFIG["calidad"]["pesos"]["validez"] == 0.25
 
 
-def test_cambiar_de_etapa_mueve_sus_umbrales_y_respeta_lo_cambiado_a_mano(admin):
-    admin.put(RUTA, json={"prioridad.dias": 20})
-    r = admin.put(RUTA, json={"etapa": "despliegue"})
+def test_ya_no_hay_etapas_y_los_umbrales_son_los_de_la_ciudad(admin):
+    assert "etapa" not in {a["clave"] for a in admin.get(RUTA).json()} and "etapa" not in CONFIG
+    assert CONFIG["zona_concurrida"]["minimo"] == 10 and CONFIG["prioridad"]["alta_desde"] == 25
+
+
+def test_siempre_y_todos_en_los_ajustes_de_tiempo(admin, anonimo, operador):
+    sin_limite = ["incidencias.dias_bandeja", "incidencias.agrupar_dias", "prioridad.dias", "zona_concurrida.minutos", "retencion.fotos_meses",
+                  "retencion.auditoria_meses", "incidencias.prioridad_alta_desde_confirmaciones"]
+    r = admin.put(RUTA, json={**{k: 0 for k in sin_limite}, "mapa_publico.dias": 0})
+    assert r.status_code == 200, r.text
+    assert all(_valor(r.json(), k)["cero"] for k in sin_limite)
+    # con todo en «siempre», el recorrido completo sigue andando
+    enviar(anonimo, categoria="agua")
+    segundo = enviar(anonimo, categoria="agua", participante_id=PREFIJO + "otra")
+    assert operador.get("/api/v1/reportes/" + str(segundo)).json()["principal_id"] is not None
+    assert operador.get("/api/v1/incidencias/resumen").json()["desde"] is None
+    assert anonimo.get("/api/v1/publico/resumen?dias=0").json()["problemas"] >= 1
+    assert admin.post("/api/v1/calidad/recalcular").status_code == 200
+    # donde no tiene sentido, cero no entra
+    for clave in ("cuentas.sesion_horas", "calidad.minutos_duplicado", "zona_concurrida.minimo", "retencion.sesiones_dias", "limites.reportes_por_minuto_por_ip"):
+        assert admin.put(RUTA, json={clave: 0}).status_code == 400, clave
+
+
+def test_el_administrador_no_puede_dejar_el_sistema_roto(admin):
+    malos = [{"cuentas.sesion_horas": 1}, {"calidad.distancia_duplicado_m": 60}, {"captura.precision_aceptable_m": 10}, {"cuentas.clave_minima": 6},
+             {"tipos.otro.activo": False}, {"tipos.bache.atiende": 5}, {"municipio.telefono_emergencias": "<b>911</b>"},
+             {"municipio.aviso": "x" * 201}, {"capacidad.alerta_porcentaje": 100}, {"calidad.velocidad_maxima_ms": float(1e400)}]
+    for cambio in malos:
+        texto = __import__("json").dumps(cambio)
+        assert admin.put(RUTA, content=texto, headers={"content-type": "application/json"}).status_code in (400, 422), cambio
+    assert not any(a["cambiado"] for a in admin.get(RUTA).json())
+
+
+def test_un_valor_invalido_en_la_base_se_ignora_y_el_resto_sigue(admin):
+    with psycopg.connect(URL) as con:          # alguien edito la tabla a mano, o el rango cambio en una version nueva
+        con.execute("INSERT INTO ajustes_sistema (clave, valor) VALUES ('calidad.minimo_aceptar', '9999'), ('prioridad.alta_desde', '6'), "
+                    "('etapa', '\"piloto\"'), ('incidencias.dias_bandeja', '45')")
+        ajustes.cargar(con)
+    assert CONFIG["calidad"]["minimo_aceptar"] == 80 and CONFIG["incidencias"]["dias_bandeja"] == 45
+    assert CONFIG["prioridad"]["alta_desde"] == 25          # 6 chocaba con «media desde 10»
+    with psycopg.connect(URL) as con:
+        con.execute("DELETE FROM ajustes_sistema")
+
+
+def test_textos_del_municipio_llegan_limpios_a_la_app(admin, anonimo):
+    r = admin.put(RUTA, json={"municipio.aviso": "  Feriado:\n atendemos   el lunes\u202e ", "tipos.agua.activo": False, "tipos.bache.atiende": "Obras"})
     assert r.status_code == 200
-    assert CONFIG["etapa"] == "despliegue" and CONFIG["zona_concurrida"]["minimo"] == 10
-    assert CONFIG["prioridad"]["dias"] == 20 and CONFIG["prioridad"]["alta_desde"] == 25
-    assert _valor(r.json(), "prioridad.alta_desde")["por_defecto"] == 25
-    admin.post(RUTA + "/restablecer", json={"claves": ["etapa"]})
-    assert CONFIG["etapa"] == "piloto" and CONFIG["zona_concurrida"]["minimo"] == 3
+    c = anonimo.get("/api/v1/configuracion").json()
+    assert c["municipio"]["aviso"] == "Feriado: atendemos el lunes"
+    tipos = {x["id"]: x for x in c["categorias"]}
+    assert tipos["agua"]["activo"] is False and tipos["agua"]["nombre"] and tipos["bache"]["atiende"] == "Obras"
+    # un tipo apagado no se ofrece, pero un reporte que quedo en cola sin internet no se pierde
+    assert enviar(anonimo, categoria="agua")
+
+
+def test_el_largo_de_la_descripcion_no_hace_perder_reportes_en_cola(admin, anonimo):
+    admin.put(RUTA, json={"captura.max_descripcion": 80})
+    assert enviar(anonimo, descripcion="a" * 280)
+    admin.put(RUTA, json={"captura.max_descripcion": 1000})
+    assert enviar(anonimo, descripcion="a" * 1000, participante_id=PREFIJO + "larga")
+    assert anonimo.post("/api/v1/reportes", json=reporte(descripcion="a" * 1001)).status_code == 422
+
+
+def test_permisos_que_se_encienden_y_se_apagan(admin, visual, operador, anonimo):
+    nuevo = enviar(anonimo)
+    reglas = {"minimo_aceptar": 82, "minimo_revisar": 50, "pesos": CONFIG["calidad"]["pesos"]}
+    admin.put(RUTA, json={"equipo.visualizador_ajusta_calidad": False, "equipo.visualizador_exporta": False, "equipo.operador_decide_calidad": False})
+    assert "ajustar_calidad" not in visual.get("/api/v1/auth/yo").json()["permisos"]
+    r = visual.put("/api/v1/calidad/reglas", json=reglas)
+    assert r.status_code == 403 and "administrador" in r.json()["error"]["mensaje"]
+    assert visual.get("/api/v1/exportar.csv").status_code == 403 and visual.get("/api/v1/estadisticas").status_code == 200
+    assert operador.put("/api/v1/reportes/" + str(nuevo) + "/decision", json={"decision": "descartar"}).status_code == 403
+    admin.put(RUTA, json={"equipo.visualizador_ajusta_calidad": True})
+    assert visual.put("/api/v1/calidad/reglas", json=reglas).status_code == 200
+    # apagar o encender no le da permisos nuevos a nadie
+    assert operador.put("/api/v1/calidad/reglas", json=reglas).status_code == 403
+
+
+def test_exigir_nota_al_cerrar(admin, operador, anonimo):
+    nuevo = enviar(anonimo)
+    ruta = "/api/v1/incidencias/" + str(nuevo)
+    admin.put(RUTA, json={"incidencias.nota_al_cerrar": "exigir"})
+    assert operador.patch(ruta, json={"estado_atencion": "resuelto"}).status_code == 422
+    assert operador.patch(ruta, json={"estado_atencion": "en_atencion"}).status_code == 200
+    assert operador.patch(ruta, json={"estado_atencion": "resuelto", "nota": "Se tapó el bache"}).status_code == 200
 
 
 def test_restablecer_vuelve_al_archivo_y_los_limitadores_se_actualizan(admin):

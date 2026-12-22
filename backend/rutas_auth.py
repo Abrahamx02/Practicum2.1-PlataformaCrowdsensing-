@@ -22,7 +22,7 @@ def _poner_cookie(respuesta: Response, request: Request, token, vence):
 def _perfil(fila):
     return {"usuario": fila["usuario"], "nombre": fila["nombre"], "rol": fila["rol"], "nombre_rol": cuentas.NOMBRE_ROL[fila["rol"]],
             "debe_cambiar_clave": fila["debe_cambiar_clave"], "permisos": permisos_de(fila["rol"]),
-            "inactividad_minutos": CUENTAS["inactividad_minutos"]}
+            "inactividad_minutos": CUENTAS["inactividad_minutos"], "clave_minima": CUENTAS["clave_minima"]}
 
 
 @router.post("/ingresar")

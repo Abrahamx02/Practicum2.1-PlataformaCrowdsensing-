@@ -5,7 +5,8 @@ import { BASE, ErrorApi, pedir } from "../js/api.js";
 export const estado = { perfil: null, config: null, zonas: [], actualizado: 0 };
 
 // filtros comunes: lo que se elige en una pestaña se mantiene al pasar a otra
-export const filtros = { periodo: "30", desde: "", hasta: "", zona: "", categoria: "", estado: "", atencion: "", prioridad: "", hora: "", texto: "" };
+const SIN_FILTROS = { periodo: "30", desde: "", hasta: "", zona: "", categoria: "", estado: "", atencion: "", prioridad: "", hora: "", texto: "" };
+export const filtros = { ...SIN_FILTROS };
 const oyentesFiltros = [];
 export const alCambiarFiltros = (fn) => oyentesFiltros.push(fn);
 export function cambiarFiltros(cambios) {
@@ -83,6 +84,7 @@ export function limpiarDatos() {
   for (const url of fotos.values()) URL.revokeObjectURL(url);
   fotos.clear();
   Object.assign(estado, { perfil: null, zonas: [], actualizado: 0 });
+  Object.assign(filtros, SIN_FILTROS);                    // quien entre después no hereda la búsqueda de otra persona
 }
 
 // descarga un archivo del servidor (GET o POST) y lo guarda con el nombre que manda el servidor
@@ -107,5 +109,5 @@ export async function bajar(ruta, nombre, opciones = {}) {
 
 export function nombreZona(id) {
   const z = estado.zonas.find((x) => x.id === id);
-  return z ? z.nombre : "Fuera de las zonas";
+  return z ? z.nombre : "Fuera de las parroquias";
 }

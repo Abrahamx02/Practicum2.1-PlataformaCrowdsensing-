@@ -76,9 +76,11 @@ export function direccionAproximada(lat, lon) {
   return pedir("/direccion?" + new URLSearchParams({ lat: lat.toFixed(5), lon: lon.toFixed(5) }).toString(), {}, 8000);
 }
 
-export function buscarSimilares(lat, lon, categoria) {
+export function buscarSimilares(lat, lon, categoria, participante, token) {
   const parametros = new URLSearchParams({ lat: String(lat), lon: String(lon), categoria });
-  return pedir("/reportes/similares?" + parametros.toString(), {}, 6000);
+  // con la llave de este celular el servidor tambien dice si ese problema ya lo reporto esta misma persona
+  if (participante && token) parametros.set("participante_id", participante);
+  return pedir("/reportes/similares?" + parametros.toString(), participante && token ? { headers: { "x-token-participante": token } } : {}, 6000);
 }
 
 // Si el celular perdio su codigo (Safari borra el almacenamiento tras 7 dias sin abrir el sitio, o se limpiaron los datos),

@@ -9,6 +9,7 @@ os.environ.setdefault("SECRETO_APP", "secreto-solo-para-pruebas-automaticas-0123
 os.environ.setdefault("ADMIN_USUARIO", "admin-pruebas")
 os.environ.setdefault("ADMIN_CLAVE_INICIAL", "Clave-Inicial-Pruebas-2026")
 os.environ.setdefault("DIRECCIONES", "0")      # sin consultas a Nominatim en las pruebas
+os.environ.setdefault("RUTAS", "0")            # ni al servicio de rutas
 
 import psycopg
 import pytest

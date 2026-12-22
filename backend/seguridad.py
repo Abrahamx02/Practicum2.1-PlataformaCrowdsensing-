@@ -9,14 +9,15 @@ from fastapi import Request
 from backend import config
 from backend.cache import Limitador
 
-# la variable LIMITE_REPORTES_POR_MINUTO sirve para pruebas de carga (no usar en el piloto)
+# la variable LIMITE_REPORTES_POR_MINUTO sirve para pruebas de carga (no usar en produccion)
 limite_reportes = Limitador("reportes", int(os.getenv("LIMITE_REPORTES_POR_MINUTO", config.LIMITES["reportes_por_minuto_por_ip"])), 60)
 limite_fallos = Limitador("fallos", config.LIMITES["fallos_de_clave_por_minuto"], 60)
 limite_logins = Limitador("logins", config.LIMITES["logins_por_minuto_por_ip"], 60)
 limite_por_codigo = Limitador("reportes_codigo", int(os.getenv("LIMITE_REPORTES_POR_CODIGO", config.LIMITES["reportes_por_minuto_por_participante"])), 60)
 limite_consultas = Limitador("consultas", int(os.getenv("LIMITE_CONSULTAS_POR_MINUTO", config.LIMITES["consultas_por_minuto_por_ip"])), 60)
 limite_mapa = Limitador("mapa", 1200, 60)              # mosaicos del mapa por IP y por minuto
-LIMITADORES = (limite_reportes, limite_por_codigo, limite_fallos, limite_logins, limite_consultas, limite_mapa)
+limite_rutas = Limitador("rutas", 15, 60)              # «Cómo llegar»: por cuenta y por minuto
+LIMITADORES = (limite_reportes, limite_por_codigo, limite_fallos, limite_logins, limite_consultas, limite_mapa, limite_rutas)
 
 # Solo se confia en X-Forwarded-For si el servidor esta detras de un proxy conocido (Render, un tunel propio). Si no,
 # cualquiera podria escribir esa cabecera para esquivar los limites. El proxy agrega la IP real al FINAL de la lista.
@@ -79,7 +80,7 @@ CSP = ("default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script
 
 # ---------- CORS solo para la app instalada (Android/iOS) y solo en las rutas del participante ----------
 RUTAS_APP = ("/api/v1/configuracion", "/api/v1/reportes", "/api/v1/reportes/similares", "/api/v1/mis-reportes",
-             "/api/v1/encuesta", "/api/v1/salud")
+             "/api/v1/encuesta", "/api/v1/salud", "/api/v1/direccion")
 
 
 def ruta_de_app(ruta):

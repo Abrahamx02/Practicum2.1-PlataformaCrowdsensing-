@@ -78,30 +78,30 @@ Meta: **96 horas por estudiante**, repartidas como dice la tabla anterior. Si un
 ### Semana 1 · 26 oct – 1 nov 2026 · Arranque y diseño
 
 | Fecha | Qué se hizo | Evidencia | Quién |
-|---|---|---|---|
+|------|------------------------|------------|-----|
 | Lun 26 – Mié 28 oct | Lectura de la ruta de trabajo y de la bibliografía base; primeras decisiones de alcance (zona de Loja, categorías, consentimiento). | Documento de diseño, consentimiento y benchmarking (docs/entregables) | Equipo |
 | Jue 29 oct | Plan del proyecto: decisiones iniciales (web responsive, categorías fijas, GPS, cámara y reloj, campus UTPL, FastAPI con PostGIS, piloto de 10 a 20 personas) y división del trabajo por integrante. Horario acordado: 2 h diarias de lunes a jueves en el laboratorio. | Plan_del_proyecto_MCS.docx (archivo del equipo) · sección «Cómo se planificó el trabajo» | Equipo |
 ### Semana 2 · 2 – 8 nov 2026 · Diseño y primeras versiones
 
 | Fecha | Qué se hizo | Evidencia | Quién |
-|---|---|---|---|
+|------|------------------------|------------|-----|
 | Durante la semana | Contrato de datos de 12 campos y modelo de la base geoespacial; primeras versiones 2.x (puntaje de calidad, GeoJSON, roles, envío sin conexión, retiro de participantes). | docs/tecnico/CONTRATO_DE_DATOS.md · CHANGELOG (2.x) | Equipo |
 ### Semana 3 · 9 – 15 nov 2026 · Desarrollo
 
 | Fecha | Qué se hizo | Evidencia | Quién |
-|---|---|---|---|
+|------|------------------------|------------|-----|
 | Durante la semana | Desarrollo de la app y del backend; pruebas manuales con los 2 iPhones y 1 Android del equipo. | docs/guias/PRUEBAS_EN_CELULARES.md  | Equipo |
 ### Semana 4 · 16 – 22 nov 2026 · Versiones 3.0 y 4.0
 
 | Fecha | Qué se hizo | Evidencia | Quién |
-|---|---|---|---|
+|------|------------------------|------------|-----|
 | Mié 18 nov | Versión 3.0.0: backend en capas, API versionada, idempotencia, seguridad por roles, formulario en tres pasos con medidor de GPS y panel de administración. 69 pruebas de Python y 14 de JavaScript. | CHANGELOG 3.0.0 · backend/ · frontend/ | Equipo |
 | Sáb 21 nov | Revisión de las indicaciones del Prácticum: arquitectura de cuatro capas (diap. 5) y entregables por estudiante (diap. 13). Los roles son solo en papel: los tres hacen todo juntos. | Capturas de las diapositivas 5 y 13; Practicum_MCS_Indicaciones | Equipo |
 | Dom 22 nov | Versión 4.0.0: un solo panel (Inicio, Mapa, Reportes, Calidad, Participantes, Sistema, Defensa), calidad calculada en el servidor, señales de confianza, app con pestañas, prueba en vivo, paquete ZIP versionado. 99 pruebas de Python y 15 de JavaScript. | CHANGELOG 4.0.0 · migraciones 006 y 007 | Equipo |
 ### Semana 5 · 23 – 29 nov 2026 · Versión 4.1: mapa y seguridad
 
 | Fecha | Qué se hizo | Evidencia | Quién |
-|---|---|---|---|
+|------|------------------------|------------|-----|
 | Jue 26 nov | Arreglo del mapa: CARTO exige llave desde el 25 de septiembre de 2026. La llave queda solo en el servidor y los mosaicos pasan por /api/v1/mapa con respaldo de OpenStreetMap. | backend/mapa.py · backend/rutas_mapa.py · CHANGELOG 4.1.0 | Equipo |
 | Jue 26 nov | Revisión de seguridad: se verificó cada hallazgo contra el código real; se corrigió el límite de tamaño de envíos, las sesiones cerradas, la IP reenviada, el X-Request-ID, los repetidos que llegan a la vez o en desorden y el índice de la base que nunca se había creado (migración 008). | docs/tecnico/SEGURIDAD.md · backend/tests/test_seguridad_v41.py | Equipo |
 | Jue 26 nov | Decisión: sin cuentas de usuario en el piloto; identidad por código al azar más llave secreta por celular. | backend/repositorio.py (comprobar_token) · migración 008 | Equipo |
@@ -110,7 +110,7 @@ Meta: **96 horas por estudiante**, repartidas como dice la tabla anterior. Si un
 ### Semana 6 · 30 nov – 6 dic 2026 · Cierre de la 4.1 y preparación de la exposición
 
 | Fecha | Qué se hizo | Evidencia | Quién |
-|---|---|---|---|
+|------|------------------------|------------|-----|
 | Lun 30 nov | Revisión de seguridad a fondo: pruebas con entradas hostiles (SQL, JSON anidado, archivos falsos, rutas con ../); fotos revisadas por dentro (solo JPEG real, sin EXIF ni datos pegados); dependencias sin vulnerabilidades conocidas (pip-audit). | backend/fotos.py · test_seguridad_v41.py | Equipo |
 | Lun 30 nov | «Validación v1» dentro del panel (dataset sintético y calificación de CSV sin guardar) como entregable de scripts de validación; código de recuperación del participante; descarga de la encuesta en CSV; prueba que impide subir secretos a GitHub. | backend/validacion.py · test_repositorio_limpio.py | Equipo |
 | Mar 1 dic | Presentación de avance de 17 diapositivas con capturas de la app y del panel, y guía de estudio en PDF con preguntas probables, fortalezas y debilidades. | Presentacion_avance_MCS_Loja.pptx y Guia_de_estudio_MCS_Loja.pdf (archivos del equipo, fuera del repositorio) | Equipo |
@@ -121,7 +121,7 @@ Meta: **96 horas por estudiante**, repartidas como dice la tabla anterior. Si un
 ### Semana 7 · 7 – 13 dic 2026 · Versión 5.0: respuesta a las observaciones del avance
 
 | Fecha | Qué se hizo | Evidencia | Quién |
-|---|---|---|---|
+|------|------------------------|------------|-----|
 | Mar 8 dic | Investigación de bases de datos gratuitas de 30 GB o más: Neon, Supabase, Aiven y Render dan de 0,5 a 1 GB; se eligió Azure Database for PostgreSQL con Azure for Students (32 GB, sin tarjeta, 12 meses) y Oracle Always Free (200 GB) como plan B. | docs/guias/DESPLIEGUE_EN_LA_NUBE.md | Equipo |
 | Mar 8 dic | Cuentas con contraseña (scrypt, clave temporal, bloqueo por intentos, sesión JWT en cookie HttpOnly guardada en la base) y cuatro roles con tabla de permisos; el administrador ya no ve datos. | backend/cuentas.py · backend/permisos.py · test_cuentas.py · test_roles.py | Equipo |
 | Mar 8 dic | Migración 009: participantes normalizados (retiro en cascada), hasta 5 fotos por reporte, zonas PostGIS con asignación automática, incidencias con historial, sesiones y archivo de retención. Probada sobre una copia de la base de la versión 4. | backend/migraciones/009_… · docs/tecnico/BASE_DE_DATOS.md | Equipo |
@@ -142,7 +142,7 @@ Meta: **96 horas por estudiante**, repartidas como dice la tabla anterior. Si un
 ### Semana 8 · 14 – 20 dic 2026 · Piloto, segundo avance y versión para el Municipio
 
 | Fecha | Qué se hizo | Evidencia | Quién |
-|---|---|---|---|
+|------|------------------------|------------|-----|
 | Lun 14 dic | Versión 6.2.0-beta: arreglos de las pruebas del piloto, colores accesibles y recuperación del administrador solo con acceso a la base de Azure. | CHANGELOG 6.2.0 | Equipo |
 | Lun 14 dic | Versiones 6.3.0 a 6.3.2-beta: mapa de fondo gratis y sin tarjeta (CARTO con respaldo de OpenStreetMap; se descartó Google Maps porque pide tarjeta) y arreglos de la APK frente a un servidor que se duerme. | CHANGELOG 6.3.x · backend/mapa.py | Equipo |
 | Lun 14 dic | Versión 6.4.0-beta: el administrador cambia umbrales y opciones del sistema desde el panel (Sistema → Ajustes), envío más rápido y pantallas revisadas en celular, tableta y computador. APK 6.4.0 compilada en GitHub Actions. | CHANGELOG 6.4.0 · migración 014 | Equipo |
@@ -152,15 +152,17 @@ Meta: **96 horas por estudiante**, repartidas como dice la tabla anterior. Si un
 | Jue 17 dic | Exposición del segundo avance y demostración en vivo sobre la 6.1.0-beta. Las tutoras indicaron que el piloto sirve para probar el sistema completo y que sus resultados se reflejan en los informes. Observaciones anotadas: ubicar cada reporte por calle o referencia, pensar la app para el ciudadano y el servidor público (no para técnicos), un solo botón de descarga con varios formatos, el mapa del operador sin color y el botón de foto que no respondía en un Android. | Notas de la exposición | Equipo |
 | Jue 17 dic | Versión 6.6.0-beta, orientada al uso municipal: dirección y referencia de cada reporte, bandeja por colas de trabajo, detalle ordenado para salir a atender, descargas en Excel, CSV, GeoJSON y PDF desde un solo botón, mapa con color y tipo visible, arreglo de la cámara en Android y textos de privacidad para el Municipio. | CHANGELOG 6.6.0 · migración 016 · docs/guias/DIRECCIONES.md | Equipo |
 | Jue 17 dic | Versión 6.6.1-beta: los umbrales y pesos de la calidad se ajustan desde Calidad (visualizador), con vista previa sobre los reportes recientes y recálculo al guardar; antes era un simulador al final de la página que no guardaba nada. | CHANGELOG 6.6.1 · backend/tests/test_reglas_calidad.py | Equipo |
-### Semana 9 · 21 – 27 dic 2026 · Revisión del piloto y pruebas de la 6.6
+### Semana 9 · 21 – 27 dic 2026 · Revisión del piloto y pruebas de la 6.7
 
 | Fecha | Qué se hizo | Evidencia | Quién |
-|---|---|---|---|
-| Planificado | Revisión de fotos y de reportes por revisar del piloto; resultados de la encuesta de experiencia; pruebas de la 6.6 en celulares Android e iPhone; completar las direcciones de los reportes del piloto. | Panel · Calidad, Bandeja y Datos | Equipo |
+|------|------------------------|------------|-----|
+| Mar 22 dic | Prueba completa de la 6.6.1 con las tres cuentas y como participante (celular, computador y modo oscuro). Se anotaron 26 observaciones con su prioridad, y los límites, superficies y barrios de las seis parroquias urbanas. | Documento de observaciones del equipo | Equipo |
+| Mar 22 dic | Versión 6.7.0-beta: se corrigen esas observaciones. El área atendida pasa a ser las parroquias, la ruta hasta un reporte se ve dentro del panel, la flecha «atrás» funciona en toda la plataforma, vuelven las tarjetas para elegir el problema y el administrador tiene más ajustes, con límites que no dejan romper nada. | CHANGELOG 6.7.0 · migración 017 · docs/guias/COMO_LLEGAR.md | Equipo |
+| Planificado | Revisión de fotos y de reportes por revisar del piloto; resultados de la encuesta de experiencia; pruebas de la 6.7 en celulares Android e iPhone; completar las direcciones de los reportes del piloto. | Panel · Calidad, Bandeja y Datos | Equipo |
 ### Semana 10 · 28 dic 2026 – 7 ene 2027 · Análisis, informe y entrega final
 
 | Fecha | Qué se hizo | Evidencia | Quién |
-|---|---|---|---|
+|------|------------------------|------------|-----|
 | Planificado | Calibrar umbrales con datos reales; dataset crudo y depurado; informe del piloto y ficha del dataset. | Paquete ZIP versionado | Equipo |
 | Planificado | Últimos 3 días: pruebas completas. Entrega final el jueves 7 de enero de 2027. | Repositorio y EVA | Equipo |
 ## Reuniones con la tutora
@@ -168,7 +170,7 @@ Meta: **96 horas por estudiante**, repartidas como dice la tabla anterior. Si un
 | Fecha | Temas | Acuerdos | Asistentes |
 |---|---|---|---|
 | Semanal (30 a 45 min) | Avance del proyecto y revisión de entregables | Ver el detalle de cada semana | Equipo y tutora |
-## Inventario de lo construido (versión 6.6)
+## Inventario de lo construido (versión 6.7)
 
 | Módulo | Qué incluye | Dónde está |
 |---|---|---|
@@ -210,6 +212,10 @@ Meta: **96 horas por estudiante**, repartidas como dice la tabla anterior. Si un
 | En el fondo de CARTO las farmacias y comercios destacaban más que los reportes | Fondo atenuado; los puntos de reportes quedan como lo más visible | 6.5.0 |
 | El atenuado de la 6.5 dejó el mapa del operador casi en blanco y negro, y los «Nuevo» (gris oscuro) no se distinguían | Fondo con su color; cada punto lleva el tipo dibujado y «Nuevo» va en amarillo | 6.6.0 |
 | En un Android, «Tomar foto» no abría la cámara | La app declara la cámara del sistema (Android 11 o superior lo exige) | 6.6.0 |
+| Los reportes lejos del campus se descartaban aunque estuvieran en una parroquia urbana | El área atendida son las parroquias con 300 m de tolerancia; los descartados por eso se volvieron a evaluar | 6.7.0 |
+| «Cómo llegar» sacaba al operador a otra app | Ruta con OSRM (OpenStreetMap) dibujada en el mapa del panel | 6.7.0 |
+| La flecha «atrás» del navegador sacaba a la gente de la plataforma | Cada pantalla y ventana tiene su lugar en el historial del navegador | 6.7.0 |
+| La lista de tipos de problema parecía un formulario genérico | Vuelven las tarjetas de dos columnas con color | 6.7.0 |
 | Con solo coordenadas, el personal municipal no sabía a qué calle ir | Calle y barrio desde OpenStreetMap y referencia escrita por el ciudadano | 6.6.0 |
 
 ## Aprendizajes y próximos pasos

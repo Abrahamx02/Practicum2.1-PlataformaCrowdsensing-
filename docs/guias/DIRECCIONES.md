@@ -7,8 +7,8 @@ Desde la versión 6.6 cada reporte guarda, además de sus coordenadas, dos datos
 | **Dirección** | Automática: la calle y el barrio más cercanos según OpenStreetMap | Avenida Universitaria 10-25, barrio El Sagrario |
 | **Referencia** | La escribe quien reporta, si quiere (hasta 140 caracteres) | frente a la escuela |
 
-El operador ve los dos en la bandeja y en el detalle, junto con la parroquia. Desde el detalle puede abrir la ruta en Google Maps
-(«Cómo llegar»), copiar las coordenadas o ver los demás reportes de la misma calle o parroquia. La búsqueda de la bandeja también
+El operador ve los dos en la bandeja y en el detalle, junto con la parroquia. Desde el detalle puede ver la ruta en el
+mismo mapa («Cómo llegar», ver `COMO_LLEGAR.md`), copiar las coordenadas o ver los demás reportes de la misma calle o parroquia. La búsqueda de la bandeja también
 encuentra por calle o referencia, y las descargas (Excel, CSV y GeoJSON) traen ambas columnas.
 
 ## Cómo se obtiene la dirección

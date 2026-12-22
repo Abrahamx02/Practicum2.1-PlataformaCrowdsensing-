@@ -11,7 +11,7 @@ from typing import Annotated
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path, Request
 from fastapi.responses import StreamingResponse
 
-from backend import ajustes, almacen, cache, config, cuentas, direcciones, mapa, paquete, repositorio, seguridad
+from backend import ajustes, almacen, area, caminos, cache, config, cuentas, direcciones, mapa, paquete, repositorio, seguridad
 from backend.base import conexion
 from backend.config import CONFIG
 from backend.esquemas import CambioDeUsuario, PedidoArchivo, PedidoPurga, ReporteNuevo, UsuarioNuevo, ZonaNueva
@@ -27,6 +27,14 @@ MAXIMO_CSV_BYTES = 5_000_000
 
 def _evento(con, request, usuario, accion, detalle=""):
     repositorio.registrar_evento(con, usuario["rol"], accion, detalle, huella(ip_del_cliente(request)), usuario["id"])
+
+
+def _cuantos(n, uno, varios):
+    return "%d %s" % (n, uno if n == 1 else varios)
+
+
+def _minutos(n):
+    return _cuantos(n // 60, "hora", "horas") if n >= 60 and n % 60 == 0 else str(n) + " min"
 
 
 # ---------- cuentas ----------
@@ -98,6 +106,7 @@ def borrar_usuario(usuario_id: ID, request: Request, usuario=Depends(requiere("g
 # ---------- zonas ----------
 def _cambio_de_zonas(con):
     reasignados = repositorio.reasignar_zonas(con)
+    area.olvidar()                                       # la app avisa con el contorno nuevo
     cache.olvidar("zonas")
     cache.olvidar("estadisticas")
     return reasignados
@@ -136,8 +145,14 @@ def cambiar_zona(zona_id: ID, datos: ZonaNueva, request: Request, usuario=Depend
 
 
 @router.delete("/zonas/{zona_id}")
-def borrar_zona(zona_id: ID, request: Request, usuario=Depends(requiere("gestionar_zonas"))):
+def borrar_zona(zona_id: ID, request: Request, confirmar: bool = False, usuario=Depends(requiere("gestionar_zonas"))):
+    """Las zonas son el area que atiende el Municipio: borrar una con reportes deja a esos vecinos fuera, asi que se pide
+    confirmarlo aparte. Los reportes no se borran ni se descartan: quedan sin parroquia."""
     with conexion() as con:
+        dentro = con.execute("SELECT count(*) FROM reportes WHERE zona_id = %s", (zona_id,)).fetchone()[0]
+        if dentro and not confirmar:
+            raise HTTPException(status_code=409, detail="Esta zona tiene " + _cuantos(dentro, "reporte", "reportes") +
+                                ". Si la borras, los reportes nuevos de ese lugar quedarán fuera del área atendida.")
         if not repositorio.borrar_zona(con, zona_id):
             raise HTTPException(status_code=404, detail="No existe esa zona")
         reasignados = _cambio_de_zonas(con)
@@ -194,6 +209,9 @@ def retirar_participante(participante_id: Annotated[str, Path(pattern=r"^[A-Za-z
 
 
 # ---------- importar y recalcular ----------
+SI_NO = {"verdadero": True, "true": True, "1": True, "sí": True, "si": True, "falso": False, "false": False, "0": False, "no": False}
+
+
 def _fecha_original(texto):
     """La importacion conserva "recibido_en" si el CSV lo trae; si no sirve, vale "ahora"."""
     try:
@@ -223,6 +241,9 @@ async def importar(request: Request, usuario=Depends(requiere("importar"))):
             recibido = _fecha_original(fila["recibido_en"]) if "recibido_en" in fila else None
             try:
                 fila.pop("fotos_base64", None)
+                for campo in ("consentimiento", "ubicacion_ajustada"):          # el CSV de Urbanica dice verdadero / falso
+                    if campo in fila:
+                        fila[campo] = SI_NO.get(str(fila[campo]).strip().lower(), fila[campo])
                 datos = ReporteNuevo(**fila)
                 fotos = [revisar_foto(f) for f in datos.fotos_base64]
                 with con.transaction():           # cada fila en su propia transaccion pequena: si una falla, las demas siguen
@@ -345,10 +366,8 @@ def servidor(usuario=Depends(requiere("gestionar_sistema"))):
         migraciones = con.execute("SELECT count(*) FROM migraciones").fetchone()[0]
         tablas = con.execute("SELECT (SELECT count(*) FROM reportes), (SELECT count(*) FROM fotos), (SELECT count(*) FROM encuestas), "
                              "(SELECT count(*) FROM usuarios), (SELECT count(*) FROM zonas)").fetchone()
-    zc = CONFIG["zona_concurrida"]
-    return {"version": CONFIG["version_api"], "etapa": CONFIG["etapa"],
-            "etapa_detalle": "aviso de zona concurrida con " + str(zc["minimo"]) + " personas a " + str(zc["radio_m"]) + " m en " + str(zc["minutos"]) + " min"
-                             + ("; sube a alta" if zc.get("subir_a_alta") else ""),
+    return {"version": CONFIG["version_api"], "area": CONFIG["zona"]["nombre"],
+            "rutas": "OpenStreetMap (OSRM)" if caminos.RUTAS_ACTIVAS else "apagadas (se muestra la línea recta)",
             "hora_servidor": datetime.now(timezone.utc).isoformat(), "base_de_datos": "ok",
             "postgresql": version_pg, "postgis": postgis, "migraciones": migraciones, "python": platform.python_version(),
             "entorno": "Docker" if os.path.exists("/.dockerenv") else "Servidor o equipo local", "cache": "Redis" if cache.usa_redis() else "memoria",
@@ -379,14 +398,16 @@ def revision_de_seguridad(request: Request, usuario=Depends(requiere("gestionar_
         recuperaciones = con.execute("SELECT count(*) FROM recuperaciones_admin WHERE creada_en > now() - interval '7 days'").fetchone()[0]
         cap = repositorio.capacidad(con)
     punto("Cuentas del equipo", "ok" if sin_cambiar == 0 and admins >= 1 else "aviso",
-          str(admins) + " administrador(es) activo(s). " + ("Todas las cuentas cambiaron su clave temporal." if sin_cambiar == 0 else
-                                                            str(sin_cambiar) + " cuenta(s) todavía con clave temporal."))
+          _cuantos(admins, "administrador activo", "administradores activos") + ". " +
+          ("Todas las cuentas cambiaron su clave temporal." if sin_cambiar == 0 else
+           _cuantos(sin_cambiar, "cuenta todavía tiene", "cuentas todavía tienen") + " la clave temporal."))
     if recuperaciones:
         punto("Recuperación de administrador", "aviso",
-              str(recuperaciones) + " solicitud(es) de recuperación desde la base de datos en los últimos 7 días. Si no fue tu equipo, "
+              _cuantos(recuperaciones, "solicitud", "solicitudes") + " de recuperación desde la base de datos en los últimos 7 días. Si no fue tu equipo, "
               "alguien tiene acceso a la base: cambia su contraseña en Azure. El detalle está en Auditoría.")
     punto("Ingresos fallidos (última hora)", "ok" if fallidos < 5 else "aviso" if fallidos < 30 else "alerta",
-          ("Ninguno." if fallidos == 0 else str(fallidos) + " intentos.") + (" " + str(bloqueadas) + " cuenta(s) bloqueada(s) ahora." if bloqueadas else ""))
+          ("Ninguno." if fallidos == 0 else _cuantos(fallidos, "intento", "intentos") + ".") +
+          (" " + _cuantos(bloqueadas, "cuenta bloqueada", "cuentas bloqueadas") + " ahora." if bloqueadas else ""))
     punto("Documentación pública de la API", "aviso" if config.HABILITAR_DOCS else "ok",
           "Está encendida (solo para desarrollo)." if config.HABILITAR_DOCS else "Apagada: nadie ve el mapa de la API desde afuera.")
     punto("Límites de uso", "ok", str(seguridad.limite_reportes.maximo) + " reportes por minuto por conexión; " +
@@ -395,6 +416,9 @@ def revision_de_seguridad(request: Request, usuario=Depends(requiere("gestionar_
     punto("Identificar a cada visitante", "aviso" if detras and not seguridad.CONFIAR_EN_PROXY else "ok",
           "Llegan cabeceras de proxy pero no se confía en ellas: todos comparten el mismo límite. Si hay un proxy tuyo delante (Render, Cloudflare), "
           "pon CONFIAR_EN_PROXY=1." if detras and not seguridad.CONFIAR_EN_PROXY else "Cada visitante se cuenta por separado.")
+    punto("Cómo llegar (rutas)", "ok" if caminos.RUTAS_ACTIVAS else "aviso",
+          "La ruta se calcula con OpenStreetMap (OSRM) y se ve dentro del panel; si el servicio no responde, se muestra la línea recta."
+          if caminos.RUTAS_ACTIVAS else "Apagado (RUTAS=0): se muestra solo la línea recta hasta el reporte.")
     fuentes = [n for n, activa in (("CARTO", config.CARTO_API_KEY), ("Stadia Maps", config.STADIA_API_KEY),
                                      ("OpenStreetMap", config.MAPA_RESPALDO_OSM)) if activa]
     # Con CARTO basta para estar en verde; Stadia es un respaldo opcional y su falta no es un problema (6.5).
@@ -406,17 +430,17 @@ def revision_de_seguridad(request: Request, usuario=Depends(requiere("gestionar_
           ("S3 configurado." if almacen.usa_s3() else "Las fotos viven en la base de datos.") if almacen.configurado() else
           "ALMACEN_FOTOS=s3 pero faltan S3_BUCKET, S3_ACCESS_KEY o S3_SECRET_KEY: las fotos no se podrán guardar.")
     punto("Consentimiento", "ok" if sin_consentimiento == 0 else "alerta",
-          "Todos los reportes tienen consentimiento." if sin_consentimiento == 0 else str(sin_consentimiento) + " reportes sin consentimiento.")
+          "Todos los reportes tienen consentimiento." if sin_consentimiento == 0 else _cuantos(sin_consentimiento, "reporte", "reportes") + " sin consentimiento.")
     punto("Direcciones de los reportes", "ok" if direcciones.ACTIVO else "aviso",
           ("Cada reporte nuevo recibe su calle y barrio desde OpenStreetMap (Nominatim)." if direcciones.ACTIVO else
            "Apagado (DIRECCIONES=0): el Municipio verá solo la parroquia y las coordenadas.") +
           ("" if direcciones.CONTACTO or not direcciones.ACTIVO else " Recomendado: DIRECCIONES_CONTACTO con un correo del equipo."))
     punto("Fotos con datos personales", "ok",
-          "No hay fotos." if fotos == 0 else str(fotos) + " fotos. El operador quita las que muestren caras o placas desde el detalle del reporte.")
-    uso = round(100 * cap["usado_bytes"] / config.LIMITE_BYTES_BASE, 1)
-    punto("Espacio de la base de datos", "ok" if uso < CONFIG["capacidad"]["aviso_porcentaje"] else "aviso", str(uso) + " % del espacio contratado.")
-    punto("Sesiones", "ok", "Duran " + str(CONFIG["cuentas"]["sesion_horas"]) + " h (o " + str(CONFIG["cuentas"]["inactividad_minutos"]) +
-          " min sin uso), viajan en una cookie que ningún script puede leer y se cierran al salir o al cambiar la clave.")
+          "No hay fotos." if fotos == 0 else _cuantos(fotos, "foto", "fotos") + ". El operador quita las que muestren caras o placas desde el detalle del reporte.")
+    uso = round(100 * cap["usado_bytes"] / config.LIMITE_BYTES_BASE, 2)               # el mismo redondeo que en Servidor
+    punto("Espacio de la base de datos", "ok" if uso < CONFIG["capacidad"]["aviso_porcentaje"] else "aviso", str(uso).replace(".", ",") + " % del espacio contratado.")
+    punto("Sesiones", "ok", "Duran " + str(CONFIG["cuentas"]["sesion_horas"]) + " h (o " + _minutos(CONFIG["cuentas"]["inactividad_minutos"]) +
+          " sin uso), viajan en una cookie que ningún script puede leer y se cierran al salir o al cambiar la clave.")
     return {"puntos": puntos, "alertas": sum(p["nivel"] == "alerta" for p in puntos), "avisos": sum(p["nivel"] == "aviso" for p in puntos)}
 
 

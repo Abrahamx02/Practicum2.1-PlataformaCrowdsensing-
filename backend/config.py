@@ -14,24 +14,21 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 with open(os.path.join(RAIZ, "configuracion.json"), encoding="utf-8") as archivo:
     CONFIG = json.load(archivo)
 
-
-def aplicar_etapa(config, etapa=None):
-    """Mezcla los umbrales de la etapa activa (piloto o despliegue) sobre la configuracion. Una sola app y un solo archivo:
-    la etapa sale de la variable ETAPA o del campo "etapa" de configuracion.json."""
-    etapa = (etapa or os.getenv("ETAPA") or config.get("etapa") or "piloto").strip().lower()
-    if etapa not in config.get("etapas", {}):
-        logging.getLogger("mcs").warning("Etapa desconocida %r: se usa 'piloto'", etapa)
-        etapa = "piloto"
-    for clave, valores in config["etapas"][etapa].items():
-        if isinstance(valores, dict) and isinstance(config.get(clave), dict):
-            config[clave] = {**config[clave], **valores}
-        else:
-            config[clave] = copy.deepcopy(valores)
-    config["etapa"] = etapa
-    return config
+# por tipo de problema: si se ofrece en la app y que area del Municipio lo atiende (se cambia en Sistema -> Ajustes)
+CONFIG["tipos"] = {c["id"]: {"activo": True, "atiende": c.get("atiende", "")} for c in CONFIG["categorias"]}
+ORIGINAL = copy.deepcopy(CONFIG)          # la configuracion del archivo, sin lo que se cambia desde el panel
 
 
-aplicar_etapa(CONFIG)
+SIN_LIMITE = 36500          # dias (o su equivalente en minutos) que se usan cuando un ajuste de tiempo vale 0 = "siempre"
+
+
+def dias_o_siempre(dias):
+    """0 significa «sin limite»: se convierte en cien años para que las consultas sigan siendo las mismas."""
+    return int(dias) or SIN_LIMITE
+
+
+def minutos_o_siempre(minutos):
+    return int(minutos) or SIN_LIMITE * 1440
 
 
 def _entero(nombre, defecto):
@@ -70,6 +67,12 @@ CARTO_API_KEY = (os.getenv("CARTO_API_KEY") or "").strip()
 STADIA_API_KEY = (os.getenv("STADIA_API_KEY") or "").strip()
 # 1 = si CARTO falla o no hay llave, se usa OpenStreetMap como respaldo (el mapa nunca queda en blanco)
 MAPA_RESPALDO_OSM = os.getenv("MAPA_RESPALDO_OSM", "1") == "1"
+
+# "Como llegar" dentro del panel: servicio de rutas de OpenStreetMap (OSRM), gratis y sin cuenta. RUTAS=0 lo apaga (se muestra
+# solo la linea recta). Para un servidor de rutas propio basta con cambiar las direcciones. Guia: docs/guias/COMO_LLEGAR.md
+RUTAS_ACTIVAS = os.getenv("RUTAS", "1") != "0"
+RUTAS_URL_AUTO = (os.getenv("RUTAS_URL_AUTO") or "https://routing.openstreetmap.de/routed-car/route/v1/driving").strip().rstrip("/")
+RUTAS_URL_PIE = (os.getenv("RUTAS_URL_PIE") or "https://routing.openstreetmap.de/routed-foot/route/v1/foot").strip().rstrip("/")
 
 # Redis (opcional): limites y cache compartidos entre varios servidores. Sin el, todo vive en la memoria de cada servidor.
 REDIS_URL = (os.getenv("REDIS_URL") or "").strip()

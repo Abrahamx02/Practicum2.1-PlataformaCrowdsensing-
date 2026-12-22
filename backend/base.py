@@ -55,9 +55,9 @@ def cerrar_pool():
         pool = None
 
 
-def conexion():
+def conexion(espera=None):
     """Uso:  with conexion() as con: ...   (guarda al terminar bien, deshace si hay error)"""
-    return pool.connection()
+    return pool.connection(timeout=espera)
 
 
 def aplicar_migraciones(url=None):

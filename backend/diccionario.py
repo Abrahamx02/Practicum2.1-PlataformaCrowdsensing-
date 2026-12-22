@@ -2,12 +2,13 @@
 from backend.config import IDS_CATEGORIAS
 
 CAMPOS = [
-    ("id", "entero", "automático", "único", "Identificador único del reporte"),
+    ("id", "entero", "automático", "", "Número del reporte; no se repite"),
     ("participante", "texto", "automático", "P- + 8 caracteres", "Seudónimo del participante (no es su código ni su nombre; no sirve para recuperar nada)"),
-    ("recibido_en", "fecha-hora UTC", "automático", "", "Cuándo llegó al servidor"),
-    ("fecha_dispositivo", "fecha-hora UTC", "sí", "con zona horaria", "Momento en que la persona envió el reporte desde su celular (hora del celular)"),
-    ("categoria", "texto", "sí", ", ".join(IDS_CATEGORIAS), "Tipo de problema urbano (lista en configuracion.json)"),
-    ("descripcion", "texto", "en «Otro» (o foto)", "máximo 280 caracteres", "Detalle escrito por el participante"),
+    ("recibido_en", "fecha-hora UTC", "automático", "", "Cuándo llegó al servidor (hora universal: Loja va 5 horas antes)"),
+    ("fecha_dispositivo", "fecha-hora UTC", "sí", "trae zona horaria", "Momento en que la persona envió el reporte desde su celular (hora del celular), en hora universal: Loja va 5 horas antes"),
+    ("fecha_loja", "texto", "automático", "AAAA-MM-DD HH:MM", "La misma fecha en hora de Loja, para leerla sin convertir (solo en el CSV)"),
+    ("categoria", "texto", "sí", ", ".join(IDS_CATEGORIAS), "Tipo de problema urbano"),
+    ("descripcion", "texto", "en «Otro» (o foto)", "hasta 280 caracteres, o lo que fije el Municipio", "Detalle escrito por el participante"),
     ("direccion", "texto", "automático", "máximo 200 caracteres", "Calle y barrio aproximados del punto, según OpenStreetMap (vacío si allí no hay calle conocida)"),
     ("referencia", "texto", "no", "máximo 140 caracteres", "Cómo encontrar el lugar, escrito por quien reporta (por ejemplo, frente a la escuela)"),
     ("lat", "decimal", "sí", "-90 a 90", "Latitud WGS84"),
@@ -36,7 +37,7 @@ CAMPOS = [
     ("confirmaciones", "entero", "automático", "0 o más", "Cuántas personas distintas, además de quien lo reportó primero, confirmaron el problema con un reporte válido (solo en los principales)"),
     ("p_completitud", "decimal", "calculado", "0 a 1", "¿Trae los datos obligatorios y algo de texto o foto?"),
     ("p_validez", "decimal", "calculado", "0 a 1", "¿Categoría permitida y coordenadas posibles?"),
-    ("p_exactitud", "decimal", "calculado", "0 a 1", "¿Dentro de la zona y con GPS preciso?"),
+    ("p_exactitud", "decimal", "calculado", "0 a 1", "¿Dentro de las parroquias y con GPS preciso?"),
     ("p_consistencia", "decimal", "calculado", "0 a 1", "¿La fecha del celular cuadra con la de llegada?"),
     ("p_unicidad", "decimal", "calculado", "0 a 1", "¿No es un reporte repetido?"),
     ("p_oportunidad", "decimal", "calculado", "0 a 1", "¿Llegó rápido a la plataforma?"),

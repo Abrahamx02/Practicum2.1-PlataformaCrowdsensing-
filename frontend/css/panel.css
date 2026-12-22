@@ -215,7 +215,6 @@
 /* ---- Sistema → Ajustes: grupos plegables, una fila por ajuste y una barra para guardar que aparece solo con cambios ---- */
 .ajustes-cabecera { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px 20px; flex-wrap: wrap; margin-bottom: 4px; }
 .ajustes-cabecera .sub-titulo { margin: -8px 0 0; }
-.ajuste-etapa { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .grupo-ajustes { margin: 0; font-size: 1rem; border-top: 1px solid var(--borde); }
 .grupo-ajustes:first-of-type { margin-top: 12px; }
 .grupo-ajustes > summary { list-style: none; display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 10px 2px; color: var(--texto); font-weight: 700; }
@@ -355,3 +354,59 @@ td small.referencia { display: block; color: var(--texto-suave); }
 .umbral.peso output { font-size: .8rem; font-weight: 600; color: var(--texto-suave); grid-column: 1 / -1; text-align: left; }
 .nota-cambiada { color: var(--texto-suave); }
 .acciones-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 12px; }
+
+/* ---- 6.7: «Cómo llegar» dentro del panel ---- */
+.hoja-ruta { width: min(100%, 860px); height: 92dvh; }
+.hoja-ruta .hoja-caja { height: 92dvh; }
+.hoja-ruta .hoja-cabecera h2 { font-size: 1.25rem; }
+.ruta-mapa { flex: 1 1 auto; min-height: 220px; position: relative; }
+.ruta-mapa .mapa { height: 100%; min-height: 0; border-radius: 0; box-shadow: none; }
+.ruta-mapa .mapa-arriba { display: none; }
+.ruta-panel { flex: 0 1 auto; max-height: 46%; overflow: auto; display: grid; gap: 10px; align-content: start; padding: 12px 18px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid var(--borde); }
+.ruta-fila { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.ruta-fila .segmentos button { display: inline-flex; align-items: center; gap: 6px; }
+.ruta-panel .alerta { margin-top: 0; }
+.ruta-cifras { display: flex; align-items: baseline; gap: 10px; } .ruta-cifras strong { font-size: 1.5rem; letter-spacing: -.02em; } .ruta-cifras span { font-size: 1.05rem; color: var(--texto-suave); }
+/* la próxima indicación, como un letrero de calle */
+.ruta-siguiente { display: grid; grid-template-columns: 32px 1fr auto; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 10px; background: #1a2229; color: #fff; }
+.ruta-siguiente .icono { width: 28px; height: 28px; color: #f2b705; stroke-width: 2.3; } .ruta-siguiente small { color: #f2b705; font-weight: 700; font-size: .9rem; white-space: nowrap; }
+.ruta-siguiente strong { line-height: 1.25; }
+:root[data-tema="oscuro"] .ruta-siguiente { box-shadow: 0 0 0 1px var(--borde); }
+.ruta-pasos { list-style: none; margin: 6px 0 0; padding: 0; } .ruta-pasos li { display: grid; grid-template-columns: 24px 1fr auto; gap: 10px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--borde); font-size: .94rem; }
+.ruta-pasos li:last-child { border-bottom: 0; } .ruta-pasos .icono { width: 20px; height: 20px; } .ruta-pasos small { color: var(--texto-suave); white-space: nowrap; }
+.ruta-pasos .hecho { opacity: .5; } .ruta-pasos .actual { font-weight: 700; }
+.capa-ruta path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.ruta-borde { stroke: #fff; stroke-width: 10; } .ruta-linea { stroke: #2b4fc4; stroke-width: 6; }
+:root[data-tema="oscuro"] .ruta-borde { stroke: #0c1013; } :root[data-tema="oscuro"] .ruta-linea { stroke: #7fa2ff; }
+.ruta-linea.recta { stroke-dasharray: 2 11; } .ruta-borde.recta { stroke-width: 0; }
+.ruta-aqui, .ruta-destino { position: absolute; left: 0; top: 0; pointer-events: none; }
+.ruta-aqui i { position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; background: #2b4fc4; border: 4px solid #fff; box-shadow: 0 0 0 7px rgba(43, 79, 196, .22), 0 2px 6px rgba(0, 0, 0, .4); }
+.ruta-destino .icono { position: absolute; left: -20px; top: -38px; width: 40px; height: 40px; color: #fff; fill: var(--teja); stroke-width: 1.6; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .4)); }
+.ruta-mapa .mapa { cursor: crosshair; }
+@media (min-width: 720px) and (max-height: 700px) { .ruta-panel { max-height: 52%; } }
+
+/* ---- 6.7: barra superior: con texto en pantallas anchas, un menú con nombres en el celular ---- */
+.solo-celular { display: none !important; }
+@media (max-width: 720px) { .solo-ancho { display: none !important; } .solo-celular { display: inline-flex !important; } .boton-barra.solo-celular span { display: inline; } .panel .barra .titulos { display: block !important; } }
+.menu-cuenta { display: grid; gap: 8px; } .menu-cuenta > .paso-ayuda { margin: -6px 0 6px; }
+.menu-tema { display: grid; gap: 8px; padding: 10px 0; } .menu-tema > span { font-size: .85rem; font-weight: 650; color: var(--texto-suave); }
+.largo-clave { margin: -4px 2px 4px; } .largo-clave.bien { color: var(--ok); }
+.fila-descartado { color: var(--error) !important; font-weight: 600; }
+.mismo-problema .boton { margin-top: 10px; }
+.recordatorio { color: var(--aviso); font-weight: 600; }
+.dias-eje.un-dia { justify-content: center; }
+
+/* ---- 6.7: ajustes con «Siempre» y con textos ---- */
+.campo-con-siempre { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 14px; }
+.casilla { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-size: .9rem; font-weight: 600; cursor: pointer; }
+.casilla input { width: 20px; height: 20px; min-height: 0; margin: 0; accent-color: var(--senal); }
+.campo-numero input:disabled { opacity: .45; }
+.campo-texto { display: grid; gap: 4px; width: min(100%, 340px); } .campo-texto .unidad { text-align: right; font-size: .75rem; }
+.campo-texto-ajuste { width: 100%; }
+.lista-cambios { list-style: none; margin: 12px 0; padding: 0; max-height: 40dvh; overflow: auto; } .lista-cambios li { display: grid; gap: 2px; padding: 9px 0; border-bottom: 1px solid var(--borde); } .lista-cambios li:last-child { border: 0; }
+.lista-cambios span { color: var(--texto-suave); font-size: .9rem; overflow-wrap: anywhere; }
+.panel #hoja .hoja-cabecera { padding-right: 18px !important; }
+.bloque-lugar .boton-secundario { background: var(--superficie); }
+.meta > .sub-titulo { margin: 2px 0 0; }
+@media (min-width: 1000px) { #vista-tablero .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.ruta-mapa .mapa-pie { min-height: 0; }

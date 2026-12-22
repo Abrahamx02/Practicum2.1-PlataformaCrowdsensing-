@@ -51,4 +51,11 @@
 <symbol id="i-filtro" viewBox="0 0 24 24"><path d="M4 5h16l-6 7.5V19l-4-2v-4.5z"/></symbol>
 <symbol id="i-tablero" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="9" rx="1.8"/><rect x="13.5" y="3.5" width="7" height="5" rx="1.8"/><rect x="13.5" y="11.5" width="7" height="9" rx="1.8"/><rect x="3.5" y="15.5" width="7" height="5" rx="1.8"/></symbol>
 <symbol id="i-foto-mas" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M12 10.5v5M9.5 13h5"/></symbol>
+<symbol id="i-ruta" viewBox="0 0 24 24"><circle cx="6" cy="18.5" r="2.3"/><circle cx="18" cy="5.5" r="2.3"/><path d="M8.3 18.5H15a3.6 3.6 0 0 0 0-7.2H9a3.6 3.6 0 0 1 0-7.2h6.6" transform="translate(0 .7)"/></symbol>
+<symbol id="i-ir-recto" viewBox="0 0 24 24"><path d="M12 20.5v-16M6 10l6-6 6 6"/></symbol>
+<symbol id="i-ir-izquierda" viewBox="0 0 24 24"><path d="M18 20.5v-7a4 4 0 0 0-4-4H5M10 4L4.5 9.5 10 15"/></symbol>
+<symbol id="i-ir-derecha" viewBox="0 0 24 24"><path d="M6 20.5v-7a4 4 0 0 1 4-4h9M14 4l5.5 5.5L14 15"/></symbol>
+<symbol id="i-ir-vuelta" viewBox="0 0 24 24"><path d="M17.5 20.5v-10a5.2 5.2 0 0 0-10.4 0V16M3 12l4.1 4.4L11.200 12"/></symbol>
+<symbol id="i-carro" viewBox="0 0 24 24"><path d="M4 16.500v-4l2-5.200A2 2 0 0 1 7.900 6h8.200A2 2 0 0 1 18 7.300l2 5.200v4M3.500 12.500h17M4 16.500h16v2.500h-2.600v-2.500M4 16.500V19h2.600v-2.500"/></symbol>
+<symbol id="i-pie" viewBox="0 0 24 24"><circle cx="13" cy="4" r="1.900"/><path d="M12.500 8.500l-1.500 5 3 2.500 1 5M11 13.500L9.500 17 7 20.500M12.500 8.500L8.800 10.500 8 13.500M12.500 8.500l2.200 3 3 1"/></symbol>
 </svg>

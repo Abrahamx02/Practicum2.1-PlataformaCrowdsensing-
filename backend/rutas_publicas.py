@@ -7,7 +7,7 @@ from typing import Optional
 
 from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Path, Query, Request, Response
 
-from backend import almacen, cache, direcciones, mapa, repositorio
+from backend import almacen, area, cache, direcciones, mapa, repositorio
 from backend.base import conexion
 from backend.config import CONFIG, IDS_CATEGORIAS
 from backend.esquemas import PATRON_CODIGO, PATRON_TOKEN, Encuesta, ReporteNuevo
@@ -57,11 +57,14 @@ def salud(respuesta: Response, base: bool = False):
 @router.get("/configuracion", tags=["Estado"])
 def configuracion():
     """El formulario lee de aqui las categorias, la zona, los limites y la version del consentimiento (una sola fuente de verdad).
-    Solo lo que el formulario necesita: ni metas del piloto, ni reglas de calidad, ni ninguna clave.
+    Solo lo que el formulario necesita: ni metas, ni reglas de calidad, ni ninguna clave.
     """
-    return {"version": CONFIG["version_api"], "categorias": CONFIG["categorias"], "zona": CONFIG["zona"], "captura": CONFIG["captura"],
+    tipos = CONFIG["tipos"]
+    return {"version": CONFIG["version_api"], "zona": CONFIG["zona"], "area": area.para_la_app(),
+            # todas (hacen falta los nombres de los reportes viejos); "activo" dice si se ofrece para reportar
+            "categorias": [{**c, **tipos[c["id"]]} for c in CONFIG["categorias"]], "municipio": CONFIG["municipio"], "captura": CONFIG["captura"],
             "consentimiento": CONFIG["consentimiento"], "estados_atencion": CONFIG["incidencias"]["estados"],
-            "gravedad": CONFIG["gravedad"], "etapa": CONFIG["etapa"],
+            "gravedad": CONFIG["gravedad"],
             "mapa_publico": {k: CONFIG["mapa_publico"][k] for k in ("activo", "dias", "dias_opciones", "redondeo_m")},
             # que mapa de fondo usa la pagina (solo el nombre: las llaves nunca salen del servidor)
             "mapa_fondo": mapa.fuente_principal()}
@@ -85,12 +88,13 @@ def crear_reporte(datos: ReporteNuevo, request: Request, respuesta: Response, ta
     with conexion() as con:
         _exigir_dueno(con, datos.participante_id, datos.token_participante, registrar=True)
         nuevo_id, creado = repositorio.guardar_reporte(con, datos, [f for f in fotos if f])
+        como = repositorio.como_quedo(con, nuevo_id)
     _recordar_participante(request, respuesta, datos.participante_id, datos.token_participante)
     if not creado:
         respuesta.status_code = 200
     else:
         tareas.add_task(direcciones.completar_reporte, nuevo_id)   # la calle se busca despues de responder: no demora el envio
-    return {"id": nuevo_id, "estado": "creado" if creado else "ya_recibido"}
+    return {"id": nuevo_id, "estado": "creado" if creado else "ya_recibido", **como}
 
 
 @router.get("/direccion", tags=["Participante"])
@@ -108,9 +112,11 @@ def direccion_aproximada(request: Request, lat: float = Query(ge=-90, le=90, all
 
 @router.get("/reportes/similares", tags=["Participante"])
 def reportes_similares(request: Request, lat: float = Query(ge=-90, le=90), lon: float = Query(ge=-180, le=180),
-                       categoria: str = Query(max_length=40)):
+                       categoria: str = Query(max_length=40), participante_id: Optional[str] = Query(default=None, pattern=PATRON_CODIGO),
+                       x_token_participante: Optional[str] = Header(default=None, pattern=PATRON_TOKEN)):
     """Antes de enviar: avisa si ese problema ya esta reportado y sigue abierto. El reporte se puede enviar igual: se suma
     como confirmacion y ayuda a priorizarlo. Solo devuelve cuantos hay, a que distancia y cuantas confirmaciones.
+    Si la persona se identifica con la llave de su celular, tambien dice si ese problema ya lo reporto ella misma ("propio").
     """
     if not limite_consultas.permitir(ip_del_cliente(request)):
         raise HTTPException(status_code=429, detail="Demasiadas consultas seguidas. Espera un minuto.")
@@ -119,8 +125,13 @@ def reportes_similares(request: Request, lat: float = Query(ge=-90, le=90), lon:
     with conexion() as con:
         cercanos = repositorio.problemas_abiertos_cerca(con, lat, lon, categoria)
         zona = repositorio.reportes_en_zona(con, lat, lon)
+        propio = None
+        if participante_id and x_token_participante and repositorio.comprobar_token(con, participante_id, x_token_participante):
+            propio = repositorio.ya_lo_reporto(con, participante_id, lat, lon, categoria)
     return {"similares": len(cercanos), "mas_cercano_m": round(cercanos[0]["distancia_m"]) if cercanos else None,
             "confirmaciones": cercanos[0]["confirmaciones"] if cercanos else 0,
+            "numero": cercanos[0]["id"] if cercanos else None,
+            "propio": {"id": propio["id"], "fecha": propio["fecha_dispositivo"]} if propio else None,
             "zona": {"concurrida": zona["concurrida"], "personas": zona["personas"], "radio_m": zona["radio_m"], "minutos": zona["minutos"]}}
 
 
@@ -130,7 +141,7 @@ def _parametros_publicos(request, dias, categoria):
         raise HTTPException(status_code=404, detail="El mapa público está apagado")
     if not limite_consultas.permitir(ip_del_cliente(request)):
         raise HTTPException(status_code=429, detail="Demasiadas consultas seguidas. Espera un minuto.")
-    if dias not in CONFIG["mapa_publico"]["dias_opciones"]:
+    if dias != 0 and dias not in CONFIG["mapa_publico"]["dias_opciones"]:         # 0 = todo el tiempo
         raise HTTPException(status_code=422, detail="Periodo no permitido")
     if categoria is not None and categoria not in IDS_CATEGORIAS:
         raise HTTPException(status_code=422, detail="Categoría no permitida")
@@ -171,7 +182,7 @@ CONSEJOS = {
     "duplicado": "Ya habías enviado este mismo reporte hace unos minutos; contamos solo uno.",
     "confirma otro reporte": "Otra persona ya lo había reportado: tu reporte lo confirma y ayuda a que se atienda antes.",
     "repite un reporte propio": "Ya lo habías reportado antes; se suma a tu primer reporte.",
-    "fuera de la zona": "Quedó fuera de la zona del estudio.",
+    "fuera de la zona": "El punto está fuera de las parroquias urbanas de Loja, y el Municipio no puede atenderlo desde aquí.",
     "baja precisión": "El GPS no fue muy preciso. La próxima vez sal a un lugar abierto y espera unos segundos.",
     "fecha incoherente": "La hora de tu celular no coincidió con la del servidor. Activa la hora automática.",
     "sin descripción ni foto": "Una descripción o una foto ayuda a entender mejor el problema.",
@@ -214,12 +225,15 @@ def mis_reportes(request: Request, respuesta: Response, participante_id: str = Q
         consejos = [CONSEJOS[m] for m in motivos if m in CONSEJOS]
         if any(m not in CONSEJOS for m in motivos):
             consejos.append("El equipo lo va a revisar.")
+        repetido = "duplicado" in motivos or "repite un reporte propio" in motivos
         salida.append({"id": f["id"], "categoria": f["categoria"], "recibido_en": f["recibido_en"], "fotos": f["num_fotos"],
                        "estado": ESTADOS_SIMPLES.get(f["estado_calidad"], "recibido"), "atencion": f["estado_atencion"],
                        "consejos": consejos, "descripcion": f["descripcion"], "referencia": f["referencia"], "direccion": f["direccion"] or None, "fecha": f["fecha_dispositivo"],
                        "atencion_actualizada_en": f["atencion_actualizada_en"], "lat": f["lat"], "lon": f["lon"],
                        "precision_m": f["precision_m"], "ajustada": f["ubicacion_ajustada"], "fotos_ids": f["fotos_ids"],
                        "otras_personas": f["otras_personas"], "confirma": f["principal_id"] is not None,
+                       "problema": f["principal_id"], "problema_propio": bool(f["principal_propio"]), "repetido": repetido,
+                       "fuera_de_area": "fuera de la zona" in motivos,
                        "foto_solucion": f["foto_solucion"]})
     return salida
 

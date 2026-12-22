@@ -10,6 +10,9 @@ from backend.config import CONFIG, IDS_CATEGORIAS, LIMITES
 
 MAX_FOTOS = LIMITES["max_fotos"]
 LARGO_FOTO_B64 = int(LIMITES["tamano_maximo_foto_bytes"] * 4 / 3) + 100
+# El largo que se puede escribir se cambia en Ajustes y lo cuida la app. El servidor acepta siempre hasta el maximo posible:
+# si se rechazara por el ajuste del momento, se perderian los reportes que un celular guardo sin internet antes del cambio.
+MAX_DESCRIPCION = 1000
 PATRON_CODIGO = r"^[A-Za-z0-9_-]{3,40}$"
 PATRON_TOKEN = r"^[A-Za-z0-9_-]{16,128}$"
 ESTADOS_ATENCION = tuple(e["id"] for e in CONFIG["incidencias"]["estados"])
@@ -25,7 +28,7 @@ class ReporteNuevo(BaseModel):
     id_cliente: Optional[UUID] = None
     participante_id: str = Field(pattern=PATRON_CODIGO)
     categoria: str
-    descripcion: str = Field(default="", max_length=CONFIG["captura"]["max_descripcion"])
+    descripcion: str = Field(default="", max_length=MAX_DESCRIPCION)
     # 6.6: como ubicarlo sin coordenadas ("frente a la escuela", "junto a la parada"); opcional
     referencia: str = Field(default="", max_length=140)
     lat: float = Field(ge=-90, le=90, allow_inf_nan=False)
@@ -127,9 +130,16 @@ class CambioDeClave(BaseModel):
 
 
 class UsuarioNuevo(BaseModel):
-    usuario: str = Field(pattern=r"^[A-Za-z0-9._-]{3,40}$")
+    usuario: str = Field(max_length=40)
     nombre: str = Field(default="", max_length=80)
     rol: Literal["visualizador", "operador", "administrador"]
+
+    @field_validator("usuario")
+    @classmethod
+    def usuario_valido(cls, valor):
+        if not re.fullmatch(r"[A-Za-z0-9._-]{3,40}", valor):
+            raise ValueError("El usuario lleva de 3 a 40 letras sin tildes, números, punto, guion o guion bajo (sin espacios)")
+        return valor
 
     @field_validator("nombre")
     @classmethod
@@ -165,6 +175,13 @@ class CambioDeAtencion(BaseModel):
         if self.estado_atencion is None and self.prioridad is None and not self.nota:
             raise ValueError("Indica un estado, una prioridad o una nota")
         return self
+
+
+class PedidoRuta(BaseModel):
+    """Donde esta la persona del equipo. Va en el cuerpo (no en la direccion) para que no quede en ningun registro."""
+    lat: float = Field(ge=-90, le=90, allow_inf_nan=False)
+    lon: float = Field(ge=-180, le=180, allow_inf_nan=False)
+    modo: Literal["auto", "pie"] = "auto"
 
 
 class Decision(BaseModel):

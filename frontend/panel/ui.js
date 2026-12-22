@@ -12,8 +12,20 @@ export function nombreCategoria(config, id) {
   return c ? c.nombre : id;
 }
 
-export const hora = (iso) => new Date(iso).toLocaleTimeString("es-EC", { hour: "2-digit", minute: "2-digit" });
-export const fechaLarga = (iso) => new Date(iso).toLocaleString("es-EC", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).replace(".", "");
+// hora de 24 h: se lee igual en todas partes y no deja puntos sueltos («a. m.») en medio de las frases
+export const hora = (iso) => new Date(iso).toLocaleTimeString("es-EC", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+export const fechaLarga = (iso) => new Date(iso).toLocaleString("es-EC", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).replace(/\./g, "");
+export const fechaCorta = (iso) => new Date(iso).toLocaleDateString("es-EC", { day: "numeric", month: "short", year: "numeric" }).replace(/\./g, "");
+
+// "1 reporte", "4 reportes"
+export const cuantos = (n, uno, varios) => num(n) + " " + (Number(n) === 1 ? uno : varios);
+// 10080 min se lee mejor como "7 días"
+export function minutosLegibles(m) {
+  if (m >= 1440 && m % 1440 === 0) return cuantos(m / 1440, "día", "días");
+  if (m >= 60 && m % 60 === 0) return cuantos(m / 60, "hora", "horas");
+  return num(m) + " min";
+}
+export const porciento = (n) => Number(n).toLocaleString("es-EC", { maximumFractionDigits: 2 }) + " %";
 
 // "hace 5 min", "hace 3 h", "ayer 14:05" o "12 dic"
 export function hace(iso) {
@@ -56,7 +68,7 @@ export function tarjeta(titulo, ...contenido) {
 }
 export { icono as iconoPanel };
 
-export const NOMBRE_ATENCION = { nuevo: "Nuevo", en_atencion: "En atención", resuelto: "Resuelto", no_procede: "No procede" };
+export const NOMBRE_ATENCION = { nuevo: "Recibido", en_atencion: "En atención", resuelto: "Resuelto", no_procede: "No procede" };
 export const NOMBRE_PRIORIDAD = { alta: "Alta", media: "Media", baja: "Baja" };
 export const NOMBRE_ROL = { visualizador: "Visualizador de datos", operador: "Operador municipal", administrador: "Administrador" };
 

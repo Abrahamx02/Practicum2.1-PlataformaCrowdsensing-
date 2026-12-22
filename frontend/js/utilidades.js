@@ -52,6 +52,47 @@ export function dentroDeZona(lat, lon, zona) {
   return lat >= zona.lat_min && lat <= zona.lat_max && lon >= zona.lon_min && lon <= zona.lon_max;
 }
 
+// Dentro del area que atiende el Municipio: el contorno de las parroquias que manda el servidor (par-impar sobre todos los
+// anillos). Si no llego (sin internet la primera vez), el rectangulo de la ciudad.
+export function dentroDelArea(lat, lon, config) {
+  const contorno = config.area && config.area.contorno;
+  if (!Array.isArray(contorno) || !contorno.length) return dentroDeZona(lat, lon, config.zona);
+  let dentro = false;
+  for (const anillo of contorno) {
+    for (let i = 0, j = anillo.length - 1; i < anillo.length; j = i++) {
+      const [xi, yi] = anillo[i], [xj, yj] = anillo[j];
+      if ((yi > lat) !== (yj > lat) && lon < (xj - xi) * (lat - yi) / (yj - yi) + xi) dentro = !dentro;
+    }
+  }
+  return dentro;
+}
+
+// Como volver a dar el permiso de ubicacion, segun donde se abrio Urbanica (cada sistema lo tiene en otro lugar)
+export function ayudaPermisoUbicacion(plataforma, canal) {
+  const inicio = "El permiso de ubicación está desactivado. ";
+  if (canal === "app") {
+    return inicio + (plataforma === "ios"
+      ? "Abre Ajustes del iPhone, busca Urbánica, entra a Ubicación y elige «Al usar la app»."
+      : "Abre Ajustes del celular, entra a Aplicaciones, Urbánica, Permisos, Ubicación, y elige «Permitir solo mientras se usa la app».");
+  }
+  if (plataforma === "ios") {
+    return inicio + "En el iPhone: Ajustes, Privacidad y seguridad, Localización. Actívala y, en Safari, elige «Al usar la app».";
+  }
+  if (canal === "pwa") {
+    return inicio + "Mantén presionado el ícono de Urbánica, entra a Información de la app, Permisos, Ubicación, y elige Permitir.";
+  }
+  return inicio + "Toca el ícono que está a la izquierda de la dirección de la página, entra a Permisos, Ubicación, y elige Permitir.";
+}
+
+// "en los últimos 15 minutos", "en la última hora", "en los últimos 7 días"; 0 = sin límite de tiempo
+export function textoDeMinutos(m) {
+  if (!m) return "en total";
+  if (m < 60) return "en los últimos " + m + " minutos";
+  const horas = Math.round(m / 60), dias = Math.round(m / 1440);
+  if (m < 1440) return horas === 1 ? "en la última hora" : "en las últimas " + horas + " horas";
+  return dias === 1 ? "en el último día" : "en los últimos " + dias + " días";
+}
+
 // Devuelve el nivel de precision segun los umbrales de la configuracion
 export function nivelDePrecision(metros, captura) {
   if (metros <= captura.precision_objetivo_m) return { nivel: "excelente", texto: "Excelente" };
@@ -91,7 +132,7 @@ export function errorDeContenido(categoria, descripcion, hayFoto, minimo) {
 }
 
 // Version de esta app (va en cada reporte para separar datos de versiones distintas). Se cambia al publicar una version.
-export const VERSION_APP = "6.6.1";
+export const VERSION_APP = "6.7.0";
 
 // Distancia en metros entre dos puntos (haversine). Sirve para saber cuanto movio la persona el pin respecto del GPS.
 export function distanciaM(a, b) {

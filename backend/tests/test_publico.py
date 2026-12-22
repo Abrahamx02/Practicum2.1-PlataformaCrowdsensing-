@@ -43,7 +43,7 @@ def test_reenvio_del_mismo_reporte_no_duplica(anonimo):
     primero = anonimo.post("/api/v1/reportes", json=datos)
     segundo = anonimo.post("/api/v1/reportes", json=datos)
     assert primero.status_code == 201 and segundo.status_code == 200
-    assert segundo.json() == {"id": primero.json()["id"], "estado": "ya_recibido"}
+    assert segundo.json()["id"] == primero.json()["id"] and segundo.json()["estado"] == "ya_recibido"
 
 
 def test_hasta_cinco_fotos_por_reporte(anonimo, operador):

@@ -1,5 +1,5 @@
 """Rutas de lectura del equipo: tablero, mapa, lista y detalle de reportes, exportaciones (visualizador) y lo comun a todos."""
-from typing import Annotated, Optional
+from typing import Annotated, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from fastapi.responses import StreamingResponse
@@ -100,10 +100,10 @@ def estadisticas(f: Filtros = Depends(filtros_de_consulta), usuario=Depends(requ
     cal = CONFIG["calidad"]
     datos["reglas"] = {"pesos": cal["pesos"], "minimo_aceptar": cal["minimo_aceptar"], "minimo_revisar": cal["minimo_revisar"],
                        "precision_maxima_m": cal["precision_maxima_m"], "distancia_duplicado_m": cal["distancia_duplicado_m"],
-                       "minutos_duplicado": cal["minutos_duplicado"], "zona": CONFIG["zona"],
+                       "minutos_duplicado": cal["minutos_duplicado"], "fuera_de_area": cal["fuera_de_area"],
                        "agrupar_distancia_m": CONFIG["incidencias"]["agrupar_distancia_m"],
                        "originales": {k: ajustes.valor_original(k) for k in CLAVES_CALIDAD}}
-    datos["piloto"] = CONFIG["piloto"]
+    datos["metas"] = {k: CONFIG["metas"][k] for k in ("dias_para_resolver", "porcentaje_resueltos")}
     cache.guardar(clave, datos, 20)           # 20 s: muchas personas mirando el tablero no repiten la consulta
     return datos
 
@@ -173,9 +173,11 @@ def _flujo_reportes(f):
 
 
 @router.get("/exportar.csv", tags=["Visualizador"])
-def exportar_csv(request: Request, f: Filtros = Depends(filtros_de_consulta), usuario=Depends(requiere("exportar"))):
+def exportar_csv(request: Request, f: Filtros = Depends(filtros_de_consulta), usuario=Depends(requiere("exportar")),
+                 separador: Literal["coma", "punto_y_coma"] = "coma"):
+    """Con separador=punto_y_coma (y coma decimal) se abre directo en Excel en español. Con coma, el formato estandar."""
     _registrar_descarga(request, usuario, "csv")
-    return StreamingResponse(paquete.csv_por_partes(_flujo_reportes(f)), media_type="text/csv; charset=utf-8",
+    return StreamingResponse(paquete.csv_por_partes(_flujo_reportes(f), para_excel=separador == "punto_y_coma"), media_type="text/csv; charset=utf-8",
                              headers={"Content-Disposition": "attachment; filename=reportes.csv"})
 
 
@@ -186,7 +188,7 @@ def exportar_xlsx(request: Request, f: Filtros = Depends(filtros_de_consulta), u
     _registrar_descarga(request, usuario, "xlsx")
     with conexion() as con:
         filas, _ = repositorio.listar_reportes(con, f, None, 20000)
-    valores = [[paquete.neutralizar(v) if isinstance(v, str) else v for v in (_legible(c, r[c]) for c, _ in COLUMNAS_INFORME)] for r in filas]
+    valores = [[paquete.neutralizar(v) if isinstance(v, str) else v for v in (_legible(c, r) for c, _ in COLUMNAS_INFORME)] for r in filas]
     return Response(content=paquete.xlsx([t for _, t in COLUMNAS_INFORME], valores, "Reportes"),
                     media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     headers={"Content-Disposition": "attachment; filename=reportes.xlsx"})

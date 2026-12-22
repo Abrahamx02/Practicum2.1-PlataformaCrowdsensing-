@@ -1,6 +1,7 @@
 // Pagina /mapa/: el mapa publico de transparencia, sin cuenta y sin instalar nada (se puede compartir el enlace).
 import { obtenerConfiguracion } from "./api.js";
 import { $, el, icono } from "./interfaz.js";
+import { iniciarNavegacion } from "./navegacion.js";
 import { crearTransparencia } from "./transparencia.js";
 
 async function iniciar() {
@@ -17,5 +18,6 @@ async function iniciar() {
   const vista = crearTransparencia(config);
   main.replaceChildren(vista.elemento);
   vista.mostrar();
+  iniciarNavegacion({ vista: "mapa" }, (e) => e);        // la flecha «atrás» cierra el detalle abierto, no la página
 }
 iniciar();

@@ -22,6 +22,7 @@ def distancia_m(lat1, lon1, lat2, lon2):
 
 
 def dentro_de_zona(lat, lon):
+    """Solo cuando no hay zonas cargadas: el rectangulo de configuracion.json."""
     return ZONA["lat_min"] <= lat <= ZONA["lat_max"] and ZONA["lon_min"] <= lon <= ZONA["lon_max"]
 
 
@@ -49,7 +50,7 @@ def senales(r, anterior=None, recientes=0):
 
 def evaluar(r, duplicado=False, anterior=None, recientes=0, confirma=None):
     """R: dict con categoria, lat, lon, precision_m, fecha_dispositivo, recibido_en, descripcion, tiene_foto
-    (y, si los hay, ubicacion_ajustada y velocidad_ms).
+    (y, si los hay, ubicacion_ajustada, velocidad_ms y en_zona: si cae en una parroquia o a menos de 300 m de una).
     duplicado: la misma persona ya mando este reporte hace pocos minutos (doble envio): se descarta.
     confirma: "otra_persona" si otra persona ya habia reportado este problema y sigue abierto (es un dato valido que lo
     confirma, pero no es un problema nuevo: unicidad a medias y en el dataset depurado cuenta dentro del principal);
@@ -60,7 +61,8 @@ def evaluar(r, duplicado=False, anterior=None, recientes=0, confirma=None):
 
     valida = (r["categoria"] in IDS_CATEGORIAS and r["lat"] is not None and r["lon"] is not None
               and -90 <= r["lat"] <= 90 and -180 <= r["lon"] <= 180)
-    fuera_zona = (not faltan) and not dentro_de_zona(r["lat"], r["lon"])
+    en_zona = r.get("en_zona")
+    fuera_zona = (not faltan) and not (dentro_de_zona(r["lat"], r["lon"]) if en_zona is None else en_zona)
     baja_precision = precision is None or precision > CAL["precision_maxima_m"]
 
     fecha_mala = False
@@ -97,7 +99,12 @@ def evaluar(r, duplicado=False, anterior=None, recientes=0, confirma=None):
         estado = "revisar"
     if puntaje >= CAL["minimo_aceptar"] and not faltan and not baja_precision:
         estado = "aceptar"
-    if duplicado or fuera_zona or fecha_mala or faltan or not valida:     # problemas graves
+    if fuera_zona and CAL["fuera_de_area"] == "revisar":                  # el Municipio prefiere que lo mire una persona
+        estado = "revisar"
+        fuera_descarta = False
+    else:
+        fuera_descarta = fuera_zona
+    if duplicado or fuera_descarta or fecha_mala or faltan or not valida:     # problemas graves
         estado = "descartar"
 
     avisos = senales(r, anterior, recientes)

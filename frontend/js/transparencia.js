@@ -5,7 +5,7 @@ import { pedir } from "./api.js";
 import { el, icono } from "./interfaz.js";
 import { crearMapaBase } from "./mapa-base.js";
 
-const NOMBRES = { nuevo: "Sin atender", en_atencion: "En atención", resuelto: "Resuelto", no_procede: "No procede" };
+const NOMBRES = { nuevo: "Recibido", en_atencion: "En atención", resuelto: "Resuelto", no_procede: "No procede" };
 const num = (n) => Number(n || 0).toLocaleString("es-EC");
 const fecha = (d) => new Date(d + "T12:00:00").toLocaleDateString("es-EC", { day: "numeric", month: "long", year: "numeric" });
 const dias = (n) => (n < 1 ? "menos de un día" : Math.round(n) === 1 ? "1 día" : Math.round(n) + " días");
@@ -36,8 +36,8 @@ export function crearTransparencia(config) {
   });
 
   const periodo = el("div", { class: "segmentos", role: "group", "aria-label": "Periodo" },
-    ...opciones.dias_opciones.map((d) => el("button", { type: "button", "aria-pressed": String(d === filtro.dias), "data-dias": d,
-      text: d === 365 ? "1 año" : d + " días", onclick: (e) => {
+    ...[...opciones.dias_opciones, 0].map((d) => el("button", { type: "button", "aria-pressed": String(d === filtro.dias), "data-dias": d,
+      text: d === 0 ? "Todo" : d === 365 ? "1 año" : d + " días", onclick: (e) => {
         filtro.dias = d;
         periodo.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === e.currentTarget)));
         recargar();
@@ -82,7 +82,7 @@ export function crearTransparencia(config) {
           el("div", {}, el("div", { class: "cab" }, el("strong", { text: nombreCategoria(c.categoria) }), el("span", { text: num(c.resueltos) + " de " + num(c.total) + " resueltos" })),
             el("div", { class: "pista-tipo" }, barra)));
       }) : [el("p", { class: "paso-ayuda", text: "Todavía no hay problemas en este periodo." })]));
-      actualizado.textContent = r.ultima_actualizacion ? "Último cambio de estado: " + new Date(r.ultima_actualizacion).toLocaleString("es-EC", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + "." : "";
+      actualizado.textContent = r.ultima_actualizacion ? "Último cambio de estado: " + new Date(r.ultima_actualizacion).toLocaleString("es-EC", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) + "." : "";
     } catch (e) {
       cifras.replaceChildren(el("div", { class: "alerta error" }, icono("alerta"), el("p", { text: e.message })));
     }
@@ -96,7 +96,7 @@ export function crearTransparencia(config) {
     const desde = Math.max(0, Math.floor((Date.now() - new Date(p.fecha + "T12:00:00")) / 86400000));
     const estadoTexto = p.estado_atencion === "resuelto" && p.dias_para_resolver != null ? "Resuelto en " + dias(p.dias_para_resolver)
       : p.estado_atencion === "no_procede" ? "El Municipio lo revisó y no procede"
-        : p.estado_atencion === "en_atencion" ? "El Municipio está trabajando en esto" : "Reportado hace " + dias(desde) + "; aún sin atender";
+        : p.estado_atencion === "en_atencion" ? "El Municipio está trabajando en esto" : "Recibido hace " + dias(desde);
     hoja.replaceChildren(el("div", { class: "hoja-caja" }, el("div", { class: "hoja-asa" }),
       el("div", { class: "hoja-cabecera" },
         el("span", { class: "ico-cat c-" + p.categoria }, icono(p.categoria)),
