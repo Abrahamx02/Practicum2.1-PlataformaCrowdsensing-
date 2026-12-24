@@ -1,5 +1,5 @@
 // Panel del equipo: entrada con usuario y contraseña, cambio de la clave temporal, menu segun el rol y navegacion.
-import { botonTema, selectorEfectos, selectorTema } from "../js/interfaz.js";
+import { botonTema, conOjo, selectorEfectos, selectorTema } from "../js/interfaz.js";
 import { anotar, iniciarNavegacion, reemplazar, terminarNavegacion, volverA } from "../js/navegacion.js";
 import { pedir } from "../js/api.js";
 import { iniciarTeclado } from "../js/teclado.js";
@@ -132,7 +132,7 @@ function dibujarBarra() {
   const perfil = estado.perfil;
   const cuenta = el("button", { type: "button", class: "chip-cuenta solo-ancho", title: "Mi cuenta y contraseña", onclick: abrirMiCuenta },
     icono("llave"), el("span", { text: quienEs(perfil) }), el("small", { text: NOMBRE_ROL[perfil.rol] }));
-  const tema = botonTema();
+  const tema = el("button", { type: "button", class: "boton-icono", title: "Apariencia y movimiento", "aria-label": "Apariencia y movimiento", "aria-haspopup": "dialog", onclick: abrirApariencia }, icono("apariencia"));
   tema.classList.add("solo-ancho");
   // siempre a la vista, también en el celular: es lo que más se toca al vigilar la bandeja
   const actualizador = el("button", { type: "button", class: "boton-barra boton-actualizar", "aria-label": "Actualizar", title: "Volver a pedir los datos", onclick: async () => {
@@ -178,12 +178,18 @@ document.addEventListener("visibilitychange", () => {
   if (["bandeja", "caso", "cuadrillas", "miruta", "tablero", "mapa", "reportes"].includes(actual)) actualizar();
 });
 
+const ajustesDeVista = () => [el("div", { class: "menu-tema" }, el("span", { text: "Apariencia" }), selectorTema()),
+  el("div", { class: "menu-tema" }, el("span", { text: "Movimiento y efectos" }), selectorEfectos())];
+function abrirApariencia() {
+  const ventana = $("dialogo");
+  ventana.replaceChildren(el("div", { class: "dialogo-caja menu-cuenta" }, el("h2", { text: "Cómo se ve" }), ...ajustesDeVista()));
+  ventana.showModal();
+}
 function abrirMenu() {
   const menu = $("dialogo"), perfil = estado.perfil;
   const opcion = (dibujo, texto, accion) => el("button", { type: "button", class: "opcion-menu", onclick: () => { menu.close(); accion(); } }, icono(dibujo), texto);
   menu.replaceChildren(el("div", { class: "dialogo-caja menu-cuenta" }, el("h2", { text: quienEs(perfil) }), el("p", { class: "paso-ayuda", text: NOMBRE_ROL[perfil.rol] }),
-    el("div", { class: "menu-tema" }, el("span", { text: "Apariencia" }), selectorTema()),
-    el("div", { class: "menu-tema" }, el("span", { text: "Movimiento y efectos" }), selectorEfectos()),
+    ...ajustesDeVista(),
     opcion("llave", "Cambiar mi contraseña", abrirMiCuenta),
     opcion("salir", "Cerrar sesión", cerrarSesion)));
   menu.showModal();
@@ -211,17 +217,16 @@ function mostrarAcceso(mensaje) {
   document.querySelectorAll("#contenido-panel > .vista, #nav, #hoja, #dialogo, #cambio-clave").forEach((v) => v.replaceChildren());
   $("acciones").hidden = $("nav").hidden = true;
   mostrar("acceso");
-  verClave(false);
+  claveConOjo.ocultar();
   $("clave").value = "";
-  $("error-acceso").hidden = !mensaje;
-  if (mensaje) $("error-acceso").lastChild.textContent = mensaje;
+  decirEnEntrada(mensaje);
   if (matchMedia("(pointer: fine)").matches) $("usuario").focus();          // en el celular el teclado no se abre solo: primero se ve la pantalla
 }
 
 function formularioDeClave(contenedor, { titulo, texto, alTerminar, cancelable }) {
-  const actualC = el("input", { type: "password", autocomplete: "current-password", placeholder: "Contraseña actual (o la temporal)", "aria-label": "Contraseña actual", required: true });
+  const actualC = el("input", { type: "password", autocomplete: "current-password", required: true });
   const minimo = (estado.perfil && estado.perfil.clave_minima) || 12;
-  const nueva = el("input", { type: "password", autocomplete: "new-password", placeholder: "Contraseña nueva (" + minimo + " caracteres o más)", "aria-label": "Contraseña nueva", "aria-describedby": "largo-clave", maxlength: "128", required: true });
+  const nueva = el("input", { type: "password", autocomplete: "new-password", "aria-describedby": "largo-clave", maxlength: "128", required: true });
   const largo = el("p", { class: "paso-ayuda nota largo-clave", id: "largo-clave", "aria-live": "polite" });
   const medir = () => {
     const faltan = minimo - nueva.value.length;
@@ -229,11 +234,12 @@ function formularioDeClave(contenedor, { titulo, texto, alTerminar, cancelable }
       : repetir.value && repetir.value !== nueva.value ? "El largo está bien, pero las dos no coinciden." : "El largo está bien.";
     largo.classList.toggle("bien", faltan <= 0 && (!repetir.value || repetir.value === nueva.value));
   };
-  const repetir = el("input", { type: "password", autocomplete: "new-password", placeholder: "Repite la contraseña nueva", "aria-label": "Repite la contraseña nueva", required: true });
+  const repetir = el("input", { type: "password", autocomplete: "new-password", maxlength: "128", required: true });
   nueva.addEventListener("input", medir); repetir.addEventListener("input", medir); medir();
   const mensaje = el("div", { class: "alerta error", role: "alert", hidden: true }, icono("alerta"), el("p"));
   const guardar = el("button", { type: "submit", class: "boton boton-primario boton-ancho", text: "Guardar contraseña" });
   const fallo = (t) => { mensaje.hidden = false; mensaje.lastChild.textContent = t; };
+  const campo = (id, nombre, entrada, ...debajo) => { entrada.id = "clave-" + id; return el("div", { class: "campo-entrada" }, el("label", { for: entrada.id, text: nombre }), conOjo(entrada), ...debajo); };
   const form = el("form", { class: "form-clave", onsubmit: (e) => { e.preventDefault(); mensaje.hidden = true;
     if (nueva.value.length < minimo) { fallo("La contraseña nueva es muy corta: necesita " + minimo + " caracteres o más."); nueva.focus(); return; }
     if (nueva.value !== repetir.value) { fallo("Las dos contraseñas nuevas no coinciden."); return; }
@@ -241,7 +247,7 @@ function formularioDeClave(contenedor, { titulo, texto, alTerminar, cancelable }
       try { await enviarJson("/auth/clave", "POST", { actual: actualC.value, nueva: nueva.value }); alTerminar(); }
       catch (err) { fallo(err.message); }
     }); } },
-    actualC, nueva, largo, repetir,
+    campo("actual", estado.perfil && estado.perfil.debe_cambiar_clave ? "Contraseña temporal" : "Contraseña actual", actualC), campo("nueva", "Contraseña nueva", nueva, largo), campo("repetida", "Repite la contraseña nueva", repetir),
     el("p", { class: "paso-ayuda nota", text: "Consejo: usa una frase fácil de recordar para ti y difícil de adivinar, como «la-tortuga-de-Vilcabamba-come-mango». No la reutilices en otros sitios." }),
     mensaje, guardar,
     cancelable ? el("button", { type: "button", class: "boton boton-texto boton-ancho", text: "Cancelar", onclick: () => $("dialogo").close() }) : null);
@@ -337,28 +343,29 @@ async function cerrarSesion() {
   mostrarAcceso();
 }
 
-function verClave(si) {
-  $("clave").type = si ? "text" : "password";
-  $("ver-clave").textContent = si ? "Ocultar" : "Mostrar";
-  $("ver-clave").setAttribute("aria-pressed", String(si));
+const claveConOjo = conOjo($("clave"));
+/** El aviso de la entrada: lo que pasó, en fuerte; lo que hay que saber, debajo. */
+function decirEnEntrada(mensaje) {
+  const [que, ...mas] = String(mensaje || "").split(/(?<=\.)\s+/);
+  $("error-acceso").hidden = !mensaje;
+  $("error-acceso").lastElementChild.replaceChildren(el("strong", { text: que }), ...(mas.length ? [el("span", { text: mas.join(" ") })] : []));
 }
-$("ver-clave").addEventListener("click", () => { verClave($("clave").type === "password"); $("clave").focus({ preventScroll: true }); });
 $("clave").addEventListener("keyup", (e) => { $("mayusculas").hidden = !(e.getModifierState && e.getModifierState("CapsLock")); });
 $("tema-acceso").append(botonTema());
 
 $("formulario-acceso").addEventListener("submit", (e) => {
   e.preventDefault();
-  $("error-acceso").hidden = true;
+  decirEnEntrada("");
   conCarga($("boton-entrar"), async () => {
     try {
       const perfil = await pedir("/auth/ingresar", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ usuario: $("usuario").value.trim(), clave: $("clave").value }) });
-      verClave(false);
+      claveConOjo.ocultar();
       $("clave").value = "";
       await entrar(perfil);
     } catch (error) {
-      $("error-acceso").hidden = false;
-      $("error-acceso").lastChild.textContent = error.message;
+      decirEnEntrada(error.message);
+      if (!$("acceso").hidden && $("clave").value && matchMedia("(pointer: fine)").matches) { $("clave").focus({ preventScroll: true }); $("clave").select(); }      // lista para escribirla otra vez
     }
   });
 });

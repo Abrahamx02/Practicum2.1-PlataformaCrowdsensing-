@@ -83,4 +83,9 @@ test("los autos de la entrada van todos hacia la ciudad, sin chocar ni quedarse 
 test("solo si casi todos los movimientos van a tirones se pasa a efectos sencillos", async () => {
   const { vaATirones } = await import("../frontend/js/nivel.js");
   assert.equal(vaATirones([.9, .9, .9]), false, "con pocas muestras no se decide"); assert.equal(vaATirones([0, 0, .1, .9, 0, 0]), false); assert.equal(vaATirones([.6, .7, .5, .9, .1, .6]), true);
+  // la escena de la entrada: baja la nitidez solo si sirve de algo, y no se rinde en un equipo que va a 30 cuadros para ahorrar batería
+  const { queHacer } = await import("../frontend/panel/escena.js"), uno = queHacer({ medio: 33, previo: 0, nitidez: 1.25, completa: 1.25 });
+  assert.equal(queHacer({ medio: 16, previo: 0, nitidez: 1.25, completa: 1.25 }).nitidez, 1.25); assert.ok(uno.nitidez < 1.25);
+  assert.deepEqual(queHacer({ medio: 33, previo: 33, nitidez: uno.nitidez, completa: 1.25 }), { nitidez: 1.25, conforme: true, lento: false });
+  assert.equal(queHacer({ medio: 80, previo: 82, nitidez: .9, completa: 1.25 }).lento, true);
 });

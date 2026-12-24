@@ -36,6 +36,7 @@
       <div class="entrada-escena" id="acceso-escena">
         <div id="puerta" role="img" aria-label="La Puerta de la Ciudad de Loja, con el río, el puente y el cerro Villonaco detrás"></div>
         <strong class="palabra-marca" aria-hidden="true"><svg viewBox="14.500 9.500 35 44"><path d="M15 9.500H25V36.500A7 7 0 0 0 39 36.500V23.500H49V36.500A17 17 0 0 1 15 36.500Z"/><circle cx="32" cy="19.500" r="4.600"/></svg>rbánica</strong>
+        <button type="button" class="escena-boton" id="escena-boton" hidden></button>
         <p class="tiempo-loja" id="tiempo-loja" hidden><span></span> <a href="https://www.met.no/en" target="_blank" rel="noopener noreferrer">MET Norway</a> <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></p>
       </div>
       <div class="entrada-lado">
@@ -45,10 +46,10 @@
           <form id="formulario-acceso">
             <div class="alerta error" id="error-acceso" role="alert" hidden><svg class="icono"><use href="/iconos.svg#i-alerta"/></svg><p></p></div>
             <label class="campo-entrada"><span>Usuario</span><input type="text" id="usuario" name="usuario" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" required maxlength="40"></label>
-            <div class="campo-entrada"><label for="clave">Contraseña</label><input type="password" id="clave" name="clave" autocomplete="current-password" enterkeyhint="go" required maxlength="128" aria-describedby="mayusculas"><button type="button" id="ver-clave" aria-pressed="false">Mostrar</button><small id="mayusculas" role="status" hidden>Tienes las mayúsculas activadas</small></div>
+            <div class="campo-entrada"><label for="clave">Contraseña</label><input type="password" id="clave" name="clave" autocomplete="current-password" enterkeyhint="go" required maxlength="128" aria-describedby="mayusculas"><small id="mayusculas" role="status" hidden>Tienes las mayúsculas activadas</small></div>
             <button type="submit" class="boton boton-primario boton-ancho" id="boton-entrar">Entrar</button>
           </form>
-          <p class="entrada-ayuda">¿Olvidaste tu contraseña? Pide una temporal al administrador.</p>
+          <p class="entrada-ayuda"><strong>¿Olvidaste tu contraseña?</strong> <span>Pide una temporal al administrador.</span></p>
         </section>
         <section class="entrada-caja" id="cambio-clave" hidden></section>
       </div>

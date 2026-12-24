@@ -47,7 +47,7 @@ export function queQuepan(vista, puntos, zMin, zMax, borde = {}) {
   return { lat: latC, lon: lonC, z };
 }
 
-const quieto = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const quieto = () => typeof document === "object" && document.documentElement.dataset.calma !== undefined;
 
 // ---------- cámara con gestos ----------
 // opciones:

@@ -2,6 +2,24 @@
 
 Formato: `MAYOR.MENOR.PARCHE`. Cada versión dice **qué cambia**, **qué debe hacer el equipo** y **qué se rompe**.
 
+## 6.9.1-beta · 2026-12-24
+
+La entrada del panel, corregida.
+
+- **La escena se mueve también en los computadores con las animaciones de Windows apagadas**, que son muchos. Un botón en la esquina la detiene
+  o la vuelve a mover, y se recuerda.
+- «Completos», en Movimiento y efectos, ahora manda sobre lo que diga el sistema. En automático se sigue respetando y se explica por qué
+  no hay animaciones. En el computador se elige en el botón de apariencia de arriba; antes solo estaba en el menú del celular.
+- En los equipos que limitan la pantalla a 30 cuadros para ahorrar batería, la escena ya no se ve borrosa ni se apaga.
+- Las contraseñas se ven con un ojo, igual en todas las pantallas: entrar, elegir una nueva y confirmar una descarga. Al cambiarla, cada
+  campo lleva su nombre encima.
+- «¿Olvidaste tu contraseña?» va centrado debajo de «Entrar» en todos los tamaños, y el aviso de clave incorrecta se lee en dos partes. En
+  el computador la clave queda marcada para escribirla otra vez.
+
+**Qué debe hacer el equipo:** nada más que desplegarla. Las apps 6.9.0 reciben el cambio solas.
+
+**Qué se rompe:** nada.
+
 ## 6.9.0-beta · 2026-12-24
 
 Quién va a cada lugar. El operador asigna los problemas a cuadrillas, ellas ven su recorrido en el celular y quien reportó dice si quedó

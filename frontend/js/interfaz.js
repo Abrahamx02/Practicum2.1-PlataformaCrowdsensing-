@@ -109,12 +109,34 @@ export function preguntar({ titulo, valor = "", boton = "Guardar", largo = 80 })
 }
 
 // pide la contraseña de quien ya entró, para lo más delicado; devuelve lo escrito o null si se cancela
+/** Un campo de contraseña con su ojo para verla. Devuelve la caja; `ocultar()` la vuelve a tapar. */
+export function conOjo(campo) {
+  const boton = el("button", { type: "button", class: "ojo" });
+  const poner = (ver) => {
+    campo.type = ver ? "text" : "password";
+    boton.replaceChildren(icono(ver ? "ojo-no" : "ojo"));
+    boton.title = ver ? "Ocultar la contraseña" : "Ver la contraseña";
+    boton.setAttribute("aria-label", boton.title);
+  };
+  boton.addEventListener("pointerdown", (e) => e.preventDefault());        // el campo no pierde el foco: en el celular el teclado no parpadea
+  boton.addEventListener("click", () => {
+    const enfocado = document.activeElement === campo, de = campo.selectionStart, a = campo.selectionEnd;
+    poner(campo.type === "password");
+    if (enfocado) { campo.focus({ preventScroll: true }); try { campo.setSelectionRange(de, a); } catch { /* el navegador ya puso el cursor */ } }
+  });
+  poner(false);
+  const caja = el("span", { class: "con-ojo" });
+  if (campo.parentNode) campo.replaceWith(caja);
+  caja.append(campo, boton);
+  return Object.assign(caja, { ocultar: () => poner(false) });
+}
+
 export function pedirClave({ titulo, texto, boton }) {
   return new Promise((resolver) => {
     const campo = el("input", { type: "password", autocomplete: "current-password", maxlength: "200", "aria-label": "Tu contraseña", placeholder: "Tu contraseña", required: true });
     let dicho = null;
     const ventana = el("dialog", { class: "dialogo", "aria-label": titulo }, el("form", { class: "dialogo-caja", onsubmit: (e) => { e.preventDefault(); dicho = campo.value || null; ventana.close(); } },
-      el("h2", { text: titulo }), el("p", { class: "paso-ayuda", text: texto }), campo,
+      el("h2", { text: titulo }), el("p", { class: "paso-ayuda", text: texto }), conOjo(campo),
       el("div", { class: "acciones" }, el("button", { type: "button", class: "boton boton-secundario", text: "Cancelar", onclick: () => ventana.close() }), el("button", { type: "submit", class: "boton boton-primario", text: boton }))));
     ventana.addEventListener("close", () => { ventana.remove(); resolver(dicho); }, { once: true });
     document.body.append(ventana);
@@ -169,7 +191,7 @@ if (typeof HTMLDialogElement !== "undefined" && !HTMLDialogElement.prototype.__u
 // los numeros "suben" hasta su valor (da sensacion de panel vivo)
 export function contar(nodo, valor, formato = (n) => Number(n).toLocaleString("es-EC")) {
   const final = Number(valor);
-  if (!Number.isFinite(final) || window.matchMedia("(prefers-reduced-motion: reduce)").matches) { nodo.textContent = formato(final); return; }
+  if (!Number.isFinite(final) || document.documentElement.dataset.calma !== undefined) { nodo.textContent = formato(final); return; }
   const inicio = performance.now();
   const paso = (ahora) => {
     const t = Math.min(1, (ahora - inicio) / 700);
@@ -203,7 +225,7 @@ export function botonTema() {
 export function selectorLetra() {
   const caja = el("div", { class: "segmentos", role: "group", "aria-label": "Tamaño de la letra" });
   const pintar = () => caja.replaceChildren(...[["normal", "Normal"], ["grande", "Grande"]].map(([clave, texto]) =>
-    el("button", { type: "button", "aria-pressed": String(window.MCS_TEMA.letra() === clave), text: texto, onclick: () => { window.MCS_TEMA.fijarLetra(clave); pintar(); } })));
+    el("button", { type: "button", "aria-pressed": String(window.MCS_TEMA.letra() === clave), text: texto, onclick: () => { window.MCS_TEMA.fijarLetra(clave); pintar(); caja.querySelector("[aria-pressed=true]").focus(); } })));
   pintar();
   return caja;
 }
@@ -211,17 +233,23 @@ export function selectorLetra() {
 /** Efectos visuales: en automático el equipo decide; se puede fijar a mano. */
 export function selectorEfectos() {
   const caja = el("div", { class: "segmentos", role: "group", "aria-label": "Efectos visuales" });
-  const pintar = () => caja.replaceChildren(...[["auto", "Automático"], ["completos", "Completos"], ["sencillos", "Sencillos"]].map(([clave, texto]) =>
-    el("button", { type: "button", "aria-pressed": String(window.MCS_TEMA.efectos() === clave), text: texto, onclick: () => { window.MCS_TEMA.fijarEfectos(clave); pintar(); } })));
+  const nota = el("small", { class: "nota-efectos", role: "status" });
+  const pintar = () => {
+    const cual = window.MCS_TEMA.efectos();
+    caja.replaceChildren(...[["auto", "Automático"], ["completos", "Completos"], ["sencillos", "Sencillos"]].map(([clave, texto]) =>
+      el("button", { type: "button", "aria-pressed": String(cual === clave), text: texto, onclick: () => { window.MCS_TEMA.fijarEfectos(clave); pintar(); caja.querySelector("[aria-pressed=true]").focus(); } })));
+    nota.textContent = cual === "auto" && window.MCS_TEMA.sistemaQuieto() ? "Este equipo tiene las animaciones apagadas. Con «Completos» se ven igual." : "";
+    nota.hidden = !nota.textContent;
+  };
   pintar();
-  return caja;
+  return el("div", { class: "efectos-caja" }, caja, nota);
 }
 
 export function selectorTema() {
   const opciones = [["auto", "Automático"], ["claro", "Claro"], ["oscuro", "Oscuro"]];
   const caja = el("div", { class: "segmentos", role: "group", "aria-label": "Apariencia" });
   const pintar = () => caja.replaceChildren(...opciones.map(([clave, texto]) =>
-    el("button", { type: "button", "aria-pressed": String(window.MCS_TEMA.modo() === clave), text: texto, onclick: () => { window.MCS_TEMA.fijar(clave); pintar(); } })));
+    el("button", { type: "button", "aria-pressed": String(window.MCS_TEMA.modo() === clave), text: texto, onclick: () => { window.MCS_TEMA.fijar(clave); pintar(); caja.querySelector("[aria-pressed=true]").focus(); } })));
   pintar();
   return caja;
 }

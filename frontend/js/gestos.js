@@ -37,7 +37,7 @@ export function velocidadFinal(muestras, ahora, ventana = 90) {
 }
 
 const hayVentana = () => Boolean(document.querySelector("dialog[open]"));
-const sinMovimiento = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const sinMovimiento = () => document.documentElement.dataset.calma !== undefined;
 // lo que ya usa el dedo para otra cosa: mapas, deslizadores y zonas que se desplazan a los lados
 const NO_TOCAR = ".mapa, input[type=range], textarea, .visor";
 function desplazaALosLados(nodo) {

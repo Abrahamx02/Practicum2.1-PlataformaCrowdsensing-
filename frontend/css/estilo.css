@@ -240,6 +240,10 @@ details ul { padding-left: 1.2rem; color: var(--texto-suave); }
 .segmentos { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--superficie-2); max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .segmentos button { flex: none; white-space: nowrap; border: 0; padding: 8px 14px; border-radius: 7px; background: none; color: var(--texto-suave); font: inherit; font-size: .88rem; font-weight: 600; cursor: pointer; transition: background .15s, color .15s; }
 .segmentos button[aria-pressed="true"] { background: var(--superficie); color: var(--texto); box-shadow: 0 0 0 1px var(--borde); }
+.efectos-caja { display: grid; gap: 6px; min-width: 0; } .menu-tema .segmentos button { flex: 1; padding-inline: 8px; } .nota-efectos { color: var(--texto-suave); font-size: .88rem; line-height: 1.4; max-width: 38ch; } .nota-efectos[hidden] { display: none; }
+/* contraseñas: el ojo va dentro del campo, centrado. Edge trae uno propio: se quita para que no salgan dos */
+.con-ojo { position: relative; display: block; } .con-ojo input { width: 100%; padding-right: 56px; } .con-ojo input::-ms-reveal, .con-ojo input::-ms-clear { display: none; }
+.ojo { position: absolute; right: 4px; top: 0; bottom: 0; display: grid; place-items: center; width: 48px; height: 44px; margin: auto 0; padding: 0; border: 0; border-radius: 9px; background: none; color: var(--texto-suave); cursor: pointer; touch-action: manipulation; } .ojo:hover { color: var(--texto); } .ojo:focus-visible { outline: 3px solid var(--senal); outline-offset: -3px; } .ojo .icono { width: 23px; height: 23px; stroke-width: 1.8; }
 
 /* debajo de la barra, para no tapar sus botones */
 .avisos { position: fixed; inset: calc(var(--alto-barra, 60px) + 10px) 0 auto; z-index: 100; display: grid; justify-items: center; gap: 8px; width: auto; height: auto; margin: 0; padding: 0; border: 0; background: none; overflow: visible; pointer-events: none; }
@@ -319,7 +323,8 @@ dialog::backdrop { background: rgba(0, 0, 0, .5); animation: velo .3s both; }
 /* modo liviano: celulares con poca memoria o pocos nucleos (tema.js pone data-ligero). Sin animaciones ni sombras grandes. */
 :root[data-ligero] *, :root[data-ligero] *::before, :root[data-ligero] *::after { animation: none !important; transition: none !important; }
 :root[data-ligero] { --sombra: 0 0 0 1px var(--borde); }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+/* sin movimiento: lo pide el sistema y nadie eligio «Completos» (tema.js pone data-calma) */
+:root[data-calma] *, :root[data-calma] *::before, :root[data-calma] *::after { animation: none !important; transition: none !important; }
 @media print { .pestanas, .barra, .avisos { display: none !important; } body { background: #fff; color: #000; } }
 
 /* ---- varias fotos (hasta 5) ---- */

@@ -93,22 +93,34 @@ export function crearTransito(azar = Math.random) {
   return { paso, todos: () => autos };                    // el que va más lejos se pinta primero
 }
 
+const NADA = { parar() {}, pausar() {}, sigue: () => false };
 const LUZ = { dia: "dia", nublado: "nublado", limpio: "naranja", naranja: "naranja", violeta: "naranja", noche: "noche", "noche-nublada": "noche" };
 
 /**
- * Pone la escena viva en el lienzo. `alDejar` se llama si hay que volver al dibujo quieto ("no-puede" o "lento").
- * Devuelve { parar, medir }.
+ * Si va lenta, primero baja la nitidez. Si bajarla no la hace más rápida, el tope lo pone el equipo (30 cuadros por segundo para ahorrar
+ * batería, por ejemplo): se le devuelve la nitidez. Solo se rinde por debajo de unos 20 cuadros por segundo.
  */
-export async function darVida(lienzo, { cielo, archivo, recorte, datos, alEmpezar, alDejar }) {
-  let vivo = true, cuadro = 0;
-  const gl = lienzo.getContext("webgl", { alpha: false, antialias: false, depth: false, powerPreference: "low-power", failIfMajorPerformanceCaveat: true });
+export function queHacer({ medio, previo, nitidez, completa }) {
+  if (medio <= 25) return { nitidez, conforme: false, lento: false };
+  if (previo > 25 && medio > previo * .85) return { nitidez: medio > 50 ? nitidez : completa, conforme: medio <= 50, lento: medio > 50 };
+  if (nitidez > .75) return { nitidez: nitidez * .72, conforme: false, lento: false };
+  return { nitidez, conforme: medio <= 50, lento: medio > 50 };
+}
+
+/**
+ * Pone la escena viva en el lienzo. `alDejar` se llama si hay que volver al dibujo quieto ("no-puede" o "lento").
+ * Con `insistir` (la encendieron a mano) no se rinde por lenta ni pide tarjeta gráfica. Devuelve { parar, pausar, sigue }.
+ */
+export async function darVida(lienzo, { cielo, archivo, recorte, datos, insistir = false, alEmpezar, alDejar }) {
+  let vivo = true, cuadro = 0, pausada = false, arrancar = () => {};
+  const gl = lienzo.getContext("webgl", { alpha: false, antialias: false, depth: false, powerPreference: "low-power", failIfMajorPerformanceCaveat: !insistir });
   const dejar = (motivo) => { if (!vivo) return; vivo = false; cancelAnimationFrame(cuadro); limpiar(); alDejar(motivo); };
   const quitar = [], limpiar = () => { while (quitar.length) quitar.pop()(); };
   const oir = (donde, que, f) => { donde.addEventListener(que, f); quitar.push(() => donde.removeEventListener(que, f)); };
-  if (!gl || !(gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT) || {}).precision) { dejar("no-puede"); return { parar() {} }; }
+  if (!gl || !(gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT) || {}).precision) { dejar("no-puede"); return NADA; }
   try {
     const luz = LUZ[cielo], imagenes = await Promise.all(["puerta/" + cielo + archivo + ".webp", "puerta/mascara.webp", "puerta/" + cielo + "-cielo.webp", "puerta/autos-" + luz + ".webp"].map(cargar));
-    if (!vivo) return { parar() {} };
+    if (!vivo) return NADA;
     const fondo = programa(gl, VERTICE, FONDO), movil = programa(gl, V_AUTO, F_AUTO), flota = datos.autos[luz], via = datos.via;
     imagenes.forEach((im, i) => {
       gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
@@ -124,7 +136,8 @@ export async function darVida(lienzo, { cielo, archivo, recorte, datos, alEmpeza
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
     // el lienzo cubre su caja como lo haría «object-fit: cover»
-    let nitidez = Math.min(window.devicePixelRatio || 1, 1.75), marco = [0, 0, 1, 1];
+    const completa = Math.min(window.devicePixelRatio || 1, 1.75);
+    let nitidez = completa, marco = [0, 0, 1, 1];
     const medir = () => {
       const w = lienzo.clientWidth, h = lienzo.clientHeight;
       if (!w || !h) return;
@@ -132,6 +145,7 @@ export async function darVida(lienzo, { cielo, archivo, recorte, datos, alEmpeza
       const k = Math.max(w / recorte[2], h / recorte[3]);
       marco = [recorte[0] + (recorte[2] - w / k) / 2, recorte[1] + (recorte[3] - h / k) / 2, w / k, h / k];
       gl.viewport(0, 0, lienzo.width, lienzo.height);
+      if (pausada) arrancar();                 // cambiar el tamaño borra el lienzo
     };
     if (window.ResizeObserver) { const r = new ResizeObserver(medir); r.observe(lienzo); quitar.push(() => r.disconnect()); } else oir(window, "resize", medir);
     medir();
@@ -161,15 +175,15 @@ export async function darVida(lienzo, { cielo, archivo, recorte, datos, alEmpeza
 
     // mover el ratón corre apenas las nubes: da profundidad
     const mira = [0, 0], quiere = [0, 0];
-    if (matchMedia("(pointer: fine)").matches) oir(window, "pointermove", (e) => { quiere[0] = (e.clientX / innerWidth - .5) * 14; quiere[1] = (e.clientY / innerHeight - .5) * 6; });
+    if (matchMedia("(pointer: fine)").matches && document.documentElement.dataset.calma === undefined) oir(window, "pointermove", (e) => { quiere[0] = (e.clientX / innerWidth - .5) * 14; quiere[1] = (e.clientY / innerHeight - .5) * 6; });
     oir(lienzo, "webglcontextlost", (e) => { e.preventDefault(); dejar("no-puede"); });
-    oir(document, "visibilitychange", () => { cancelAnimationFrame(cuadro); if (!document.hidden && vivo) { antes = 0; cuadro = requestAnimationFrame(pintar); } });
+    oir(document, "visibilitychange", () => { cancelAnimationFrame(cuadro); if (!document.hidden && vivo && !pausada) { antes = 0; cuadro = requestAnimationFrame(pintar); } });
 
     const transito = crearTransito(); for (let i = 0; i < 90; i++) transito.paso(.1);        // al abrir ya hay alguien pasando
-    let antes = 0, t = 20, suma = 0, cuantos = 0, primero = true;
+    let antes = 0, t = 20, suma = 0, cuantos = -20, primero = true, previo = 0, conforme = false;       // los primeros cuadros no cuentan: la página aún carga
     function pintar(ahora) {
       if (!vivo) return;
-      cuadro = requestAnimationFrame(pintar);
+      if (!pausada) cuadro = requestAnimationFrame(pintar);
       const pasado = antes ? ahora - antes : 16;
       if (antes && pasado < 12) return;                    // en pantallas de 120 Hz basta con 60
       antes = ahora;
@@ -184,11 +198,20 @@ export async function darVida(lienzo, { cielo, archivo, recorte, datos, alEmpeza
         gl.drawArrays(gl.TRIANGLES, 0, puntos.length / 8);
       }
       if (primero) { primero = false; alEmpezar(); }
-      // si no llega a unos 40 cuadros por segundo, primero baja la nitidez; si aun así no puede, se deja quieto
-      suma += pasado; cuantos++;
-      if (cuantos === 45) { const medio = suma / cuantos; suma = cuantos = 0; if (medio > 25) { if (nitidez > .75) { nitidez *= .72; medir(); } else if (medio > 36) dejar("lento"); } }
+      if (pausada || conforme) return;
+      if (++cuantos > 0) suma += Math.min(pasado, 250);
+      if (cuantos < 45) return;
+      const sigue = queHacer({ medio: suma / cuantos, previo, nitidez, completa });
+      previo = suma / cuantos; suma = cuantos = 0; conforme = sigue.conforme;
+      if (sigue.lento && !insistir) { dejar("lento"); return; }
+      if (sigue.nitidez !== nitidez) { nitidez = sigue.nitidez; medir(); }
     }
-    cuadro = requestAnimationFrame(pintar);
+    arrancar = () => { cancelAnimationFrame(cuadro); antes = 0; cuadro = requestAnimationFrame(pintar); };
+    arrancar();
   } catch { dejar("no-puede"); }
-  return { parar() { if (!vivo) return; vivo = false; cancelAnimationFrame(cuadro); limpiar(); const fin = gl.getExtension("WEBGL_lose_context"); if (fin) fin.loseContext(); } };
+  return {
+    sigue: () => vivo,
+    pausar(si) { if (!vivo || si === pausada) return; pausada = si; cancelAnimationFrame(cuadro); if (!si) arrancar(); },
+    parar() { if (!vivo) return; vivo = false; cancelAnimationFrame(cuadro); limpiar(); const fin = gl.getExtension("WEBGL_lose_context"); if (fin) fin.loseContext(); }
+  };
 }

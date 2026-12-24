@@ -64,6 +64,10 @@
 <symbol id="i-ampliar" viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></symbol>
 <symbol id="i-capas" viewBox="0 0 24 24"><path d="M12 3.500l8.500 4.700L12 13 3.500 8.200z"/><path d="M3.500 12.500L12 17.200l8.500-4.700M3.500 16.500L12 21.200l8.500-4.700"/></symbol>
 <symbol id="i-ciudad" viewBox="0 0 24 24"><path d="M4 9V5.500A1.500 1.500 0 0 1 5.500 4H9M15 4h3.500A1.500 1.500 0 0 1 20 5.500V9M20 15v3.500a1.500 1.500 0 0 1-1.500 1.500H15M9 20H5.500A1.500 1.500 0 0 1 4 18.500V15"/><path d="M8.500 15.500v-4L12 8.500l3.500 3v4z"/></symbol>
+<symbol id="i-ojo" viewBox="0 0 24 24"><path d="M2.500 12C4.600 8 8 5.800 12 5.800S19.400 8 21.500 12C19.400 16 16 18.200 12 18.200S4.600 16 2.500 12z"/><circle cx="12" cy="12" r="3.100"/></symbol>
+<symbol id="i-ojo-no" viewBox="0 0 24 24"><path d="M2.500 12C4.600 8 8 5.800 12 5.800S19.400 8 21.500 12C19.400 16 16 18.200 12 18.200S4.600 16 2.500 12z"/><circle cx="12" cy="12" r="3.100"/><path d="M4.500 3.800l15 16.400"/></symbol>
+<symbol id="i-pausa" viewBox="0 0 24 24"><path d="M8.500 5.500v13M15.500 5.500v13"/></symbol>
+<symbol id="i-seguir" viewBox="0 0 24 24"><path d="M8 5.200v13.600L18.800 12z"/></symbol>
 <symbol id="i-voz" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/></symbol>
 <symbol id="i-voz-no" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5"/></symbol>
 <symbol id="i-bandera" viewBox="0 0 24 24"><path d="M6 21V4M6 4.500c4-2 7 2 12 0v9c-5 2-8-2-12 0"/></symbol>

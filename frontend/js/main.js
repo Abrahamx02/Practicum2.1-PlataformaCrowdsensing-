@@ -806,7 +806,7 @@ async function irAParte(vista, id) {
   const destino = $(id);
   if (!destino) return;
   if (destino.tagName === "DETAILS") destino.open = true;
-  const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const quieto = document.documentElement.dataset.calma !== undefined;
   destino.scrollIntoView({ block: "start", behavior: quieto ? "auto" : "smooth" });
   destino.classList.remove("destacada"); void destino.offsetWidth; destino.classList.add("destacada");
   const titulo = destino.querySelector("summary, h2");

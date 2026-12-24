@@ -67,7 +67,7 @@
 .chip-cuenta span { font-size: .82rem; font-weight: 700; max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip-cuenta small { font-size: .66rem; color: var(--texto-suave); }
 @media (max-width: 620px) { .chip-cuenta small, .chip-cuenta span { display: none; } .chip-cuenta { grid-template-columns: auto; padding: 0 12px; } }
-.form-clave { display: grid; gap: 12px; margin-top: 10px; }
+.form-clave { display: grid; gap: 15px; margin-top: 10px; }
 .clave-temporal { display: block; text-align: center; font-size: 1.35rem; letter-spacing: .06em; padding: 16px; border-radius: 12px; background: var(--superficie-2); user-select: all; margin: 6px 0; }
 /* cuentas: una lista, con sus acciones a la derecha (o debajo, en el celular) */
 .fila-cuenta-equipo { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 12px; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--borde); } .fila-cuenta-equipo:last-child { border-bottom: 0; } .fila-cuenta-equipo .fila-texto strong { font-size: 1rem; }
@@ -266,7 +266,7 @@ td small.referencia { display: block; color: var(--texto-suave); }
 @media (max-width: 720px) { .solo-ancho { display: none !important; } .solo-celular { display: inline-flex !important; } .boton-barra.solo-celular span { display: inline; } .panel .barra .titulos { display: block !important; } }
 .menu-cuenta { display: grid; gap: 8px; } .menu-cuenta > .paso-ayuda { margin: -6px 0 6px; }
 .menu-tema { display: grid; gap: 8px; padding: 10px 0; } .menu-tema > span { font-size: .85rem; font-weight: 650; color: var(--texto-suave); }
-.largo-clave { margin: -4px 2px 4px; } .largo-clave.bien { color: var(--ok); }
+.largo-clave { margin: 0 2px; } .largo-clave.bien { color: var(--ok); }
 .mismo-problema .boton { margin-top: 10px; }
 
 /* ---- 6.7: ajustes con «Siempre» y con textos ---- */

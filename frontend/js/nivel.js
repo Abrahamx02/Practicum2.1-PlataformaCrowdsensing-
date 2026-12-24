@@ -40,7 +40,7 @@ export function vigilarFluidez() {
 export function contar(nodo, texto) {
   nodo.textContent = texto;
   const partes = /^(\d{1,3}(?:\.\d{3})*)( %)?$/.exec(texto), final = partes ? Number(partes[1].replace(/\./g, "")) : 0;
-  if (final < 5 || document.documentElement.dataset.ligero !== undefined || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (final < 5 || document.documentElement.dataset.calma !== undefined) return;
   const empezo = performance.now(), dura = 620;
   const paso = (ahora) => {
     const t = Math.min(1, Math.max(0, (ahora - empezo) / dura)), v = Math.round(final * (1 - (1 - t) ** 3));
