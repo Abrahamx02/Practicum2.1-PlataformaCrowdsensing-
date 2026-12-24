@@ -1,7 +1,7 @@
-// La entrada del panel: la Puerta de la Ciudad con el cielo que hay en Loja. De día azul, naranja antes de anochecer (el atardecer
-// se calcula para cada fecha) y de noche con luna; si el servidor sabe qué tiempo hace, también nublado y con lluvia. El reloj de la
-// torre va en hora y los aerogeneradores del Villonaco giran. El dibujo es propio y se hace con scripts/escena_puerta.py: aquí
-// se elige cuál mostrar y, si el equipo puede, escena.js le da vida (río, viento, nubes y autos).
+// La entrada del panel: la Puerta de la Ciudad con el cielo que hay en Loja. El servidor dice qué tiempo hace (backend/clima.py): cielo
+// blanco si está cubierto, oscuro si llueve, azul si está abierto, y un atardecer de colores solo cuando de verdad se puede ver. El
+// reloj de la torre va en hora. El dibujo es propio y se hace con scripts/escena_puerta.py: aquí se elige cuál mostrar y, si el equipo
+// puede, escena.js le da vida (río, viento, nubes, neblina, golondrinas y las flores del arupo).
 import { $, el, icono } from "../js/interfaz.js";
 import { darVida } from "./escena.js";
 
@@ -32,23 +32,23 @@ export function solDeLoja(ahora = Date.now()) {
   return { sale: mediodia - media, pone: mediodia + media };
 }
 
-/** Qué cielo toca: dia, nublado, limpio, naranja, violeta, noche o noche-nublada. `tiempo` puede venir vacío. */
-export function cieloDe(ahora = Date.now(), tiempo = {}) {
-  const h = horaDeLoja(ahora), { sale, pone } = solDeLoja(ahora), { nubes, lluvia = 0 } = tiempo, sabe = Number.isFinite(nubes), cubierto = lluvia > 0 || (sabe && nubes > 80);
-  if (h < sale - .4 || h >= pone + .6) return cubierto ? "noche-nublada" : "noche";
-  if (h < sale + .25) return cubierto ? "nublado" : "violeta";
-  if (h < pone - .6) return cubierto ? "nublado" : "dia";
-  if (lluvia > 0) return h < pone ? "nublado" : "noche-nublada";
-  // el Villonaco ya tapó el sol: el atardecer depende de cuántas nubes hay; si no se sabe, cambia de un día a otro
-  if (!sabe) return ["limpio", "naranja", "violeta"][diaDelAnio(ahora) % 3];
-  return nubes < 30 ? "limpio" : nubes < 65 ? "naranja" : "violeta";
+/** Qué cielo toca: dia, blanco, nublado (el de la lluvia), limpio, naranja, violeta, blanco-tarde, noche o noche-nublada. `tiempo` puede venir vacío. */
+export function cieloDe(ahora = Date.now(), { nubes, lluvia = 0 } = {}) {
+  const h = horaDeLoja(ahora), { sale, pone } = solDeLoja(ahora), sabe = Number.isFinite(nubes), cubierto = sabe && nubes > 70, llueve = lluvia > 0;
+  if (h < sale - .4 || h >= pone + .6) return llueve || cubierto ? "noche-nublada" : "noche";
+  if (h < sale + .25) return llueve ? "nublado" : sabe && !cubierto ? "violeta" : "blanco-tarde";
+  if (h < pone - .6) return llueve ? "nublado" : cubierto ? "blanco" : "dia";
+  // el Villonaco ya tapó el sol. Un atardecer de colores solo si el cielo está abierto; si está cubierto, o no se sabe, cae la tarde en gris
+  if (llueve) return h < pone ? "nublado" : "noche-nublada";
+  if (!sabe || cubierto) return "blanco-tarde";
+  return nubes < 25 ? "limpio" : nubes < 50 ? "naranja" : "violeta";
 }
 export const saludoDe = (h) => (h >= 5 && h < 12 ? "Buenos días, Loja" : h >= 12 && h < 18.75 ? "Buenas tardes, Loja" : "Buenas noches, Loja");
 
 /** Lo que dice la nota del dibujo: «18 °C en Loja, lloviendo». */
 export function fraseDelTiempo({ temperatura, nubes, lluvia } = {}) {
   if (!Number.isFinite(temperatura)) return "";
-  return temperatura + " °C en Loja, " + (lluvia > 1 ? "llueve fuerte" : lluvia ? "lloviendo" : nubes > 80 ? "nublado" : nubes > 35 ? "con nubes" : "despejado");
+  return temperatura + " °C en Loja, " + (lluvia > 1 ? "llueve fuerte" : lluvia ? "lloviendo" : nubes > 70 ? "nublado" : nubes > 35 ? "con nubes" : "despejado");
 }
 
 // ---------- el tiempo que hace: lo sabe el servidor; si no contesta, el cielo sale solo de la hora ----------
@@ -67,14 +67,12 @@ async function preguntar() {
 }
 
 // ---------- lo que se mueve ----------
-// el reloj y los ejes de los aerogeneradores vienen en datos.json, medidos sobre el dibujo completo
+// el centro del reloj viene en datos.json, medido sobre el dibujo completo
 function manecilla([c, tres, doce], vuelta, largo, grueso) {
   const punta = (k) => [0, 1].map((i) => (c[i] + ((tres[i] - c[i]) * Math.sin(vuelta) + (doce[i] - c[i]) * Math.cos(vuelta)) * k).toFixed(1));
   const [x1, y1] = punta(-.14), [x2, y2] = punta(largo);
   return svg("line", { x1, y1, x2, y2, "stroke-width": grueso });
 }
-const molino = (largo, [x, y], i) => svg("g", { transform: "translate(" + x + " " + y + ")" },
-  svg("g", { class: "aspas a" + i % 4 }, ...[0, 120, 240].map((g) => svg("line", { x1: 0, y1: 0, x2: 0, y2: -largo, transform: "rotate(" + g + ")" }))));
 
 /** La lluvia son dos láminas con gotas pintadas una sola vez; la tarjeta gráfica las desliza, así no gasta batería ni procesador. */
 function llover(fuerza) {
@@ -149,7 +147,7 @@ function dibujar() {
     const encima = caja.querySelector(".encima");
     if (encima) encima.before(foto); else caja.append(foto);
     if (datos) {
-      const nuevo = svg("svg", { class: "encima", viewBox: datos.recortes[cual].join(" "), preserveAspectRatio: "xMidYMid slice", "aria-hidden": "true" }, svg("g", { class: "aspas-todas" }, ...datos.ejes.map((p, i) => molino(datos.aspa, p, i))), svg("g", { class: "manecillas" }));
+      const nuevo = svg("svg", { class: "encima", viewBox: datos.recortes[cual].join(" "), preserveAspectRatio: "xMidYMid slice", "aria-hidden": "true" }, svg("g", { class: "manecillas" }));
       if (encima) encima.replaceWith(nuevo); else caja.append(nuevo);
     }
   }

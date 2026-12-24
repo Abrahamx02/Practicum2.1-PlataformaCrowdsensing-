@@ -1,7 +1,7 @@
 // Service worker: guarda la pagina en el celular para que abra aunque no haya internet.
 // Con internet siempre trae la version nueva; sin internet usa la guardada.
 // IMPORTANTE: al cambiar archivos del formulario, subir el numero de NOMBRE_CACHE.
-const NOMBRE_CACHE = "urbanica-v16";
+const NOMBRE_CACHE = "urbanica-v17";
 const CACHE_MOSAICOS = "mcs-mosaicos-v4";   // fondo del mapa: se guarda para que el mini mapa aparezca al instante
 const MAXIMO_MOSAICOS = 400;
 const CACHE_PANEL = "urbanica-panel-v1";       // las pantallas del panel (sin datos) para la cuadrilla que se queda sin señal: ver panel/sinred.js

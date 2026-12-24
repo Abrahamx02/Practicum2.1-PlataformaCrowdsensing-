@@ -1,6 +1,7 @@
-"""El clima de la entrada: sale apagado, un pedido por hora como mucho, y si el servicio falla la pantalla ni se entera."""
+"""El clima de la entrada: se puede apagar, un pedido por hora como mucho, y si el servicio falla la pantalla ni se entera."""
 import datetime
 import email.message
+import gzip
 import io
 import json
 import time
@@ -54,6 +55,14 @@ def test_dice_como_esta_el_cielo_y_se_presenta(cliente, servicio):
     for _ in range(5):
         cliente.get("/api/v1/clima")
     assert len(servicio[0]) == 1                       # muchas visitas, un solo pedido
+    # lo piden comprimido; y un archivo que se infla sin fin no pasa
+    assert pedido.get_header("Accept-encoding") == "gzip"
+    clima._estado.update(horas=[], pedir_desde=0.0, cambio=None)
+    servicio[1]["con"] = lambda: _Respuesta(gzip.compress(json.dumps(_pronostico(nubes=100, cae=0, simbolo="cloudy")).encode()), Content_Encoding="gzip")
+    assert cliente.get("/api/v1/clima").json()["nubes"] == 100
+    clima._estado.update(horas=[], pedir_desde=0.0, cambio=None)
+    servicio[1]["con"] = lambda: _Respuesta(gzip.compress(b" " * (clima.MAXIMO_BYTES * 3)), Content_Encoding="gzip")
+    assert cliente.get("/api/v1/clima").json() == {}
 
 
 def test_si_no_cambio_se_usa_lo_guardado(cliente, servicio):

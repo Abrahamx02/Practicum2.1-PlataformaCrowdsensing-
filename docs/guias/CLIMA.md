@@ -1,9 +1,16 @@
 # El clima en la pantalla de entrada
 
-La entrada del panel muestra la Puerta de la Ciudad con el cielo de Loja. Sin configurar nada ya cambia con la hora: azul de día,
-naranja o violeta mientras se pone el sol (la hora se calcula para cada fecha) y con luna de noche.
+La entrada del panel muestra la Puerta de la Ciudad con el cielo que hay en Loja en ese momento: blanco si está cubierto, oscuro y con
+lluvia si llueve, azul si está abierto. También muestra la temperatura.
 
-Si además se enciende el clima, el dibujo sigue lo que pasa afuera: se nubla, llueve y muestra la temperatura.
+| Afuera | De día | Al caer la tarde | De noche |
+|---|---|---|---|
+| Cubierto, sin lluvia | `blanco` | `blanco-tarde` | `noche-nublada` |
+| Llueve | `nublado`, con lluvia | `nublado`, con lluvia | `noche-nublada`, con lluvia |
+| Abierto o con pocas nubes | `dia` | `limpio`, `naranja` o `violeta`, según las nubes | `noche` |
+| No se sabe | `dia` | `blanco-tarde` | `noche` |
+
+La hora a la que sale y se pone el sol se calcula para cada fecha.
 
 ## De dónde sale
 
@@ -13,16 +20,14 @@ De [MET Norway](https://api.met.no/), el instituto meteorológico de Noruega, qu
 - Los datos tienen licencia CC BY 4.0: hay que nombrar la fuente. La entrada ya pone «MET Norway» con su enlace.
 - Es un pronóstico para la ciudad, no un sensor en la calle: a veces dirá que llueve cuando en un barrio no llueve.
 
-## Cómo encenderlo
+## Términos de uso
 
-Viene apagado porque sus condiciones piden que una persona las lea y las acepte antes de usar el servicio.
+Viene encendido. MET Norway pide que una persona lea y acepte sus [términos](https://api.met.no/doc/TermsOfService) antes de usar el
+servicio: el equipo lo hizo el 24 de diciembre de 2026. Quien instale su propia copia, por ejemplo el Municipio, debe leerlos también. Son
+cortos: nombrarlos como fuente, no pedir más de lo necesario y no hacerse pasar por ellos.
 
-1. Lee los [términos de MET Norway](https://api.met.no/doc/TermsOfService). Son cortos.
-2. En Render: servicio **mcs-loja** → **Environment** → agrega `CLIMA` con el valor `1` → **Save Changes**. En tu computador, la misma
-   línea en el archivo `.env`.
-3. Comprueba en el panel: **Sistema → Servidor → Clima en la entrada** debe decir «MET Norway».
-
-Para apagarlo, borra la variable o ponla en `0`.
+Para apagarlo, pon la variable `CLIMA` en `0` (en Render, en **Environment**; en tu computador, en el archivo `.env`). En el panel se
+comprueba en **Sistema → Servidor → Clima en la entrada**.
 
 ## Qué hace el servidor
 
@@ -32,10 +37,11 @@ Para apagarlo, borra la variable o ponla en `0`.
   se presente. Ningún dato de usuarios ni de reportes.
 - Si no responde en 4 segundos, la entrada usa la hora y se vuelve a intentar a los 15 minutos.
 
-## Consumo
+## Lo que se mueve
 
-La lluvia son dos láminas pintadas una sola vez que la tarjeta gráfica desliza: no ocupa el procesador. No se muestra si el equipo es
-modesto o si la persona pidió menos movimiento en su sistema.
+El río, las hojas, la bandera, las nubes, la neblina de los cerros, las golondrinas y las flores del arupo los pinta la tarjeta gráfica en
+un solo lienzo. La lluvia son dos láminas pintadas una sola vez que se deslizan. Si el equipo es modesto queda el dibujo quieto, y el
+botón de la esquina detiene o mueve la escena.
 
 ## Cambiar el dibujo
 
@@ -44,10 +50,8 @@ modelos de otros. Hace falta Python 3.13 y `pip install bpy pillow numpy opencv-
 
 ```
 python scripts/escena_puerta.py naranja completo dibujos/naranja.png        # uno por cada cielo
-python scripts/escena_puerta.py dia mascara dibujos/mascara.png             # qué se mueve: agua, hojas, bandera
-python scripts/escena_puerta.py noche autos dibujos/autos-noche.png 60 20   # los autos con cada luz
+python scripts/escena_puerta.py dia mascara dibujos/mascara.png             # qué se mueve (agua, hojas, bandera) y qué está lejos
 python scripts/puerta_a_web.py dibujos                                      # los deja listos para la página
 ```
 
-Los siete cielos son `dia`, `nublado`, `limpio`, `naranja`, `violeta`, `noche` y `noche-nublada`; los autos se hacen con la luz de `dia`,
-`nublado`, `naranja` y `noche`.
+Los nueve cielos son `dia`, `blanco`, `nublado`, `limpio`, `naranja`, `violeta`, `blanco-tarde`, `noche` y `noche-nublada`.

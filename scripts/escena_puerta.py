@@ -1,13 +1,12 @@
 """La Puerta de la Ciudad de Loja en 3D, para la entrada del panel (frontend/panel/puerta/).
 
-Dibujo propio: todo se construye aqui con geometria y materiales, sin fotos ni modelos de otros. Hay siete cielos: dia, nublado, limpio,
-naranja, violeta, noche y noche-nublada («limpio», «naranja» y «violeta» son los atardeceres que mas se ven en Loja). Necesita Blender
-como modulo de Python:
+Dibujo propio: todo se construye aqui con geometria y materiales, sin fotos ni modelos de otros. Hay nueve cielos: dia, blanco (cubierto,
+sin lluvia), nublado (el que sirve para la lluvia), limpio, naranja, violeta, blanco-tarde, noche y noche-nublada. «limpio», «naranja» y
+«violeta» son los atardeceres que mas se ven en Loja cuando se abre el cielo. Necesita Blender como modulo de Python:
 
     pip install bpy pillow
     python scripts/escena_puerta.py naranja completo carpeta/naranja.png        la escena y, aparte, su cielo (naranja-cielo.png)
-    python scripts/escena_puerta.py dia mascara carpeta/mascara.png             que se mueve en cada punto, y donde estan reloj y aspas
-    python scripts/escena_puerta.py dia autos carpeta/autos-dia.png 60 20       los autos vistos desde cada punto de la via
+    python scripts/escena_puerta.py dia mascara carpeta/mascara.png             que se mueve en cada punto, y donde estan el reloj, la bandera y el arupo
 
 Al final se puede agregar el tamaño en % y las muestras, para probar rapido (25 16). Despues, scripts/puerta_a_web.py los pasa a la pagina.
 """
@@ -20,14 +19,15 @@ import bmesh
 from mathutils import Matrix, Vector, noise
 
 CIELO, QUE, SALIDA = sys.argv[1], sys.argv[2], sys.argv[3]
-AUTOS, MASCARA = QUE == "autos", QUE == "mascara"
+MASCARA = QUE == "mascara"
 ESCALA = int(sys.argv[4]) if len(sys.argv) > 4 else 100
 MUESTRAS = int(sys.argv[5]) if len(sys.argv) > 5 else 160
 TARDE = CIELO in ("limpio", "naranja", "violeta")
 NOCHE = CIELO in ("noche", "noche-nublada")
-LUCES = TARDE or NOCHE                       # faroles, ventanas y reflectores encendidos
+CUBIERTO = CIELO in ("blanco", "blanco-tarde")  # todo el cielo blanco: luz pareja, sin sombras
+LUCES = TARDE or NOCHE or CIELO == "blanco-tarde"  # faroles, ventanas y reflectores encendidos
 MOJADO = CIELO in ("nublado", "noche-nublada")  # sirven tambien para cuando llueve
-de = lambda **k: k[CIELO.replace("-", "_")] if CIELO.replace("-", "_") in k else k["tarde"] if TARDE else k["noche"] if NOCHE else k["dia"]
+de = lambda **k: k[CIELO.replace("-", "_")] if CIELO.replace("-", "_") in k else k["nublado"] if CUBIERTO and "nublado" in k else k["tarde"] if TARDE else k["noche"] if NOCHE else k["dia"]
 R = random.Random(11)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 E = bpy.context.scene
@@ -68,7 +68,7 @@ def niebla(k, color_final, fuerza=1.0):
     """Con la distancia los colores se van al del aire: separa la ciudad de los cerros."""
     cam = k.n("CameraData")
     m = k.n("MapRange", clamp=True)
-    m.inputs[1].default_value, m.inputs[2].default_value, m.inputs[3].default_value, m.inputs[4].default_value = 150, 3600, 0, de(dia=.50, nublado=.72, tarde=.86, noche=.55) * fuerza
+    m.inputs[1].default_value, m.inputs[2].default_value, m.inputs[3].default_value, m.inputs[4].default_value = 120 if CUBIERTO else 150, 2300 if CUBIERTO else 3600, 0, de(dia=.50, blanco=.90, blanco_tarde=.90, nublado=.72, tarde=.86, noche=.55) * fuerza
     pot = k.n("Math", operation="POWER"); pot.inputs[1].default_value = .8
     em = k.n("Emission"); em.inputs[0].default_value = (*AIRE, 1); em.inputs[1].default_value = AIRE_F
     mez = k.n("MixShader")
@@ -77,8 +77,8 @@ def niebla(k, color_final, fuerza=1.0):
     k.une(color_final, mez.inputs[1]); k.une(em.outputs[0], mez.inputs[2]); k.une(mez.outputs[0], sal.inputs[0])
 
 
-AIRE = de(dia=(.16, .34, .66), nublado=(.50, .57, .66), limpio=(.030, .022, .022), naranja=(.034, .020, .024), violeta=(.030, .014, .046), noche=(.03, .05, .11), noche_nublada=(.028, .036, .056))
-AIRE_F = de(dia=1.0, nublado=.8, tarde=.55, noche=.5)
+AIRE = de(dia=(.16, .34, .66), blanco=(.60, .645, .69), blanco_tarde=(.30, .335, .40), nublado=(.50, .57, .66), limpio=(.030, .022, .022), naranja=(.034, .020, .024), violeta=(.030, .014, .046), noche=(.03, .05, .11), noche_nublada=(.028, .036, .056))
+AIRE_F = de(dia=1.0, blanco=1.25, blanco_tarde=.72, nublado=.8, tarde=.55, noche=.5)
 _mats = {}
 
 
@@ -196,7 +196,7 @@ def suelo_vivo(nombre, *tonos, esc=.05, lejos=True, relieve=0.0, playa=None, som
 
 def agua():
     m = bpy.data.materials.new("agua"); k = Nodos(m)
-    k.p.inputs["Base Color"].default_value = (.045, .125, .115, 1) if not NOCHE else (.01, .02, .03, 1)
+    k.p.inputs["Base Color"].default_value = (.058, .088, .078, 1) if CUBIERTO else (.045, .125, .115, 1) if not NOCHE else (.01, .02, .03, 1)
     k.p.inputs["Roughness"].default_value = .07; k.p.inputs["Specular IOR Level"].default_value = .75
     geo = k.n("NewGeometry"); mp = k.n("Mapping"); mp.inputs["Scale"].default_value = (.35, 1.0, 1); k.une(geo.outputs["Position"], mp.inputs[0])
     a = k.n("TexNoise", _Scale=.9, _Detail=5.0, _Roughness=.6, _Distortion=.6); k.une(mp.outputs[0], a.inputs["Vector"])
@@ -640,43 +640,6 @@ def puente():
         farol(x, y, max(0, orilla(x, y)) + .05, True)
 
 
-FORMAS = {"sedan": ([(-2.1, .32), (-2.15, .62), (-1.95, .86), (-.95, .95), (1.55, .97), (2.05, .9), (2.12, .6), (2.05, .32)], [(-1.15, .9), (-.45, 1.40), (.95, 1.43), (1.65, .92)], [(-.42, 1.36), (-.35, 1.45), (.85, 1.48), (.95, 1.38)]),
-          "alto": ([(-2.1, .38), (-2.16, .74), (-1.95, 1.0), (-1.05, 1.08), (1.95, 1.10), (2.12, .95), (2.14, .68), (2.06, .38)], [(-1.2, 1.03), (-.62, 1.60), (1.62, 1.64), (2.0, 1.06)], [(-.6, 1.56), (-.52, 1.68), (1.55, 1.72), (1.66, 1.6)]),
-          "camioneta": ([(-2.2, .42), (-2.25, .78), (-2.05, 1.02), (-1.2, 1.10), (2.35, 1.10), (2.45, .95), (2.45, .62), (2.3, .42)], [(-1.35, 1.05), (-.8, 1.62), (.35, 1.64), (.55, 1.08)], [(-.78, 1.58), (-.7, 1.70), (.28, 1.72), (.4, 1.6)])}
-
-
-def carro(x, y, giro, color, forma="sedan", frente=True):
-    """Un auto sencillo: cuerpo redondeado, vidrios, ruedas y luces."""
-    m = liso("pintura" + str(color), color, .22, .1, grano=0); k = Matrix.Translation((x, y, sube(y) + .02)) @ Matrix.Rotation(giro, 4, "Z") @ Matrix.Rotation(math.atan2(sube(y + 1) - sube(y - 1), 2) * (1 if frente else -1), 4, "X")
-    def perfil(puntos, ancho, mat, cierre=.0):
-        bm = bmesh.new(); lados = []
-        for sx in (-1, 1):
-            lados.append([bm.verts.new((sx * (ancho / 2 - (cierre if z > .95 else 0)), yy, z)) for yy, z in puntos])
-        bm.faces.new(lados[0]); bm.faces.new(lados[1][::-1])
-        for i in range(len(puntos)):
-            j = (i + 1) % len(puntos); bm.faces.new((lados[0][j], lados[0][i], lados[1][i], lados[1][j]))
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bmesh.ops.bevel(bm, geom=bm.edges[:], offset=.07, segments=3, affect="EDGES")
-        o = pon(malla("carro", bm), mat, True); o.matrix_world = k; return o
-    cuerpo, vidrios, techo = FORMAS[forma]; perfil(cuerpo, 1.74 if forma == "sedan" else 1.84, m); perfil(vidrios, 1.60 if forma == "sedan" else 1.70, VIDRIO_A, .14); perfil(techo, 1.36 if forma == "sedan" else 1.46, m)
-    if forma == "camioneta":                   # el balde, hundido y oscuro
-        o = caja(0, 0, 0, 1.46, 1.62, .05, liso("balde", (.03, .03, .032), .8, grano=0)); o.matrix_world = k @ Matrix.Translation((0, 1.45, 1.085))
-    for sx in (-1, 1):
-        for yy in (-1.35, 1.3):
-            o = cilindro(0, 0, 0, .33, .24, HIERRO, lados=24); o.matrix_world = k @ Matrix.Translation((sx * .78, yy, .33)) @ Matrix.Rotation(math.pi / 2, 4, "Y")
-            o = cilindro(0, 0, 0, .19, .26, liso("aro de rueda", (.26, .26, .27), .35, .8, grano=0), lados=16); o.matrix_world = k @ Matrix.Translation((sx * .78, yy, .33)) @ Matrix.Rotation(math.pi / 2, 4, "Y")
-        o = caja(0, 0, 0, .42, .1, .15, liso("luz de atras", (.5, .01, .01), .3, emite=9 if LUCES else .2, color_e=(1, .03, .015), grano=0)); o.matrix_world = k @ Matrix.Translation((sx * .6, {"sedan": 2.09, "alto": 2.13, "camioneta": 2.44}[forma], .72 if forma == "sedan" else .84))
-        o = caja(0, 0, 0, .42, .1, .15, liso("luz de adelante", (.9, .9, .85), .2, emite=16 if LUCES else 0, color_e=(1, .9, .7), grano=0)); o.matrix_world = k @ Matrix.Translation((sx * .6, -2.12, .68))
-    goma = liso("goma", (.018, .018, .02), .6, grano=0)
-    for yy in (-2.13, 2.42 if forma == "camioneta" else 2.1):                    # parachoques, placa y parrilla
-        o = caja(0, 0, 0, 1.62, .12, .16, goma); o.matrix_world = k @ Matrix.Translation((0, yy, .36)); o = caja(0, 0, 0, .46, .15, .13, BLANCO); o.matrix_world = k @ Matrix.Translation((0, yy, .5))
-    o = caja(0, 0, 0, .7, .1, .1, goma); o.matrix_world = k @ Matrix.Translation((0, -2.11, .7))
-    for sx in (-1, 1):                         # parante, zocalo y espejo
-        o = caja(0, 0, 0, .05, .09, .5, m); o.matrix_world = k @ Matrix.Translation((sx * .745, .22, .93)) @ Matrix.Rotation(sx * -.28, 4, "Y")
-        o = caja(0, 0, 0, .05, 2.3, .13, goma); o.matrix_world = k @ Matrix.Translation((sx * .86, 0, .3)); o = caja(0, 0, 0, .2, .1, .13, m); o.matrix_world = k @ Matrix.Translation((sx * .92, -.72, .95))
-    if LUCES:
-        c = k @ Vector((0, -2.3, .7)); d = k @ Vector((0, -12, 0)); reflector(c.x, c.y, c.z, tuple(d), 260, (1, .88, .68), 60)
-
-
 def _farola():
     """Cuatro faroles en brazos y uno al centro, como los del puente."""
     partes = []
@@ -827,7 +790,7 @@ def ciudad():
         pisos = max(1, int(h // 2.9)); nx = max(2, int(w // 2.5))
         for p in range(pisos):
             for i in range(nx):
-                vx = -w / 2 + (i + .5) * w / nx; vz = 2.1 + p * 2.9; vid = VIDRIO if R.random() < (.44 if NOCHE else .34 if TARDE else 0) else VIDRIO_A
+                vx = -w / 2 + (i + .5) * w / nx; vz = 2.1 + p * 2.9; vid = VIDRIO if R.random() < (.44 if NOCHE else .34 if LUCES else 0) else VIDRIO_A
                 es_puerta = p == 0 and i == nx // 2; baja = .9 if es_puerta else 0
                 bloque(g, vx, -d / 2 - .02, vz - baja, 1.25, .1, 2.2 if es_puerta else 1.4, marco); bloque(g, vx, -d / 2 - .06, vz + .1 - baja, 1.02, .1, 1.95 if es_puerta else 1.2, vid)
             if p and R.random() < .35:
@@ -856,7 +819,7 @@ def ciudad():
 
 
 def cerros():
-    """El Villonaco con sus aerogeneradores, detras de lomas mas cercanas. Verde de montaña, con quebradas y bosques."""
+    """El Villonaco, detras de lomas mas cercanas. Verde de montaña, con quebradas y bosques."""
     def loma(nombre, y1, y2, ancho, perfil, semilla, tonos, nx=260, ny=90, rug=1.0):
         bm = bmesh.new(); vs = []
         for j in range(ny + 1):
@@ -874,7 +837,7 @@ def cerros():
     pl = loma("loma", 270, 1000, 1500, lambda x: 40 + 17 * math.sin(x / 260 + 1) + 11 * math.sin(x / 110), 3.3, bosque, rug=.8)
     # las casas que suben por la loma: a esta distancia son puntos claros de dia y luces de noche
     paredes = [liso("lejos" + str(i), c, .85, lejos=True, grano=0) for i, c in enumerate(((.46, .43, .38), (.36, .32, .26), (.30, .17, .11), (.40, .40, .40)))]; techo = liso("lejos techo", (.26, .10, .06), .9, lejos=True, grano=0)
-    luces = liso("lejos luz", (.03, .03, .03), .5, emite=5.0 if NOCHE else 2.6 if TARDE else 0, color_e=(1, .50, .14), grano=0); cajas = {}
+    luces = liso("lejos luz", (.03, .03, .03), .5, emite=5.0 if NOCHE else 2.6 if TARDE else 1.7 if LUCES else 0, color_e=(1, .50, .14), grano=0); cajas = {}
     for _ in range(1700):
         x, y = R.gauss(0, 360), 280 + 330 * R.random() ** 2.3
         if noise.noise(Vector((x / 90, y / 70, 4.0))) < -.14 + (y - 280) / 1700 or abs(x) > 1450:
@@ -896,15 +859,7 @@ def cerros():
     def filo(x):
         d = (x - 1180) / 270                                               # la cumbre redonda, a la derecha
         return 188 + 20 * math.sin(x / 520 + 1.1) + 8 * math.sin(x / 130) + 92 * math.exp(-d * d) + (34 * math.exp(-((x + 1500) / 500) ** 2))
-    puntos = loma("villonaco", 1100, 3000, 3400, filo, 7.1, bosque, 340, 110)
-    blanco = liso("aerogenerador", (.86, .87, .88) if not TARDE else (.02, .018, .02), .4, lejos=not TARDE, grano=0)
-    cima = lambda x: max(p[2] for p in puntos if abs(p[0] - x) < 12)
-    for i, x in enumerate((-330, -205, -85, 40, 160, 520, 625, 730, 835, 930)):
-        y = 2560; z = cima(x) - 3; k = .36; AEROS.append((x, y, z + 93 * k, i))
-        cilindro(x, y, z, 2.6 * k, 92 * k, blanco, 1.4 * k, 10); caja(x, y - 5 * k, z + 90 * k, 5 * k, 14 * k, 5.4 * k, blanco)
-
-
-AEROS = []                                # las aspas las pone y las mueve la pagina, encima del dibujo (puerta.js)
+    loma("villonaco", 1100, 3000, 3400, filo, 7.1, bosque, 340, 110)
 
 
 # ---------- cielo ----------
@@ -942,6 +897,8 @@ def cielo():
     # el filo del Villonaco queda a unos 0,14 de altura; arriba de la imagen, 0,33
     color = rampa(alto, *de(
         dia=[(.0, (.60, .80, .97)), (.10, (.34, .62, .95)), (.24, (.10, .36, .86)), (.7, (.03, .16, .62))],
+        blanco=[(.0, (.80, .82, .84)), (.16, (.76, .785, .81)), (.34, (.68, .71, .745)), (.8, (.56, .595, .64))],
+        blanco_tarde=[(.0, (.54, .565, .60)), (.16, (.49, .52, .565)), (.34, (.41, .445, .50)), (.8, (.30, .335, .40))],
         nublado=[(.0, (.62, .68, .76)), (.2, (.42, .48, .57)), (.7, (.27, .32, .41))],
         limpio=[(0.0267, c8(255, 206, 62)), (0.07, c8(253, 190, 56)), (0.1018, c8(232, 154, 54)), (0.1364, c8(176, 116, 56)), (0.174, c8(112, 82, 58)), (0.2216, c8(66, 63, 66)), (0.2794, c8(37, 49, 68)), (0.3444, c8(24, 36, 57)), (0.7, c8(12, 20, 38))],
         naranja=[(0.0267, c8(255, 168, 62)), (0.07, c8(250, 142, 56)), (0.1075, c8(212, 116, 72)), (0.1494, c8(142, 104, 98)), (0.2, c8(92, 98, 116)), (0.2649, c8(62, 74, 100)), (0.3444, c8(42, 52, 80)), (0.7, c8(18, 26, 48))],
@@ -955,6 +912,10 @@ def cielo():
     if CIELO == "dia":
         # nubes grandes de media tarde, blancas arriba y grises por debajo
         n1, n2 = ruido((1, 1, 2.1), 4.4, (1.3, .2, 0)), ruido((1, 1, 2.1), 4.4, (1.27, .2, .065)); color = sobre(color, por(por(entre(n1, .468, .625), entre(alto, .02, .10)), .95), rampa(luz(n1, n2), (0, (.40, .49, .63)), (.42, (.72, .79, .88)), (.75, (.98, .985, .99)), (1, (1.12, 1.10, 1.06))))
+    elif CUBIERTO:
+        # una sola capa pareja; apenas se adivinan unas panzas mas grises y muy anchas
+        n = ruido((1, 1, 3.2), 2.3, (4.1, .9, .3), 7.0, .5, .2); m = ruido((1, 1, 4.2), 6.0, (1.4, 2.2, .7), 6.0, .5, .1)
+        color = suma(color, rampa(n, (.34, (.86, .872, .89)), (.62, (1.05, 1.05, 1.045))), 1.0, "MULTIPLY"); color = suma(color, rampa(m, (.38, (.955, .96, .97)), (.62, (1.02,) * 3)), 1.0, "MULTIPLY")
     elif CIELO == "nublado":
         n1, n2 = ruido((1, 1, 2.3), 3.6, (5.3, .7, 0)), ruido((1, 1, 2.3), 3.6, (5.27, .7, .06)); color = sobre(color, por(entre(n1, .32, .56), .96), rampa(luz(n1, n2, -.06, .08), (0, (.16, .185, .235)), (.5, (.42, .465, .54)), (1, (.98, 1.0, 1.04))))
         n3 = ruido((1, 1, 3.4), 7.0, (2.2, 4.4, 1)); color = sobre(color, por(entre(n3, .56, .74), .5), rampa(alto, (0, (.13, .15, .2)), (1, (.13, .15, .2))))
@@ -978,9 +939,9 @@ def cielo():
         n1, n2 = ruido((1, 1, 2.4), 4.0, (7.2, 1, 0)), ruido((1, 1, 2.4), 4.0, (7.17, 1, .05)); color = sobre(color, por(entre(n1, .55, .70), .9), rampa(luz(n1, n2), (0, (.012, .018, .038)), (1, (.05, .062, .095))))
     else:
         n1, n2 = ruido((1, 1, 2.3), 3.4, (9.3, .7, 0)), ruido((1, 1, 2.3), 3.4, (9.3, .7, -.06)); color = sobre(color, por(entre(n1, .34, .58), .95), rampa(luz(n1, n2, -.06, .08), (0, (.010, .012, .02)), (.6, (.035, .038, .05)), (1, (.095, .085, .085))))
-    k.une(color, fondo.inputs[0]); fondo.inputs[1].default_value = de(dia=.95, nublado=.85, tarde=1.5, noche=1.0); k.une(fondo.outputs[0], sal.inputs[0])
+    k.une(color, fondo.inputs[0]); fondo.inputs[1].default_value = de(dia=.95, blanco=1.0, blanco_tarde=1.0, nublado=.85, tarde=1.5, noche=1.0); k.une(fondo.outputs[0], sal.inputs[0])
     # el sol, la claridad de un cielo cubierto, lo que queda de luz al anochecer o la luna
-    l = bpy.data.lights.new("sol", "SUN"); l.energy, l.angle, l.color = de(dia=(5.4, .010, (1, .87, .70)), nublado=(1.1, .9, (.92, .95, 1)), limpio=(.42, .8, (1, .70, .48)), naranja=(.44, .8, (1, .60, .46)), violeta=(.40, .8, (.86, .55, .90)), noche=(.10, .02, (.62, .74, 1)), noche_nublada=(.07, .9, (.7, .78, 1)))
+    l = bpy.data.lights.new("sol", "SUN"); l.energy, l.angle, l.color = de(dia=(5.4, .010, (1, .87, .70)), blanco=(.35, 1.6, (.95, .97, 1)), blanco_tarde=(.06, 1.6, (.85, .92, 1)), nublado=(1.1, .9, (.92, .95, 1)), limpio=(.42, .8, (1, .70, .48)), naranja=(.44, .8, (1, .60, .46)), violeta=(.40, .8, (.86, .55, .90)), noche=(.10, .02, (.62, .74, 1)), noche_nublada=(.07, .9, (.7, .78, 1)))
     o = bpy.data.objects.new("sol", l); o.rotation_euler = Vector(de(dia=(-.84, -.58, .60), nublado=(-.5, -.6, 1.2), tarde=(-.75, -.75, .75), noche=(-.6, -.5, .8))).to_track_quat("Z", "Y").to_euler(); E.collection.objects.link(o)
 
 
@@ -998,27 +959,25 @@ def camara():
 
 import time
 _t = time.time()
-for f in (puente, cielo) if AUTOS else (puerta, murallas, terreno, puente, vegetacion, ciudad, cerros, cielo):
+for f in (puerta, murallas, terreno, puente, vegetacion, ciudad, cerros, cielo):
     f(); print(f.__name__, round(time.time() - _t, 1), flush=True)
 cam = camara()
 if LUCES:
+    k_ = .30 if CUBIERTO else 1                # todavia hay claridad: los reflectores apenas se notan
     for x in (-11.5, 11.5):
-        reflector(x, -11, .4, (0, 0, 17), 8200, ang=46)
+        reflector(x, -11, .4, (0, 0, 17), 8200 * k_, ang=46)
     for x in (-16, -24, -34, 14):
-        reflector(x, -8, .3, (x * 1.02, 0, 5), 1500, ang=95)
-    reflector(-5.4, -2.2, 12.9, (0, 3, 25), 2300, ang=80); reflector(5.4, -2.2, 12.9, (0, 3, 25), 2300, ang=80); luz_punto(0, 1, 5.0, 520, (1, .62, .28), .6); reflector(0, -5, 25.6, (0, 3, 34), 1100, (.75, 1, .8), 80)
+        reflector(x, -8, .3, (x * 1.02, 0, 5), 1500 * k_, ang=95)
+    reflector(-5.4, -2.2, 12.9, (0, 3, 25), 2300 * k_, ang=80); reflector(5.4, -2.2, 12.9, (0, 3, 25), 2300 * k_, ang=80); luz_punto(0, 1, 5.0, 520, (1, .62, .28), .6); reflector(0, -5, 25.6, (0, 3, 34), 1100 * k_, (.75, 1, .8), 80)
 
 E.render.engine = "CYCLES"; cy = E.cycles; cy.device = "CPU"; cy.samples = MUESTRAS; cy.use_adaptive_sampling = True; cy.adaptive_threshold = .04; cy.use_denoising = True; cy.denoiser = "OPENIMAGEDENOISE"; cy.max_bounces = 6; cy.diffuse_bounces = 2; cy.glossy_bounces = 3; cy.transmission_bounces = 2; cy.sample_clamp_indirect = 6; cy.caustics_reflective = cy.caustics_refractive = False
-E.view_settings.view_transform = "AgX"; E.view_settings.look = "AgX - Punchy"; E.view_settings.exposure = de(dia=.86, nublado=.70, tarde=.95, noche=1.2)
+E.view_settings.view_transform = "AgX"; E.view_settings.look = "AgX - Punchy"; E.view_settings.exposure = de(dia=.86, blanco=.42, blanco_tarde=.38, nublado=.70, tarde=.95, noche=1.2)
 E.render.image_settings.file_format = "PNG"; E.render.image_settings.color_mode = "RGBA"; E.render.film_transparent = True; E.render.filepath = SALIDA
-# donde caen en la imagen las cosas que se mueven encima (aspas, manecillas, bandera y via): lo usa la pagina
+# donde caen en la imagen las cosas que se mueven encima (manecillas, bandera y arupo): lo usa la pagina
 from bpy_extras.object_utils import world_to_camera_view as en_imagen
 from PIL import Image
 import json
 bpy.context.view_layer.update()
-
-
-VIA = .8                                    # por donde van los autos: una sola via, hacia la ciudad
 
 
 def pixel(x, y, z):
@@ -1028,65 +987,22 @@ def pixel(x, y, z):
 def dibuja(ruta, transparente, cielo=False, muestras=MUESTRAS):
     """La escena usa la curva de color de una camara; el cielo sale tal como se midio en las fotos."""
     E.render.film_transparent = transparente; E.render.filepath = ruta; cy.samples = muestras; cy.use_denoising = not cielo
-    v = E.view_settings; v.view_transform, v.look, v.exposure = ("Standard", "None", 0) if cielo else ("AgX", "AgX - Punchy", de(dia=.86, nublado=.70, tarde=.95, noche=1.2))
+    v = E.view_settings; v.view_transform, v.look, v.exposure = ("Standard", "None", 0) if cielo else ("AgX", "AgX - Medium High Contrast" if CUBIERTO else "AgX - Punchy", de(dia=.86, blanco=.42, blanco_tarde=.38, nublado=.70, tarde=.95, noche=1.2))
     bpy.ops.render.render(write_still=True); return Image.open(ruta)
 
 
-if AUTOS:
-    # cada auto se dibuja solo, en 26 puestos a lo largo del puente, con su sombra en la calle. La pagina lo desliza de uno a otro.
-    calle = [o for o in E.objects if o.type == "MESH" and any(m and m.name == "asfalto" for m in o.data.materials)]
-    for o in E.objects:
-        if o.type not in ("LIGHT", "CAMERA"):
-            o.hide_render = o not in calle
-    for o in calle:
-        o.is_shadow_catcher = True
-    E.render.use_persistent_data = True; E.render.use_border = E.render.use_crop_to_border = True; cy.adaptive_threshold = .03
-    N, puestos, hojas_, x0, y0, fila = 26, {}, [], 0, 0, 0; lienzo = Image.new("RGBA", (2048, 2048))
-    for nombre, forma, color in (("blanco", "sedan", (.60, .60, .58)), ("plomo", "alto", (.17, .18, .19)), ("azul", "camioneta", (.022, .050, .115)), ("vino", "sedan", (.24, .016, .020)), ("negro", "alto", (.012, .013, .015))):
-        for x in (VIA,):
-            antes = set(E.objects); carro(x, 0, math.pi, color, forma, False); piezas = [o for o in E.objects if o not in antes]; inicio = {o: o.matrix_world.copy() for o in piezas}
-            a1, a2 = math.atan2(x + 21, -67 + 94), math.atan2(x + 21, 9 + 94); lista = []
-            for i in range(N):
-                y = (x + 21) / math.tan(a1 + (a2 - a1) * i / (N - 1)) - 94; bpy.context.view_layer.update()
-                p0, p = Matrix.Translation((x, 0, sube(0) + .02)), Matrix.Translation((x, y, sube(y) + .02)); inc = lambda t: Matrix.Rotation(math.atan2(sube(t + 1) - sube(t - 1), 2), 4, "X")
-                for o in piezas:
-                    o.matrix_world = p @ inc(y) @ inc(0).inverted() @ p0.inverted() @ inicio[o]
-                e = [pixel(x + sx * 1.5, y + sy * 3.1, sube(y) + sz) for sx in (-1, 1) for sy in (-1, 1) for sz in (-.1, 1.9)]
-                izq, der, arr, aba = min(q[0] for q in e) - 16, max(q[0] for q in e) + 16, min(q[1] for q in e) - 6, max(q[1] for q in e) + 8
-                izq, der, arr, aba = max(0, izq), min(ANCHO, der), max(0, arr), min(ALTO, aba); r_ = E.render
-                if der - izq < 8 or aba - arr < 8:
-                    continue
-                r_.border_min_x, r_.border_max_x, r_.border_min_y, r_.border_max_y = izq / ANCHO, der / ANCHO, 1 - aba / ALTO, 1 - arr / ALTO
-                im = dibuja(SALIDA + ".t.png", True).convert("RGBA").copy(); bb = im.split()[3].point(lambda v: 255 if v > 5 else 0).getbbox()
-                if not bb:
-                    continue
-                im = im.crop(bb); w, h = im.size
-                if x0 + w > lienzo.width:
-                    x0, y0, fila = 0, y0 + fila + 2, 0
-                lienzo.paste(im, (x0, y0)); s_ = ESCALA / 100; ancla = pixel(x, y, sube(y)); lista.append([round(y, 2), x0, y0, w, h, round((ancla[0] - round(izq)) * s_ - bb[0], 1), round((ancla[1] - round(arr)) * s_ - bb[1], 1)]); x0 += w + 2; fila = max(fila, h)
-            puestos[nombre] = lista
-            for o in piezas:
-                bpy.data.objects.remove(o)
-    lienzo.crop((0, 0, 2048, y0 + fila)).save(SALIDA)
-    via = [[y] + pixel(VIA, y, sube(y)) + [round(1000 / (Vector((0, y, 2)) - cam.location).length, 2)] for y in range(-72, 14, 2)]
-    json.dump({"escala": ESCALA / 100, "autos": puestos, "via": via}, open(SALIDA.replace(".png", ".json"), "w"))
-elif MASCARA:
-    # que se mueve en cada punto: rojo el agua y la bandera, verde las hojas, azul lo que tapa a los autos; al lado, el cielo
+if MASCARA:
+    # que se mueve en cada punto: rojo el agua y la bandera, verde las hojas, azul lo lejano (por ahi pasa la neblina); al lado, el cielo
     m = bpy.data.materials.new("plano"); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); inf, em, sl = t.nodes.new("ShaderNodeObjectInfo"), t.nodes.new("ShaderNodeEmission"), t.nodes.new("ShaderNodeOutputMaterial"); t.links.new(inf.outputs["Color"], em.inputs[0]); t.links.new(em.outputs[0], sl.inputs[0])
     for o in bpy.data.objects:
         n = o.name.split(".")[0]; c = [Vector(q) for q in o.bound_box] if o.type in ("MESH", "CURVE") else []; p = o.matrix_world @ (sum(c, Vector()) / 8) if c else o.matrix_world.translation
-        cerca = n not in ("cinta",) and p.x < -3.6 and PU1 - 1 < p.y < -9.5 and p.z > -.3 or n == "cinta" and p.x < -3.6 and p.z > sube(p.y) + .28
-        o.color = (1, 0, 0, 1) if n in ("agua", "bandera") else (0, 1, 0, 1) if n in ("planta", "copa", "pasto") else (0, .5, 0, 1) if n == "rama" else (0, 0, 1, 1) if cerca else (0, 0, .5, 1) if p.y > -3.5 and p.z > .3 and p.y < 12 else (0, 0, 0, 1)
-    # los faroles son copias de una sola pieza: aqui se separan para saber cuales quedan delante de los autos
-    for o in [o for o in E.objects if o.instance_type == "COLLECTION" and o.instance_collection.name.startswith("farola")]:
-        for q in o.instance_collection.objects:
-            k_ = q.copy(); k_.matrix_world = o.matrix_world @ q.matrix_world; k_.color = (0, 0, 1 if o.location.x < -3.6 and o.location.y < -9 else 0, 1); E.collection.objects.link(k_)
-        o.hide_render = True
+        lejos = 1 if n == "villonaco" else .72 if n in ("loma", "caserio") or p.y > 260 else .34 if p.y > 70 else 0
+        o.color = (1, 0, 0, 1) if n in ("agua", "bandera") else (0, 1, 0, 1) if n in ("planta", "copa", "pasto") else (0, .5, 0, 1) if n == "rama" else (0, 0, lejos, 1)
     bpy.context.view_layer.material_override = m; cy.use_adaptive_sampling = False
     im = dibuja(SALIDA, True, True, 12).convert("RGBA"); r_, g_, b_, a_ = im.split(); ancho, alto = im.size
     doble = Image.new("RGB", (ancho * 2, alto)); doble.paste(Image.merge("RGB", (r_, g_, b_)), (0, 0)); neg = a_.point(lambda v: 255 - v); doble.paste(Image.merge("RGB", (neg, neg, neg)), (ancho, 0)); doble.save(SALIDA)
-    datos = {"reloj": [pixel(0, -.42, 21.35), pixel(1.5, -.42, 21.35), pixel(0, -.42, 22.85)], "aspa": round(20.5 / 2660 * ANCHO / (2 * math.tan(cam.data.angle / 2)), 1), "ejes": [pixel(x, y - 9, z) for x, y, z, i in AEROS], "recortes": RECORTES,
-             "bandera": [pixel(*q) for q in BANDERA]}
+    datos = {"reloj": [pixel(0, -.42, 21.35), pixel(1.5, -.42, 21.35), pixel(0, -.42, 22.85)], "recortes": RECORTES,
+             "bandera": [pixel(*q) for q in BANDERA], "arupo": [pixel(-14.6, -6.6, 6.2), pixel(-11.9, -6.6, 6.2), pixel(-14.6, -6.6, -.4)]}
     json.dump(datos, open(SALIDA.replace(".png", ".json"), "w")); print(json.dumps(datos))
 else:
     frente = dibuja(SALIDA, True).convert("RGBA").copy()

@@ -1,14 +1,16 @@
 """El tiempo que hace en Loja, para que la pantalla de entrada del panel se parezca a la calle: nublado, lluvia y temperatura.
 
 Se usa el pronostico de MET Norway (el instituto meteorologico de Noruega): gratis, sin cuenta ni tarjeta, tambien para una
-entidad publica, con credito CC BY 4.0. Su condicion es que una persona lea y acepte sus terminos antes de usarlo; por eso viene
-apagado y se enciende con CLIMA=1 (docs/guias/CLIMA.md).
+entidad publica, con credito CC BY 4.0. Sus terminos piden que una persona los lea y los acepte: el equipo lo hizo el 24 de diciembre
+de 2026. Quien instale su propia copia debe leerlos tambien, o apagarlo con CLIMA=0 (docs/guias/CLIMA.md).
 
 Un solo pedido por hora para toda la ciudad: el navegador nunca le habla, le pregunta a este servidor. No se manda ningun dato de
 nadie, solo el centro de Loja. Si el servicio falla, la entrada se ve igual, con el cielo que toca por la hora.
 """
 import datetime
 import email.utils
+import gzip
+import io
 import json
 import logging
 import math
@@ -56,12 +58,14 @@ def leer_respuesta(datos):
 
 def _actualizar():
     pedido = urllib.request.Request(CLIMA_URL + "?lat=%.3f&lon=%.3f" % ((CONFIG["zona"]["lat_min"] + CONFIG["zona"]["lat_max"]) / 2, (CONFIG["zona"]["lon_min"] + CONFIG["zona"]["lon_max"]) / 2),
-                                    headers={"User-Agent": AGENTE, "Accept": "application/json"})
+                                    headers={"User-Agent": AGENTE, "Accept": "application/json", "Accept-Encoding": "gzip"})
     if _estado["cambio"] and _estado["horas"]:
         pedido.add_header("If-Modified-Since", _estado["cambio"])
     try:
         with urllib.request.urlopen(pedido, timeout=ESPERA_S) as r:   # nosec B310
             crudo, cabeceras = r.read(MAXIMO_BYTES + 1), r.headers
+        if len(crudo) <= MAXIMO_BYTES and cabeceras.get("Content-Encoding") == "gzip":
+            crudo = gzip.GzipFile(fileobj=io.BytesIO(crudo)).read(MAXIMO_BYTES + 1)          # con tope: un archivo chico no puede inflarse sin fin
         if len(crudo) > MAXIMO_BYTES:
             raise ValueError("respuesta demasiado grande")
         _estado["horas"], _estado["cambio"] = leer_respuesta(json.loads(crudo)), cabeceras.get("Last-Modified")

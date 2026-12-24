@@ -1,4 +1,5 @@
 // El trabajo del Municipio: días para ir, avance de una cuadrilla, lo que se marca sin señal y la hora de la entrada.
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { diasParaIr, paraCuando } from "../frontend/panel/acciones.js";
@@ -60,24 +61,27 @@ test("la entrada saluda y pinta el cielo con la hora de Loja", () => {
   const minutos = (dia) => Math.round(solDeLoja(en("12:00", dia)).pone * 60);
   assert.ok(Math.abs(minutos("2026-12-24") - (18 * 60 + 23)) <= 4, minutos("2026-12-24")); assert.ok(Math.abs(minutos("2026-11-03") - (18 * 60 + 5)) <= 4, minutos("2026-11-03"));
   assert.deepEqual(["03:00", "09:00", "17:30", "19:10", "23:00"].map((h) => cieloDe(en(h))), ["noche", "dia", "dia", "noche", "noche"]);
-  assert.deepEqual(["2026-12-24", "2026-12-25", "2026-12-26"].map((d) => cieloDe(en("18:20", d))).sort(), ["limpio", "naranja", "violeta"]);
-  assert.deepEqual([5, 50, 90].map((nubes) => cieloDe(en("18:20"), { nubes })), ["limpio", "naranja", "violeta"]);
+  // un atardecer de colores solo si se sabe que el cielo está abierto; cubierto o sin saber, la tarde cae en gris
+  assert.deepEqual(["2026-12-24", "2026-12-25", "2026-12-26"].map((d) => cieloDe(en("18:20", d))), ["blanco-tarde", "blanco-tarde", "blanco-tarde"]);
+  assert.deepEqual([5, 40, 60, 90].map((nubes) => cieloDe(en("18:20"), { nubes })), ["limpio", "naranja", "violeta", "blanco-tarde"]);
+  assert.deepEqual(["06:10", "11:00", "17:30", "18:08", "20:00"].map((h) => cieloDe(en(h), { nubes: 100, lluvia: 0 })), ["blanco-tarde", "blanco", "blanco", "blanco-tarde", "noche-nublada"]);
   assert.deepEqual(["10:00", "18:00", "18:50", "22:00"].map((h) => cieloDe(en(h), { nubes: 95, lluvia: 1 })), ["nublado", "nublado", "noche-nublada", "noche-nublada"]);
   assert.equal(fraseDelTiempo({ temperatura: 18, nubes: 90, lluvia: 1 }), "18 °C en Loja, lloviendo"); assert.equal(fraseDelTiempo({}), "");
   assert.deepEqual([8, 13, 18.2, 20, 2].map((h) => saludoDe(h).split(",")[0]), ["Buenos días", "Buenas tardes", "Buenas tardes", "Buenas noches", "Buenas noches"]);
 });
 
-test("los autos de la entrada van todos hacia la ciudad, sin chocar ni quedarse parados", async () => {
-  const { crearTransito } = await import("../frontend/panel/escena.js");
+test("las golondrinas cruzan de rato en rato y se van; al arupo se le caen pocas flores a la vez", async () => {
+  const { crearBandadas, crearPetalos } = await import("../frontend/panel/escena.js");
   let semilla = 7; const azar = () => (semilla = (semilla * 16807) % 2147483647) / 2147483647;
-  const t = crearTransito(azar); let pasaron = new Set(), antes = new Map();
-  for (let i = 0; i < 60 * 240; i++) {                    // cuatro minutos a 60 cuadros por segundo
-    t.paso(1 / 60);
-    const autos = t.todos();
-    for (const a of autos) { pasaron.add(a); if (antes.has(a)) assert.ok(a.y > antes.get(a), "avanza"); antes.set(a, a.y); assert.ok(a.v > 1.5 && a.v < 9, "a paso normal: " + a.v); }
-    autos.slice(1).forEach((a, j) => assert.ok(autos[j].y - a.y > 5.5, "no se tocan"));
+  const b = crearBandadas(azar), pasaron = new Set(); let vacio = 0, total = 0;
+  for (let i = 0; i < 30 * 600; i++) {                    // diez minutos
+    b.paso(1 / 30); total++; if (!b.todas().length) vacio++;
+    for (const a of b.todas()) { pasaron.add(a); assert.ok(a.x > -300 && a.x < 2100 && a.y > 60 && a.y < 620, "por el cielo: " + a.y); assert.ok(Math.abs(b.ala(a)) < 1.2); }
+    assert.ok(b.todas().length <= 7);
   }
-  assert.ok(pasaron.size > 22 && pasaron.size < 70, "ni vacío ni trancón: " + pasaron.size);
+  assert.ok(pasaron.size > 30 && pasaron.size < 160, "ni vacío ni plaga: " + pasaron.size); assert.ok(vacio / total > .2, "a ratos no hay ninguna");
+  const datos = JSON.parse(readFileSync(new URL("../frontend/panel/puerta/datos.json", import.meta.url), "utf8")), f = crearPetalos(datos.arupo, azar);
+  for (let i = 0; i < 30 * 120; i++) { f.paso(1 / 30); assert.ok(f.todos().length <= 6); for (const p of f.todos()) assert.ok(p.y < datos.arupo[2][1] + 60 && Math.abs(p.x - datos.arupo[0][0]) < 420, "caen cerca del árbol: " + p.x); }
 });
 
 test("solo si casi todos los movimientos van a tirones se pasa a efectos sencillos", async () => {

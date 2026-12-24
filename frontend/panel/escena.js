@@ -1,14 +1,14 @@
-// La Puerta de la Ciudad con vida: el río corre, las hojas y la bandera se mueven con el viento, las nubes avanzan y pasan autos
-// hacia la ciudad, a paso de puente. Todo sale de los dibujos de puerta/ y lo pinta la tarjeta gráfica (WebGL) en un solo lienzo.
-// Es un adorno: si el equipo no puede, o se pone lento, se apaga solo y queda el dibujo quieto (ver js/nivel.js).
+// La Puerta de la Ciudad con vida: el río corre, las hojas y la bandera se mueven con el viento, las nubes avanzan, la neblina se arrastra
+// por el Villonaco, cruzan golondrinas y al arupo se le caen flores. Todo sale de los dibujos de puerta/ y lo pinta la tarjeta gráfica
+// (WebGL) en un solo lienzo. Es un adorno: si el equipo no puede, o se pone lento, se apaga solo y queda el dibujo quieto.
 
-const TODO = [1800, 1650];                    // tamaño del dibujo completo; los recortes y los puntos de datos.json van en estas medidas
+// el dibujo completo mide 1800 × 1650; los recortes y los puntos de datos.json van en esas medidas
 const VERTICE = "attribute vec2 a; uniform vec4 marco; varying vec2 u; void main(){ gl_Position = vec4(a, 0., 1.); u = marco.xy + vec2(a.x * .5 + .5, .5 - a.y * .5) * marco.zw; }";
 const RUIDO = "float azar(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }" +
   "float ruido(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(azar(i), azar(i + vec2(1., 0.)), f.x), mix(azar(i + vec2(0., 1.)), azar(i + vec2(1., 1.)), f.x), f.y); }";
-// en la máscara: rojo, el agua y la bandera; verde, las hojas; azul, lo que tapa a los autos. En la otra mitad, cuánto cielo hay
+// en la máscara: rojo, el agua y la bandera; verde, las hojas; azul, qué tan lejos está. En la otra mitad, cuánto cielo hay
 const MASCARA = "uniform sampler2D mascara; vec3 M(vec2 p){ return texture2D(mascara, vec2(clamp(p.x, 2., 1797.) / 3600., p.y / 1650.)).rgb; } float S(vec2 p){ return texture2D(mascara, vec2(.5 + clamp(p.x, 2., 1797.) / 3600., p.y / 1650.)).r; }";
-const FONDO = "precision highp float; varying vec2 u; uniform sampler2D foto, cielo; uniform vec4 recorte, bandera; uniform vec2 mira; uniform float t, noche, brillo;" + RUIDO + MASCARA + `
+const FONDO = "precision highp float; varying vec2 u; uniform sampler2D foto, cielo; uniform vec4 recorte, bandera; uniform vec2 mira; uniform float t, noche, brillo, bruma, luces;" + RUIDO + MASCARA + `
 vec3 B(vec2 p){ return texture2D(foto, (p - recorte.xy) / recorte.zw).rgb; }
 vec3 C(vec2 p){ return texture2D(cielo, clamp(p, vec2(2.), vec2(1798., 1648.)) / vec2(1800., 1650.)).rgb; }
 vec3 aire(vec2 p){
@@ -34,6 +34,20 @@ void main(){
   }
   vec3 c = B(p);
   if (agua > .03) { float g = ruido(vec2(u.x * .05 + t * .9, u.y * .30 - t * .6)) * ruido(vec2(u.x * .021 - t * .5, u.y * .17 + t * .3)); c += agua * smoothstep(.42, .8, g) * brillo * (c + .06); }
+  if (m.b > .05 && u.y < 820.) {
+    // las luces de la loma tiemblan un poco, como se ven de lejos
+    if (luces > .5) {
+      float l = dot(c, vec3(.333)), junto = dot(B(u + vec2(9., 6.)) + B(u - vec2(9., 6.)), vec3(.1667));
+      c *= 1. + .6 * smoothstep(.12, .34, l - junto) * (ruido(u * .09 + vec2(t * 1.1, -t * .8)) - .45);
+    }
+    // bancos de neblina que se arrastran despacio; son del color del cielo que tienen detrás
+    if (bruma > 0.) {
+      vec2 q = vec2(u.x * .0024 - t * .0085, u.y * .0088 + t * .0012);
+      float n = ruido(q * 1.6) * .56 + ruido(q * 3.7 + vec2(t * .011, 7.)) * .29 + ruido(q * 8.3 - vec2(t * .016, 3.)) * .15;
+      vec3 fondo = (C(vec2(u.x - 420., 520.)) + C(vec2(u.x - 140., 560.)) + C(vec2(u.x + 140., 560.)) + C(vec2(u.x + 420., 520.))) * .25;
+      c = mix(c, fondo, smoothstep(.36, .74, n) * bruma * smoothstep(.05, 1., m.b) * smoothstep(820., 690., u.y));
+    }
+  }
   float s = S(u);
   if (s > .004) c += s * (aire(u) - C(u));
   if (u.x > bandera.x - 4. && u.x < bandera.z + 12. && u.y > bandera.y - 16. && u.y < bandera.w + 16.) {
@@ -44,13 +58,15 @@ void main(){
   }
   gl_FragColor = vec4(c, 1.);
 }`;
-const V_AUTO = "attribute vec4 a; attribute vec4 b; uniform vec4 marco; varying vec2 u, w; varying vec3 e; void main(){ u = a.xy; w = a.zw; e = b.xyz; vec2 q = (a.xy - marco.xy) / marco.zw; gl_Position = vec4(q.x * 2. - 1., 1. - q.y * 2., 0., 1.); }";
-// e.x: cuánto se ve · e.y: qué tan adentro del arco va · e.z: 0 auto, 1 luz de los faros
-const F_AUTO = "precision highp float; varying vec2 u, w; varying vec3 e; uniform sampler2D autos;" + MASCARA + `
+// lo que va suelto en el aire. w: el lugar dentro del cuadrito (−1 a 1); e.x, cuánto se ve; e.y, cómo va el ala; e.z: 0 golondrina, 1 pétalo
+const V_AIRE = "attribute vec4 a; attribute vec4 b; uniform vec4 marco; varying vec2 u, w; varying vec3 e; void main(){ u = a.xy; w = a.zw; e = b.xyz; vec2 q = (a.xy - marco.xy) / marco.zw; gl_Position = vec4(q.x * 2. - 1., 1. - q.y * 2., 0., 1.); }";
+const F_AIRE = "precision highp float; varying vec2 u, w; varying vec3 e; uniform vec3 pluma, flor;" + MASCARA + `
 void main(){
-  float b = M(u).b, tapa = e.y > .02 ? smoothstep(.28, .44, b) : smoothstep(.72, .92, b);
-  if (e.z > .5) { float d = dot(w, w); gl_FragColor = vec4(vec3(1., .80, .52) * exp(-d * 3.4) * e.x * (1. - tapa) * step(d, 1.), 0.); return; }
-  vec4 c = texture2D(autos, w); c.rgb *= 1. - .62 * e.y; gl_FragColor = c * e.x * (1. - tapa);
+  if (e.z > .5) { float d = dot(w, w); gl_FragColor = vec4(flor, 1.) * e.x * smoothstep(1., .45, d); return; }
+  float x = abs(w.x), ala = e.y * x * (1.25 - .7 * x) * .9, grueso = .15 * (1. - x) + .035;                 // dos alas finas y curvas
+  float v = smoothstep(grueso + .10, grueso - .02, abs(w.y + ala)) * step(x, 1.);
+  v = max(v, smoothstep(.20, .10, length(vec2(w.x * 1.5, w.y))));                                            // el cuerpo
+  gl_FragColor = vec4(pluma, 1.) * v * e.x * S(u);                                                           // solo donde hay cielo: pasan por detrás de la torre
 }`;
 
 function programa(gl, vertice, fragmento) {
@@ -69,32 +85,47 @@ function programa(gl, vertice, fragmento) {
 }
 const cargar = (ruta) => new Promise((bien, mal) => { const i = new Image(); i.onload = () => bien(i); i.onerror = () => mal(new Error(ruta)); i.decoding = "async"; i.src = ruta; });
 
-// ---------- el tránsito ----------
-const DESDE = -67, HASTA = 8.5, ARCO = -2, SEPARACION = 14, AUTOS = ["blanco", "plomo", "azul", "vino", "negro"];
-/** Los autos del puente: una sola vía, hacia la ciudad. Salen de rato en rato y frenan un poco antes del arco. Metros y segundos. */
-export function crearTransito(azar = Math.random) {
-  let autos = [], espera = .3, turno = Math.floor(azar() * AUTOS.length);
+// ---------- lo que pasa por el aire ----------
+/** Golondrinas: cada tanto cruza una bandada chica, a lo lejos, por encima de la ciudad. Van sueltas, no en fila. Medidas del dibujo y segundos. */
+export function crearBandadas(azar = Math.random) {
+  let aves = [], espera = 2 + azar() * 5, t = 0;
   function paso(dt) {
-    espera -= dt;
-    const ultimo = autos[autos.length - 1];
-    if (espera <= 0 && (!ultimo || ultimo.y - DESDE > SEPARACION + 4)) {
-      turno = (turno + 1 + Math.floor(azar() * (AUTOS.length - 1))) % AUTOS.length;            // nunca dos iguales seguidos
-      autos.push({ tipo: AUTOS[turno], y: DESDE, v: 7, tope: 6.4 + azar() * 1.9 });
-      espera = 3.5 + azar() * 6.5;
+    t += dt; if (!aves.length) espera -= dt;
+    if (espera <= 0 && !aves.length) {
+      const hacia = azar() < .5 ? 1 : -1, alto = 190 + azar() * 230, v = 62 + azar() * 26, cuantas = 3 + Math.floor(azar() * 5), sube = (azar() - .5) * 9;
+      for (let i = 0; i < cuantas; i++) aves.push({ x: (hacia > 0 ? -60 : 1860) - hacia * azar() * 190, y: alto + (azar() - .5) * 95, hacia, v: v * (.93 + azar() * .14), sube, tam: 8 + azar() * 3.5, fase: azar() * 9, ritmo: 8.5 + azar() * 3 });
+      espera = 8 + azar() * 20;
     }
-    autos.forEach((a, i) => {
-      const delante = autos[i - 1], hueco = delante ? delante.y - a.y : 99, alArco = Math.abs(a.y - ARCO);
-      const quiere = Math.min(a.tope, alArco < 17 ? 4 + alArco * .16 : 99, hueco < SEPARACION ? delante.v * .9 : 99);
-      a.v += Math.max(-3.2 * dt, Math.min(1.7 * dt, quiere - a.v));
-      a.y += a.v * dt;
-    });
-    autos = autos.filter((a) => a.y < HASTA);
+    for (const a of aves) { a.x += a.hacia * a.v * dt; a.y += (a.sube + 7 * Math.sin(t * .6 + a.fase)) * dt; }
+    aves = aves.filter((a) => (a.hacia > 0 ? a.x < 1880 : a.x > -80));
   }
-  return { paso, todos: () => autos };                    // el que va más lejos se pinta primero
+  // aletean un rato y planean otro
+  const ala = (a) => { const aletea = Math.max(0, Math.min(1, 2.2 * Math.sin(t * .8 + a.fase * 2) + .9)); return .35 + aletea * .75 * Math.sin(t * a.ritmo + a.fase); };
+  return { paso, todas: () => aves, ala };
+}
+/** Las flores que suelta el arupo: pocas a la vez, y cada una cae a su manera. */
+export function crearPetalos([copa, borde, suelo], azar = Math.random) {
+  const radio = borde[0] - copa[0], uno = (alto) => ({ x: copa[0] + (azar() - .5) * radio * 1.7, y: copa[1] + (azar() - .3) * radio * .7 + alto, cae: 15 + azar() * 13, fase: azar() * 9, tam: 1.9 + azar() * 1.1, espera: alto ? 0 : azar() * 7, fin: suelo[1] - 14 + azar() * 40 });
+  const todos = Array.from({ length: 6 }, () => uno(azar() * 100)); let t = 0;
+  function paso(dt) {
+    t += dt;
+    todos.forEach((p, i) => {
+      if (p.espera > 0) { p.espera -= dt; return; }
+      p.x += (6 + 15 * Math.sin(t * 1.3 + p.fase)) * dt; p.y += p.cae * (1 + .35 * Math.sin(t * 2.1 + p.fase)) * dt;
+      if (p.y > p.fin) todos[i] = uno(0);
+    });
+  }
+  return { paso, todos: () => todos.filter((p) => p.espera <= 0) };
 }
 
+// cada cielo: cuánta neblina, si hay luces encendidas, el brillo del agua y el color de las golondrinas (sin color: no hay)
+const AMBIENTE = {
+  dia: { bruma: .10, brillo: .5, pluma: [.17, .20, .25] }, blanco: { bruma: .92, brillo: .22, pluma: [.24, .26, .29] }, nublado: { bruma: .70, brillo: .3 },
+  limpio: { luces: 1, brillo: 1.3, pluma: [.09, .06, .05] }, naranja: { luces: 1, brillo: 1.3, pluma: [.10, .06, .06] }, violeta: { luces: 1, brillo: 1.3, pluma: [.09, .05, .11] },
+  "blanco-tarde": { bruma: .72, luces: 1, brillo: .5, pluma: [.14, .15, .18] }, noche: { luces: 1, brillo: 1.3 }, "noche-nublada": { bruma: .45, luces: 1, brillo: 1.0 }
+};
+
 const NADA = { parar() {}, pausar() {}, sigue: () => false };
-const LUZ = { dia: "dia", nublado: "nublado", limpio: "naranja", naranja: "naranja", violeta: "naranja", noche: "noche", "noche-nublada": "noche" };
 
 /**
  * Si va lenta, primero baja la nitidez. Si bajarla no la hace más rápida, el tope lo pone el equipo (30 cuadros por segundo para ahorrar
@@ -119,20 +150,20 @@ export async function darVida(lienzo, { cielo, archivo, recorte, datos, insistir
   const oir = (donde, que, f) => { donde.addEventListener(que, f); quitar.push(() => donde.removeEventListener(que, f)); };
   if (!gl || !(gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT) || {}).precision) { dejar("no-puede"); return NADA; }
   try {
-    const luz = LUZ[cielo], imagenes = await Promise.all(["puerta/" + cielo + archivo + ".webp", "puerta/mascara.webp", "puerta/" + cielo + "-cielo.webp", "puerta/autos-" + luz + ".webp"].map(cargar));
+    const ambiente = AMBIENTE[cielo], imagenes = await Promise.all(["puerta/" + cielo + archivo + ".webp", "puerta/mascara.webp", "puerta/" + cielo + "-cielo.webp"].map(cargar));
     if (!vivo) return NADA;
-    const fondo = programa(gl, VERTICE, FONDO), movil = programa(gl, V_AUTO, F_AUTO), flota = datos.autos[luz], via = datos.via;
+    const fondo = programa(gl, VERTICE, FONDO), aire = programa(gl, V_AIRE, F_AIRE);
     imagenes.forEach((im, i) => {
       gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, i === 3);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
       for (const [q, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, q, v);
     });
-    const [aw, ah] = [imagenes[3].naturalWidth, imagenes[3].naturalHeight], entera = gl.createBuffer(), suelta = gl.createBuffer(), luces = luz === "noche" || luz === "naranja";
+    const entera = gl.createBuffer(), suelta = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, entera); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     gl.useProgram(fondo.p); gl.uniform1i(fondo.u.foto, 0); gl.uniform1i(fondo.u.mascara, 1); gl.uniform1i(fondo.u.cielo, 2); gl.uniform4f(fondo.u.recorte, ...recorte); gl.uniform4f(fondo.u.bandera, datos.bandera[0][0], datos.bandera[1][1], datos.bandera[1][0], datos.bandera[0][1]);
-    gl.uniform1f(fondo.u.noche, cielo === "noche" ? 1 : 0); gl.uniform1f(fondo.u.brillo, luz === "dia" ? .5 : luces ? 1.3 : .3);
-    gl.useProgram(movil.p); gl.uniform1i(movil.u.mascara, 1); gl.uniform1i(movil.u.autos, 3);
+    gl.uniform1f(fondo.u.noche, cielo === "noche" ? 1 : 0); gl.uniform1f(fondo.u.brillo, ambiente.brillo); gl.uniform1f(fondo.u.bruma, ambiente.bruma || 0); gl.uniform1f(fondo.u.luces, ambiente.luces || 0);
+    const oscuro = cielo.startsWith("noche");
+    gl.useProgram(aire.p); gl.uniform1i(aire.u.mascara, 1); gl.uniform3f(aire.u.pluma, ...(ambiente.pluma || [0, 0, 0])); gl.uniform3f(aire.u.flor, ...(ambiente.luces ? [.72, .36, .42] : [.93, .55, .66]));
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
     // el lienzo cubre su caja como lo haría «object-fit: cover»
@@ -150,28 +181,10 @@ export async function darVida(lienzo, { cielo, archivo, recorte, datos, insistir
     if (window.ResizeObserver) { const r = new ResizeObserver(medir); r.observe(lienzo); quitar.push(() => r.disconnect()); } else oir(window, "resize", medir);
     medir();
 
-    // un punto de la calle: dónde cae en el dibujo y cuántos puntos mide un metro ahí
-    const enVia = (y) => {
-      const i = Math.max(0, Math.min(via.length - 2, Math.floor((y - via[0][0]) / 2))), a = via[i], b = via[i + 1], f = (y - a[0]) / 2, m = (j) => a[j] + (b[j] - a[j]) * f;
-      return [m(1), m(2), m(3)];
+    const puntos = [], cuadro4 = (x, y, w, h, e, giro = 0) => {
+      const c = Math.cos(giro), d = Math.sin(giro);
+      for (const [p, q] of [[-1, -1], [1, -1], [-1, 1], [-1, 1], [1, -1], [1, 1]]) puntos.push(x + p * w * c - q * h * d, y + p * w * d + q * h * c, p, q, ...e, 0);
     };
-    const puntos = [];
-    const cuadroDe = (esquinas, texturas, e) => { for (const i of [0, 1, 2, 2, 1, 3]) puntos.push(...esquinas[i], ...texturas[i], ...e, 0); };
-    function pintarAuto(a) {
-      const lista = flota.autos[a.tipo], [x, y, k] = enVia(a.y), dentro = Math.max(0, Math.min(1, (a.y - ARCO) / 7)), ve = 1 - Math.max(0, Math.min(1, (a.y - 5.5) / 3));
-      let i = lista.findIndex((f) => f[0] > a.y); i = i < 0 ? lista.length - 1 : Math.max(1, i);
-      const antes = lista[i - 1], despues = lista[i], mezcla = Math.max(0, Math.min(1, (a.y - antes[0]) / (despues[0] - antes[0])));
-      // entre un puesto y el siguiente se ve uno y encima aparece el otro: así el auto gira sin saltos
-      for (const [f, cuanto] of mezcla < .5 ? [[antes, 1], [despues, mezcla * 2]] : [[despues, 1], [antes, (1 - mezcla) * 2]]) {
-        if (cuanto < .02) continue;
-        const s = k / enVia(f[0])[2] / flota.escala, [, tx, ty, w, h, ax, ay] = f, x0 = x - ax * s, y0 = y - ay * s, x1 = x0 + w * s, y1 = y0 + h * s;
-        cuadroDe([[x0, y0], [x1, y0], [x0, y1], [x1, y1]], [[tx / aw, ty / ah], [(tx + w) / aw, ty / ah], [tx / aw, (ty + h) / ah], [(tx + w) / aw, (ty + h) / ah]], [ve * cuanto, dentro, 0]);
-      }
-      if (!luces) return;
-      // la luz de los faros sobre la calle, delante del auto
-      const borde = [[-1, -1], [1, -1], [-1, 1], [1, 1]], metro = k * 2.344, [cx, cy] = enVia(a.y + 7), [ex, ey] = enVia(a.y + 12.5), l = [ex - cx, ey - cy], n = [metro * 1.75, metro * .32];
-      cuadroDe(borde.map(([p, q]) => [cx + l[0] * p + n[0] * q, cy + l[1] * p + n[1] * q]), borde, [.34 * ve, dentro, 1]);
-    }
 
     // mover el ratón corre apenas las nubes: da profundidad
     const mira = [0, 0], quiere = [0, 0];
@@ -179,7 +192,7 @@ export async function darVida(lienzo, { cielo, archivo, recorte, datos, insistir
     oir(lienzo, "webglcontextlost", (e) => { e.preventDefault(); dejar("no-puede"); });
     oir(document, "visibilitychange", () => { cancelAnimationFrame(cuadro); if (!document.hidden && vivo && !pausada) { antes = 0; cuadro = requestAnimationFrame(pintar); } });
 
-    const transito = crearTransito(); for (let i = 0; i < 90; i++) transito.paso(.1);        // al abrir ya hay alguien pasando
+    const aves = ambiente.pluma ? crearBandadas() : null, flores = oscuro || !datos.arupo ? null : crearPetalos(datos.arupo);
     let antes = 0, t = 20, suma = 0, cuantos = -20, primero = true, previo = 0, conforme = false;       // los primeros cuadros no cuentan: la página aún carga
     function pintar(ahora) {
       if (!vivo) return;
@@ -187,14 +200,16 @@ export async function darVida(lienzo, { cielo, archivo, recorte, datos, insistir
       const pasado = antes ? ahora - antes : 16;
       if (antes && pasado < 12) return;                    // en pantallas de 120 Hz basta con 60
       antes = ahora;
-      const dt = Math.min(.05, pasado / 1000); t += dt; transito.paso(dt);
+      const dt = Math.min(.05, pasado / 1000); t += dt;
       for (const i of [0, 1]) mira[i] += (quiere[i] - mira[i]) * Math.min(1, dt * 2.5);
       gl.disable(gl.BLEND); gl.useProgram(fondo.p); gl.bindBuffer(gl.ARRAY_BUFFER, entera); gl.enableVertexAttribArray(0); gl.disableVertexAttribArray(1); gl.vertexAttribPointer(gl.getAttribLocation(fondo.p, "a"), 2, gl.FLOAT, false, 0, 0);
       gl.uniform4f(fondo.u.marco, ...marco); gl.uniform1f(fondo.u.t, t); gl.uniform2f(fondo.u.mira, ...mira); gl.drawArrays(gl.TRIANGLES, 0, 3);
-      puntos.length = 0; transito.todos().forEach(pintarAuto);
+      puntos.length = 0;
+      if (aves) { aves.paso(dt); for (const a of aves.todas()) cuadro4(a.x, a.y, a.tam, a.tam, [.82, aves.ala(a), 0], a.hacia * .06); }
+      if (flores) { flores.paso(dt); for (const p of flores.todos()) cuadro4(p.x, p.y, p.tam, p.tam * .62, [.9, 0, 1], t * 1.4 + p.fase); }
       if (puntos.length) {
-        gl.enable(gl.BLEND); gl.useProgram(movil.p); gl.uniform4f(movil.u.marco, ...marco); gl.bindBuffer(gl.ARRAY_BUFFER, suelta); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(puntos), gl.DYNAMIC_DRAW);
-        ["a", "b"].forEach((n, i) => { const l = gl.getAttribLocation(movil.p, n); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, 32, i * 16); });
+        gl.enable(gl.BLEND); gl.useProgram(aire.p); gl.uniform4f(aire.u.marco, ...marco); gl.bindBuffer(gl.ARRAY_BUFFER, suelta); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(puntos), gl.DYNAMIC_DRAW);
+        ["a", "b"].forEach((n, i) => { const l = gl.getAttribLocation(aire.p, n); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, 32, i * 16); });
         gl.drawArrays(gl.TRIANGLES, 0, puntos.length / 8);
       }
       if (primero) { primero = false; alEmpezar(); }

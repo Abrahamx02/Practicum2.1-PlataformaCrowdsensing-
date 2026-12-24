@@ -2,8 +2,7 @@
 
     python scripts/puerta_a_web.py carpeta_con_los_dibujos
 
-Necesita en esa carpeta: <cielo>.png y <cielo>-cielo.png de los siete cielos, mascara.png y .json, y autos-<luz>.png y .json (dia,
-nublado, naranja y noche). Necesita: pip install pillow numpy opencv-python-headless
+Necesita en esa carpeta: <cielo>.png y <cielo>-cielo.png de los nueve cielos, y mascara.png y .json. Necesita: pip install pillow numpy opencv-python-headless
 """
 import json
 import os
@@ -17,7 +16,7 @@ ENTRA, SALE = sys.argv[1], os.path.join(os.path.dirname(os.path.dirname(os.path.
 if len(sys.argv) > 2:
     SALE = sys.argv[2]
 os.makedirs(SALE, exist_ok=True)
-CON_LUCES = {"limpio", "naranja", "violeta", "noche", "noche-nublada"}
+CON_LUCES = {"blanco-tarde", "limpio", "naranja", "violeta", "noche", "noche-nublada"}
 
 
 def revela(im, luces, suelo=None):
@@ -40,14 +39,12 @@ def guarda(im, nombre, calidad, **k):
 
 
 datos = json.load(open(os.path.join(ENTRA, "mascara.json")))
-m = Image.open(os.path.join(ENTRA, "mascara.png")).convert("RGB"); ancho = m.width // 2; k = 900 / ancho
+m = np.array(Image.open(os.path.join(ENTRA, "mascara.png")).convert("RGB")); m[m.shape[0] // 2:, :m.shape[1] // 2, 2] = 0          # la neblina solo pasa por arriba, no por la orilla
+m = Image.fromarray(m); ancho = m.width // 2; k = 900 / ancho
 partes = [m.crop((x, 0, x + ancho, m.height)).resize((900, round(m.height * k)), Image.LANCZOS) for x in (0, ancho)]
 doble = Image.new("RGB", (1800, partes[0].height)); doble.paste(partes[0], (0, 0)); doble.paste(partes[1], (900, 0)); guarda(doble, "mascara", 90)
 cielo_ = np.asarray(m.crop((ancho, 0, 2 * ancho, m.height)).convert("L"), np.float32) / 255
-# los aerogeneradores que quedan detras de la torre no se dibujan
-visible = lambda x, y: cielo_[max(0, int(y) - 9):int(y) + 4, max(0, int(x) - 9):int(x) + 10].mean() > .38 if 0 < x < ancho else False
-datos["ejes"] = [e for e in datos["ejes"] if visible(*e)]
-for c in ("dia", "nublado", "limpio", "naranja", "violeta", "noche", "noche-nublada"):
+for c in ("dia", "blanco", "nublado", "limpio", "naranja", "violeta", "blanco-tarde", "noche", "noche-nublada"):
     if not os.path.exists(os.path.join(ENTRA, c + ".png")):
         continue
     luces = c in CON_LUCES
@@ -56,10 +53,4 @@ for c in ("dia", "nublado", "limpio", "naranja", "violeta", "noche", "noche-nubl
         x, y, w, h = datos["recortes"][recorte]; i = todo.crop((x, y, x + w, y + h)); guarda(i.resize(tam, Image.LANCZOS) if tam else i, c + final, q)
     solo = Image.fromarray(revela(np.asarray(Image.open(os.path.join(ENTRA, c + "-cielo.png")).convert("RGB")), luces, np.ones_like(cielo_)))
     guarda(solo if c == "noche" else solo.resize((1100, 1008), Image.LANCZOS), c + "-cielo", 78)
-datos["autos"] = {}
-for luz in ("dia", "nublado", "naranja", "noche"):
-    ruta = os.path.join(ENTRA, "autos-" + luz)
-    if os.path.exists(ruta + ".json"):
-        d = json.load(open(ruta + ".json")); datos["via"] = d.pop("via"); datos["autos"][luz] = d
-        guarda(Image.open(ruta + ".png"), "autos-" + luz, 80, alpha_quality=85)
 json.dump(datos, open(os.path.join(SALE, "datos.json"), "w"), separators=(",", ":"))

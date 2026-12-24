@@ -2,6 +2,22 @@
 
 Formato: `MAYOR.MENOR.PARCHE`. Cada versión dice **qué cambia**, **qué debe hacer el equipo** y **qué se rompe**.
 
+## 6.9.2-beta · 2026-12-24
+
+El cielo de la entrada es el que hay en Loja.
+
+- **Cielo blanco:** cuando está cubierto y no llueve, el cielo se ve blanco, la luz es pareja y poca, y el Villonaco se pierde en la neblina.
+  Al caer la tarde se encienden los faroles sin pintar nada de naranja.
+- **Los atardeceres de colores salen solo si el cielo está abierto.** Si no se sabe qué tiempo hace, la tarde cae en gris.
+- **El clima viene encendido.** El equipo leyó y aceptó los términos de MET Norway. Se apaga con `CLIMA=0`.
+- Salen los autos y los aerogeneradores. Entran la neblina que se arrastra por los cerros, golondrinas que cruzan a lo lejos y las flores
+  que suelta el arupo.
+- La entrada pesa 1,3 MB menos.
+
+**Qué debe hacer el equipo:** en Render, si existe la variable `CLIMA` con valor `0`, borrarla.
+
+**Qué se rompe:** nada.
+
 ## 6.9.1-beta · 2026-12-24
 
 La entrada del panel, corregida.

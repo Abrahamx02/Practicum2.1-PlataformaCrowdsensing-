@@ -46,6 +46,7 @@ services:
       RUTAS: ${RUTAS:-1}
       RUTAS_URL_AUTO: ${RUTAS_URL_AUTO:-}
       RUTAS_URL_PIE: ${RUTAS_URL_PIE:-}
+      CLIMA: ${CLIMA:-1}
       TUNEL_METRICAS: http://tunel:2000
     volumes:
       - ./scripts:/app/scripts:ro      # herramientas de desarrollo (datos de prueba); no van en la imagen
