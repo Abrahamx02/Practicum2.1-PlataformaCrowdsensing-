@@ -53,7 +53,7 @@ bien. Además, una entrada nueva para el panel y una app instalada que se pone a
 
 - Una sola persona ya no puede hacerse pasar por muchos vecinos: de una misma conexión cuentan como mucho 3 para subir la prioridad, y si
   llegan más de 10 celulares nuevos en una hora sus reportes esperan revisión, fuera del mapa público. No se rechaza a nadie.
-- **En Render todos los visitantes compartían el mismo límite**, porque la IP que se leía era la interna del proveedor. Ahora se lee la real.
+- En Render cada visitante se cuenta por separado: se lee su IP real y no la interna del proveedor.
 - Las claves malas frenan la conexión que falla, no la cuenta: nadie puede dejar al equipo sin entrar.
 - El respaldo completo y el archivo de datos antiguos piden la contraseña otra vez. Los documentos dicen con claridad que el administrador
   puede descargarlos.

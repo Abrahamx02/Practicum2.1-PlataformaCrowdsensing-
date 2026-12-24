@@ -1,9 +1,10 @@
 # Pruebas en los celulares
 
-Dispositivos: iPhone 1 (iOS ___ / Safari), iPhone 2 (iOS ___ / Safari), Android (versión ___ / Chrome).
+Dispositivos: Android (versión ___ / APK), Android (versión ___ / Chrome), iPhone (iOS ___ / Safari).
+El APK ya está probado en Android; en iPhone los casos se hacen desde Safari y con el paquete de iOS cuando esté firmado.
 Dirección probada: https://____________  ·  Versión: ____  ·  Fecha: ____  ·  Quién probó: ____
 
-| N.º | Caso | Resultado esperado | iPhone 1 | iPhone 2 | Android |
+| N.º | Caso | Resultado esperado | APK | Android web | iPhone |
 |---|---|---|---|---|---|
 | 1 | Abrir la dirección | Carga con candado HTTPS | | | |
 | 2 | Continuar sin elegir categoría | Aviso «Elige el tipo de problema» | | | |

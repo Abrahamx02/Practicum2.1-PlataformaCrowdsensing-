@@ -13,7 +13,7 @@ Estados: **Cubierto** (hay código y prueba) · **Parcial** (falta algo que depe
 | Cuatro roles (reporta, visualizador sin permisos de admin, municipio de corto plazo, administrador sin opciones de visualizador) | Cubierto | `backend/permisos.py`, `test_roles.py` (matriz de 26 rutas) |
 | Hasta 5 fotos por reporte | Cubierto | `fotos` 1‑N, `test_hasta_cinco_fotos_por_reporte`, app con miniaturas |
 | Quitar demo y datos de prueba | Cubierto | Sin ejemplos, dataset sintético, validación v1, prueba en vivo, medición de velocidad, modo presentación ni pestaña Defensa |
-| PWA + APK de Android + iOS (solo entregables) | Cubierto | PWA en `/`; `movil/` + `.github/workflows/apps.yml` (APK firmado e IPA sin firmar en Releases) |
+| PWA + APK de Android + iOS (solo entregables) | Cubierto; el APK está probado en Android | PWA en `/`; `movil/` + `.github/workflows/apps.yml` (APK firmado e IPA sin firmar en Releases) |
 | Subir un escalón en escalabilidad | Cubierto | Paginación y mapa por área con agrupación, exportaciones por partes, caché/límites en Redis opcional, servidor sin estado ([ARQUITECTURA.md](../tecnico/ARQUITECTURA.md)) |
 | Base de 30 GB gratis, siempre encendida, fácil de integrar | Cubierto | Azure Database for PostgreSQL (Azure for Students, 32 GB, 12 meses) + plan B Oracle Always Free |
 | Accesibilidad: botones ocultos por el teclado / no se intuía bajar | Cubierto | Barra de acciones fija encima del teclado, aviso «Ver más», `js/teclado.js`, `interactive-widget=resizes-content` |
@@ -78,7 +78,7 @@ Estados: **Cubierto** (hay código y prueba) · **Parcial** (falta algo que depe
 |---|---|---|
 | Documento de diseño, consentimiento, benchmarking, ficha del dataset, calidad, plan del piloto, informe de pruebas, manuales | Cubierto (versión 5) | `docs/entregables/` |
 | Bitácora semanal | Cumplido | `docs/proyecto/BITACORA.md` y `docs/entregables/Bitacora_semanal_MCS_Loja.docx`: plan del 29 de octubre, división del trabajo, 96 horas por estudiante (sesiones de 2 h de lunes a jueves en el laboratorio según el cronograma de 10 semanas, campo del piloto y exposiciones), hitos del cronograma, horas por semana y actividades con evidencia |
-| Plan individual y fichas de lectura | Pendiente | Cada integrante |
+| Plan individual y fichas de lectura | Los entrega cada integrante | EVA |
 | Prueba de humo y piloto con ciudadanos | Cumplido: el piloto terminó el 17 de diciembre de 2026 y sirvió para probar el sistema completo; sus resultados van en los informes | `docs/entregables/Plan_del_piloto…` · bitácora, semana 8 |
 | Resultados del cuestionario de experiencia y del piloto | En curso: se consolidan en el informe del piloto | Encuesta dentro de la app; panel → Calidad y Exportar |
-| Informe técnico final, presentación y demostración | Pendiente | Equipo |
+| Informe técnico final, presentación y demostración | Planificado para la entrega final (7 de enero de 2027) | Bitácora, semana 10 |

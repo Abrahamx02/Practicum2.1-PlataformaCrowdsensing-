@@ -1,6 +1,6 @@
 # Entregar el sistema al Municipio de Loja
 
-Hoy la plataforma corre con servicios gratuitos a nombre del equipo (Render y Azure para Estudiantes). Eso sirve para la universidad, pero no para el Municipio: una cuenta estudiantil vence a los 12 meses, está a nombre de una persona y no tiene contrato ni garantías. Este documento explica cómo pasar el sistema a una instalación propia del Municipio, con sus cuentas, su dominio y sus datos.
+Hoy la plataforma corre con servicios gratuitos a nombre del equipo (Render y Azure para Estudiantes). Para el uso diario de la ciudad conviene que el servidor, la base y el dominio estén a nombre del Municipio. Este documento explica cómo pasar el sistema a una instalación propia del Municipio, con sus cuentas, su dominio y sus datos.
 
 El sistema ya está preparado para eso: es un solo contenedor Docker más una base PostgreSQL con PostGIS, y no depende de ningún servicio propietario. Lo único que cambia de una instalación a otra son las variables de entorno.
 
@@ -46,7 +46,7 @@ Después se entra a `https://<dominio>/panel/` con la primera cuenta, se cambia 
 
 ### Opción B: nube administrada, pagada a nombre del Municipio
 
-Si el Municipio no quiere administrar un servidor, puede usar los mismos servicios del piloto con una cuenta institucional y un plan pagado. Con los precios publicados por Render en diciembre de 2026, un servicio web siempre encendido cuesta desde 7 USD al mes (512 MB) o 25 USD al mes (1 CPU y 2 GB), la base PostgreSQL desde 19 USD al mes con 1 GB de RAM y el almacenamiento de la base 0,30 USD por GB al mes; el plan de equipo Pro cuesta 25 USD al mes y trae recuperación a un momento dado de 7 días ([precios de Render](https://render.com/pricing)). Una configuración razonable (servicio de 1 CPU, base de 1 GB de RAM con 50 GB) queda alrededor de 60 USD al mes sin el plan Pro, o 85 USD con él.
+Si el Municipio prefiere no administrar un servidor, puede usar los mismos servicios del piloto con una cuenta institucional y un plan pagado. Con los precios publicados por Render en diciembre de 2026, un servicio web siempre encendido cuesta desde 7 USD al mes (512 MB) o 25 USD al mes (1 CPU y 2 GB), la base PostgreSQL desde 19 USD al mes con 1 GB de RAM y el almacenamiento de la base 0,30 USD por GB al mes; el plan de equipo Pro cuesta 25 USD al mes y trae recuperación a un momento dado de 7 días ([precios de Render](https://render.com/pricing)). Una configuración razonable (servicio de 1 CPU, base de 1 GB de RAM con 50 GB) queda alrededor de 60 USD al mes sin el plan Pro, o 85 USD con él.
 
 Otras nubes sirven igual, porque el sistema solo necesita un PostgreSQL con PostGIS: por ejemplo, la base administrada de DigitalOcean con 2 GiB de RAM y 30 GiB cuesta unos 30 USD al mes ([precios de DigitalOcean](https://docs.digitalocean.com/products/databases/postgresql/details/pricing/)), o Azure Database for PostgreSQL con una suscripción del Municipio (el precio exacto se calcula en la calculadora de Azure según la región).
 

@@ -48,7 +48,7 @@ Cada uno responde por su parte, pero las sesiones son conjuntas: en la práctica
 | Hito | Fecha prevista | Criterio | Estado |
 |---|---|---|---|
 | Demo interna | Jueves 26 de noviembre | Un reporte enviado desde un celular con HTTPS aparece en la base y en el panel | Cumplido antes: versión 3.0.0 el 18 de noviembre y 4.1.0 el 26 de noviembre |
-| Versión del piloto congelada | Jueves 10 de diciembre | Pruebas en iOS y Android, manual de usuario listo y contrato de datos sin cambios pendientes | Cumplido: 6.1.0-beta publicada en Render con la base en Azure el 10 de diciembre |
+| Versión del piloto congelada | Jueves 10 de diciembre | Pruebas en iOS y Android, manual de usuario listo y contrato de datos sin cambios pendientes | Cumplido: 6.1.0-beta publicada en Render con la base en Azure el 10 de diciembre. El APK se probó en Android; en iPhone se entrega el paquete compilado |
 | Fin de la recolección | Miércoles 23 de diciembre | Meta de participantes alcanzada y copia del dataset bruto guardada | Cumplido antes: el piloto terminó el jueves 17 de diciembre |
 | Dataset depurado | Miércoles 30 de diciembre | Reglas de calidad aplicadas y conteos de la base y del CSV iguales | Planificado |
 | Entrega final | Jueves 7 de enero de 2027 | Todos los entregables listos y presentados | Planificado |
@@ -90,7 +90,7 @@ Meta: **96 horas por estudiante**, repartidas como dice la tabla anterior. Si un
 
 | Fecha | Qué se hizo | Evidencia | Quién |
 |------|------------------------|------------|-----|
-| Durante la semana | Desarrollo de la app y del backend; pruebas manuales con los 2 iPhones y 1 Android del equipo. | docs/guias/PRUEBAS_EN_CELULARES.md  | Equipo |
+| Durante la semana | Desarrollo de la app y del backend; pruebas manuales en celulares del equipo. | docs/guias/PRUEBAS_EN_CELULARES.md  | Equipo |
 ### Semana 4 · 16 – 22 nov 2026 · Versiones 3.0 y 4.0
 
 | Fecha | Qué se hizo | Evidencia | Quién |
@@ -113,7 +113,7 @@ Meta: **96 horas por estudiante**, repartidas como dice la tabla anterior. Si un
 |------|------------------------|------------|-----|
 | Lun 30 nov | Revisión de seguridad a fondo: pruebas con entradas hostiles (SQL, JSON anidado, archivos falsos, rutas con ../); fotos revisadas por dentro (solo JPEG real, sin EXIF ni datos pegados); dependencias sin vulnerabilidades conocidas (pip-audit). | backend/fotos.py · test_seguridad_v41.py | Equipo |
 | Lun 30 nov | «Validación v1» dentro del panel (dataset sintético y calificación de CSV sin guardar) como entregable de scripts de validación; código de recuperación del participante; descarga de la encuesta en CSV; prueba que impide subir secretos a GitHub. | backend/validacion.py · test_repositorio_limpio.py | Equipo |
-| Mar 1 dic | Presentación de avance de 17 diapositivas con capturas de la app y del panel, y guía de estudio en PDF con preguntas probables, fortalezas y debilidades. | Presentacion_avance_MCS_Loja.pptx y Guia_de_estudio_MCS_Loja.pdf (archivos del equipo, fuera del repositorio) | Equipo |
+| Mar 1 dic | Presentación de avance de 17 diapositivas con capturas de la app y del panel y guía de estudio en PDF. | Presentacion_avance_MCS_Loja.pptx y Guia_de_estudio_MCS_Loja.pdf (archivos del equipo, fuera del repositorio) | Equipo |
 | Mar 1 dic | Corrección de un defecto de la interfaz: el resultado de Validación v1 desaparecía al refrescarse el panel. | frontend/admin/calidad.js | Equipo |
 | Planificado | Presentación del primer avance a las tutoras (demostración de la app y del panel). | Presentacion_avance_MCS_Loja.pptx (fuera del repositorio) | Equipo |
 | Planificado | Observaciones de las tutoras: reporte con incidencia; filtros por zona y tiempo; base de datos con prolongación de datos y almacenamiento (mínimo 30 GB, gratis); 4 roles (reporta, visualizador sin permisos de admin, municipio para información de corto plazo, administrador sin opciones de visualizador); hasta 5 fotos; quitar la demo y los datos sintéticos; entregar APK de Android e iOS además de la PWA; subir un escalón en escalabilidad; accesibilidad (los botones quedaban debajo del teclado); una sola versión del proyecto en GitHub; contraseñas; pruebas de seguridad. | docs/proyecto/CUMPLIMIENTO_INDICACIONES.md (primera tabla) | Equipo |
@@ -144,14 +144,14 @@ Meta: **96 horas por estudiante**, repartidas como dice la tabla anterior. Si un
 | Fecha | Qué se hizo | Evidencia | Quién |
 |------|------------------------|------------|-----|
 | Lun 14 dic | Versión 6.2.0-beta: arreglos de las pruebas del piloto, colores accesibles y recuperación del administrador solo con acceso a la base de Azure. | CHANGELOG 6.2.0 | Equipo |
-| Lun 14 dic | Versiones 6.3.0 a 6.3.2-beta: mapa de fondo gratis y sin tarjeta (CARTO con respaldo de OpenStreetMap; se descartó Google Maps porque pide tarjeta) y arreglos de la APK frente a un servidor que se duerme. | CHANGELOG 6.3.x · backend/mapa.py | Equipo |
+| Lun 14 dic | Versiones 6.3.0 a 6.3.2-beta: mapa de fondo gratis y sin tarjeta (CARTO con respaldo de OpenStreetMap; se descartó Google Maps porque pide tarjeta) y la APK espera a que el servidor arranque. | CHANGELOG 6.3.x · backend/mapa.py | Equipo |
 | Lun 14 dic | Versión 6.4.0-beta: el administrador cambia umbrales y opciones del sistema desde el panel (Sistema → Ajustes), envío más rápido y pantallas revisadas en celular, tableta y computador. APK 6.4.0 compilada en GitHub Actions. | CHANGELOG 6.4.0 · migración 014 | Equipo |
 | Mar 15 dic | Preparación del segundo avance: presentación de 4 diapositivas y guía de la demostración con los 15 reportes de ejemplo sobre la 6.1.0-beta, con las alternativas de infraestructura para un despliegue municipal. | Urbanica_segundo_avance.pptx y Guia_demo_Urbanica.pdf (archivos del equipo, fuera del repositorio) | Equipo |
 | Lun 14 – Jue 17 dic | Piloto con ciudadanos: recolección de reportes en la ciudad y su atención desde la bandeja del operador. El piloto se dio por terminado el jueves 17. | Panel (Bandeja, Informe) e informe del piloto | Equipo |
 | Mié 16 dic | Versión 6.5.0-beta: zonas como las 6 parroquias urbanas de Loja, estado de cada reporte visible en la lista del operador, mapa sin conexión con aviso, fondo del mapa atenuado para que se distingan los reportes y diseño más sobrio. | CHANGELOG 6.5.0 · migración 015 · docs/datos/parroquias_urbanas_loja.geojson | Equipo |
-| Jue 17 dic | Exposición del segundo avance y demostración en vivo sobre la 6.1.0-beta. Las tutoras indicaron que el piloto sirve para probar el sistema completo y que sus resultados se reflejan en los informes. Observaciones anotadas: ubicar cada reporte por calle o referencia, pensar la app para el ciudadano y el servidor público (no para técnicos), un solo botón de descarga con varios formatos, el mapa del operador sin color y el botón de foto que no respondía en un Android. | Notas de la exposición | Equipo |
+| Jue 17 dic | Exposición del segundo avance y demostración en vivo sobre la 6.1.0-beta. Las tutoras indicaron que el piloto sirve para probar el sistema completo y que sus resultados se reflejan en los informes. Observaciones anotadas: ubicar cada reporte por calle o referencia, pensar la app para el ciudadano y el servidor público (no para técnicos), un solo botón de descarga con varios formatos, más color en el mapa del operador y el botón de foto en Android. | Notas de la exposición | Equipo |
 | Jue 17 dic | Versión 6.6.0-beta, orientada al uso municipal: dirección y referencia de cada reporte, bandeja por colas de trabajo, detalle ordenado para salir a atender, descargas en Excel, CSV, GeoJSON y PDF desde un solo botón, mapa con color y tipo visible, arreglo de la cámara en Android y textos de privacidad para el Municipio. | CHANGELOG 6.6.0 · migración 016 · docs/guias/DIRECCIONES.md | Equipo |
-| Jue 17 dic | Versión 6.6.1-beta: los umbrales y pesos de la calidad se ajustan desde Calidad (visualizador), con vista previa sobre los reportes recientes y recálculo al guardar; antes era un simulador al final de la página que no guardaba nada. | CHANGELOG 6.6.1 · backend/tests/test_reglas_calidad.py | Equipo |
+| Jue 17 dic | Versión 6.6.1-beta: los umbrales y pesos de la calidad se ajustan desde Calidad (visualizador), con vista previa sobre los reportes recientes y recálculo al guardar; antes era solo un simulador. | CHANGELOG 6.6.1 · backend/tests/test_reglas_calidad.py | Equipo |
 ### Semana 9 · 21 – 27 dic 2026 · Revisión del piloto y versiones 6.7 a 6.9
 
 | Fecha | Qué se hizo | Evidencia | Quién |
@@ -177,13 +177,13 @@ Meta: **96 horas por estudiante**, repartidas como dice la tabla anterior. Si un
 
 | Módulo | Qué incluye | Dónde está |
 |---|---|---|
-| Captura (app y apps móviles) | App instalable en tres pasos; GPS con varias lecturas y medidor; minimapa con corrección del pin; hasta 5 fotos reducidas en el celular; cola sin conexión (IndexedDB); aviso de reporte similar; consentimiento v5; referencia escrita y «Cerca de …» con la calle; Mis reportes con estado de atención, Ayuda, encuesta, retiro y código de recuperación; botones visibles con el teclado; APK e IPA con Capacitor. | frontend/js · frontend/index.html · movil/ |
-| Recepción y datos | API REST; PostgreSQL + PostGIS con 17 migraciones; dirección de cada reporte desde OpenStreetMap; validaciones; cuentas y 4 roles; zonas por parroquia urbana; incidencias con historial; importación y exportación (Excel, CSV, GeoJSON, ZIP con huellas); respaldo y archivo de datos antiguos; auditoría; límites; fotos revisadas por dentro. | backend/ · backend/migraciones |
+| Captura (app y apps móviles) | App instalable en tres pasos; GPS con varias lecturas y medidor; minimapa con corrección del pin; hasta 5 fotos reducidas en el celular; cola sin conexión (IndexedDB); aviso de reporte similar; aviso de privacidad v6; referencia escrita y «Cerca de …» con la calle; Mis reportes con estado de atención, Ayuda, encuesta, retiro y código de recuperación; botones visibles con el teclado; APK e IPA con Capacitor. | frontend/js · frontend/index.html · movil/ |
+| Recepción y datos | API REST; PostgreSQL + PostGIS con 19 migraciones; dirección de cada reporte desde OpenStreetMap; validaciones; cuentas y 5 roles; zonas por parroquia urbana; incidencias con historial; importación y exportación (Excel, CSV, GeoJSON, ZIP con huellas); respaldo y archivo de datos antiguos; auditoría; límites; fotos revisadas por dentro. | backend/ · backend/migraciones |
 | Calidad | Seis dimensiones con pesos y umbrales en configuración; señales de confianza; reportes del mismo problema agrupados como confirmaciones; doble envío descartado; calibrador con muestra. | backend/calidad.py · frontend/panel/calidad.js |
 | Transparencia | Mapa público «Tu ciudad» sin cuenta: cifras y mapa de problemas aceptados, sin datos personales. | frontend/js/transparencia.js · /mapa/ |
 | Panel | Visualizador (Resumen, Mapa, Reportes, Calidad, Exportar), operador (Bandeja por colas de trabajo con la dirección de cada problema, Mapa, Informe con descargas en PDF, Excel, CSV y GeoJSON) y administrador (Cuentas, Zonas, Participantes, Datos, Sistema con Ajustes). | frontend/panel |
 | Pruebas | 203 pruebas de Python con PostgreSQL + PostGIS; 59 de JavaScript; prueba de volumen con 100.000 reportes; CI con pip-audit, bandit y gitleaks. | backend/tests · pruebas_frontend · .github/workflows |
-| Documentación | Diseño, consentimiento v3, ficha del dataset, calidad, benchmarking, plan del piloto, manuales, informe de pruebas, arquitectura, base de datos, despliegue, apps, seguridad. | docs/entregables · docs/*.md |
+| Documentación | Diseño, aviso de privacidad v6, ficha del dataset, calidad, benchmarking, plan del piloto, manuales, informe de pruebas, arquitectura, base de datos, despliegue, apps, seguridad. | docs/entregables · docs/*.md |
 
 ## Problemas y cómo se resolvieron
 
@@ -195,7 +195,7 @@ Meta: **96 horas por estudiante**, repartidas como dice la tabla anterior. Si un
 | Un archivo con texto o programas podía pasar como foto | La foto se revisa por dentro y se limpia | 4.1.0 |
 | Quedaban scripts sueltos fuera de la aplicación | Todo se movió al panel | 4.1.0 |
 | Neon gratis solo da 0,5–1 GB y se pidieron 30 GB | Azure Database for PostgreSQL con Azure for Students (32 GB) y plan B en Oracle Always Free | 5.0.0 |
-| La ingeniera no podía continuar: los botones quedaban debajo del teclado | Barra de acciones fija encima del teclado, se ocultan las pestañas al escribir y aviso «Ver más» | 5.0.0 |
+| En algunos celulares los botones quedaban debajo del teclado | Barra de acciones fija encima del teclado, se ocultan las pestañas al escribir y aviso «Ver más» | 5.0.0 |
 | Una sola clave de administrador compartida | Cuentas personales con contraseña y cuatro roles | 5.0.0 |
 | Con 5 fotos la cola del celular (localStorage, ~5 MB) se llenaba | La cola pasó a IndexedDB | 5.0.0 |
 | El panel descargaba todos los reportes (no escalaba) | Páginas, mapa por área con agrupación y estadísticas en el servidor | 5.0.0 |
@@ -207,10 +207,10 @@ Meta: **96 horas por estudiante**, repartidas como dice la tabla anterior. Si un
 | Con cuatro categorías, «Otro» mezclaba agua, veredas y semáforos, que atienden dependencias distintas | Siete categorías con los mismos ids para los datos viejos | 5.2.0 |
 | Marcar el consentimiento en cada reporte era el paso más lento | Se acepta una vez por versión del aviso, en la bienvenida | 5.2.0 |
 | Desenfoques y animaciones continuas cargaban a los celulares sencillos | Colores sólidos y modo liviano automático | 5.2.0 |
-| Si se perdía la clave del administrador, cualquiera con acceso al servidor podía reiniciarla | Solo se recupera con acceso a la base de Azure | 6.2.0 |
+| La clave del administrador se podía reiniciar desde el servidor | Solo se recupera con acceso a la base de Azure | 6.2.0 |
 | Google Maps pide tarjeta de crédito | CARTO gratis con llave en el servidor y respaldo de OpenStreetMap | 6.3.1 |
 | Cada cambio de umbral exigía editar archivos y reiniciar | Ajustes desde el panel, validados en el servidor y aplicados sin reiniciar | 6.4.0 |
-| Las zonas eran 9 sectores de cuadrícula que no reconoce el Municipio | Las 6 parroquias urbanas de Loja como zonas; un reporte en el borde va a la más cercana | 6.5.0 |
+| Las zonas eran 9 sectores de cuadrícula, sin nombre oficial | Las 6 parroquias urbanas de Loja como zonas; un reporte en el borde va a la más cercana | 6.5.0 |
 | Sin conexión el mapa quedaba gris sin explicación | Se muestran los mosaicos guardados y un aviso de que no hay conexión | 6.5.0 |
 | En el fondo de CARTO las farmacias y comercios destacaban más que los reportes | Fondo atenuado; los puntos de reportes quedan como lo más visible | 6.5.0 |
 | El atenuado de la 6.5 dejó el mapa del operador casi en blanco y negro, y los «Nuevo» (gris oscuro) no se distinguían | Fondo con su color; cada punto lleva el tipo dibujado y «Nuevo» va en amarillo | 6.6.0 |
@@ -221,12 +221,5 @@ Meta: **96 horas por estudiante**, repartidas como dice la tabla anterior. Si un
 | Al pedir «Cómo llegar» desde un computador o con la ubicación apagada salía un error y no se podía ir al reporte | Siempre hay una opción: tocar en el mapa el lugar de salida o seguir la línea recta | 6.8.0 |
 | De noche no se leían los nombres de las calles: el mapa oscuro de CARTO los escribe casi del color de la calle | El servidor cambia los colores del mapa claro antes de enviarlo | 6.8.0 |
 | Dos problemas en la misma esquina quedaban uno encima del otro y solo se abría el de arriba | La tarjeta del mapa pasa de uno a otro | 6.8.0 |
-| La lista de tipos de problema parecía un formulario genérico | Vuelven las tarjetas de dos columnas con color | 6.7.0 |
-| Con solo coordenadas, el personal municipal no sabía a qué calle ir | Calle y barrio desde OpenStreetMap y referencia escrita por el ciudadano | 6.6.0 |
-
-## Aprendizajes y próximos pasos
-
-- Medir con celulares reales antes de decidir: precisión del GPS, teclado y cámara cambiaron varias decisiones de diseño.
-- Los reportes repetidos son información: agruparlos como confirmaciones vale más que descartarlos.
-- La privacidad se diseña desde el inicio: sin cuentas para la ciudadanía, datos mínimos y un mapa público sin datos personales.
-- Próximo paso: completar el piloto con los voluntarios, calibrar umbrales con datos reales y preparar el informe final (ver `docs/guias/PRUEBAS_EN_CELULARES.md`).
+| La lista de tipos de problema se leía más lento que las tarjetas | Vuelven las tarjetas de dos columnas con color | 6.7.0 |
+| Las coordenadas solas no bastaban para saber a qué calle ir | Calle y barrio desde OpenStreetMap y referencia escrita por el ciudadano | 6.6.0 |

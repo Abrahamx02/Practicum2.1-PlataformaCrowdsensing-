@@ -92,10 +92,13 @@ y crear los secretos `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_CLAVE` y `ANDR
 
 ## Cómo se instalan (entregables, sin tiendas)
 
+El APK está probado por el equipo en Android. El paquete de iOS se compila en cada versión y se prueba al firmarlo; en iPhone la app se usa
+desde Safari.
+
 - **Android**: pasar el APK al celular (correo, Drive, cable) → abrirlo → permitir «instalar apps de origen desconocido» para esa app → Instalar.
 - **iOS**: Apple no permite instalar apps sin firmar. Opciones: (1) firmar el `.ipa` con una cuenta de Apple gratuita usando
   [Sideloadly](https://sideloadly.io) o AltStore (dura 7 días); (2) abrir el proyecto de Xcode en una Mac, elegir el equipo (Apple ID)
-  y correrlo en el iPhone; (3) en el piloto, usar la PWA: Safari → Compartir → «Agregar a pantalla de inicio» (hace lo mismo).
+  y correrlo en el iPhone; (3) sin firmar nada, usar la app web: Safari → Compartir → «Agregar a pantalla de inicio» (hace lo mismo).
 
 ## Gestos
 
