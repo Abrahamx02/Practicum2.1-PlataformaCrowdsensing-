@@ -199,7 +199,8 @@ export async function darVida(lienzo, { cielo, archivo, recorte, datos, insistir
       }
       if (primero) { primero = false; alEmpezar(); }
       if (pausada || conforme) return;
-      if (++cuantos > 0) suma += Math.min(pasado, 250);
+      if (pasado > 600) { suma = cuantos = 0; return; }        // no es lentitud: el navegador frena las ventanas que quedaron al fondo
+      if (++cuantos > 0) suma += pasado;
       if (cuantos < 45) return;
       const sigue = queHacer({ medio: suma / cuantos, previo, nitidez, completa });
       previo = suma / cuantos; suma = cuantos = 0; conforme = sigue.conforme;
