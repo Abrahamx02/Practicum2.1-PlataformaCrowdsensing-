@@ -35,7 +35,7 @@ export function solDeLoja(ahora = Date.now()) {
 /** Qué cielo toca: dia, blanco, nublado (el de la lluvia), limpio, naranja, violeta, blanco-tarde, noche o noche-nublada. `tiempo` puede venir vacío. */
 export function cieloDe(ahora = Date.now(), { nubes, lluvia = 0 } = {}) {
   const h = horaDeLoja(ahora), { sale, pone } = solDeLoja(ahora), sabe = Number.isFinite(nubes), cubierto = sabe && nubes > 70, llueve = lluvia > 0;
-  if (h < sale - .4 || h >= pone + .6) return llueve || cubierto ? "noche-nublada" : "noche";
+  if (h < sale - .4 || h >= pone + .45) return llueve || cubierto ? "noche-nublada" : "noche";
   if (h < sale + .25) return llueve ? "nublado" : sabe && !cubierto ? "violeta" : "blanco-tarde";
   if (h < pone - .6) return llueve ? "nublado" : cubierto ? "blanco" : "dia";
   // el Villonaco ya tapó el sol. Un atardecer de colores solo si el cielo está abierto; si está cubierto, o no se sabe, cae la tarde en gris

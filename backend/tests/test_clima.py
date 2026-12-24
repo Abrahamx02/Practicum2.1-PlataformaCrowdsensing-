@@ -55,6 +55,8 @@ def test_dice_como_esta_el_cielo_y_se_presenta(cliente, servicio):
     for _ in range(5):
         cliente.get("/api/v1/clima")
     assert len(servicio[0]) == 1                       # muchas visitas, un solo pedido
+    # una llovizna de decimas anunciada para toda la sierra no es lluvia en la pantalla
+    assert [clima.leer_respuesta(_pronostico(cae=c))[0]["lluvia"] for c in (0, .1, .4, .5, 3)] == [0, 0, 0, 1, 2]
     # lo piden comprimido; y un archivo que se infla sin fin no pasa
     assert pedido.get_header("Accept-encoding") == "gzip"
     clima._estado.update(horas=[], pedir_desde=0.0, cambio=None)

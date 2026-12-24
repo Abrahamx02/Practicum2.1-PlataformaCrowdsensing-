@@ -28,6 +28,9 @@ MAXIMO_BYTES = 1_500_000
 MINIMO_S, MAXIMO_S = 900, 7200       # entre un pedido y el siguiente, diga lo que diga el servicio
 DESCANSO_S = 900                     # despues de una falla
 HORAS = 12                           # se guardan las proximas horas: si el servicio cae un rato, la hora siguiente ya esta
+# el pronostico es para una zona de varios kilometros y en la sierra anuncia lloviznas que muchas veces no caen: con menos de medio
+# milimetro en la hora se muestra nublado, no lluvia
+LLUEVE_MM, FUERTE_MM = .5, 2.5
 CREDITO = "MET Norway"
 
 _turno = threading.Lock()
@@ -47,10 +50,9 @@ def leer_respuesta(datos):
     for t in datos["properties"]["timeseries"][:HORAS + 2]:
         ya, luego = t["data"]["instant"]["details"], t["data"].get("next_1_hours") or {}
         cae = _numero((luego.get("details") or {}).get("precipitation_amount", 0), 0, 500)
-        seco = not any(p in str((luego.get("summary") or {}).get("symbol_code", "")) for p in ("rain", "sleet", "snow"))
         horas.append({"desde": datetime.datetime.fromisoformat(str(t["time"]).replace("Z", "+00:00")).timestamp(),
                       "nubes": round(_numero(ya["cloud_area_fraction"], 0, 100)), "temperatura": round(_numero(ya["air_temperature"], -30, 50)),
-                      "lluvia": 0 if cae < .1 or (seco and cae < .3) else 2 if cae >= 2 else 1})
+                      "lluvia": 0 if cae < LLUEVE_MM else 2 if cae >= FUERTE_MM else 1})
     if not horas:
         raise ValueError("pronostico vacio")
     return horas

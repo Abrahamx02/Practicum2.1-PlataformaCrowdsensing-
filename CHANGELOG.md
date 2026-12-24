@@ -9,6 +9,7 @@ El cielo de la entrada es el que hay en Loja.
 - **Cielo blanco:** cuando está cubierto y no llueve, el cielo se ve blanco, la luz es pareja y poca, y el Villonaco se pierde en la neblina.
   Al caer la tarde se encienden los faroles sin pintar nada de naranja.
 - **Los atardeceres de colores salen solo si el cielo está abierto.** Si no se sabe qué tiempo hace, la tarde cae en gris.
+- Llueve en la pantalla solo si se esperan 0,5 mm o más en la hora; una llovizna anunciada se muestra como nublado.
 - **El clima viene encendido.** El equipo leyó y aceptó los términos de MET Norway. Se apaga con `CLIMA=0`.
 - Salen los autos y los aerogeneradores. Entran la neblina que se arrastra por los cerros, golondrinas que cruzan a lo lejos y las flores
   que suelta el arupo.

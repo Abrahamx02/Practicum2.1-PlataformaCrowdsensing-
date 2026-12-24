@@ -18,7 +18,8 @@ De [MET Norway](https://api.met.no/), el instituto meteorológico de Noruega, qu
 
 - Es gratis, sin cuenta, sin llave y sin tarjeta. También lo puede usar una institución pública.
 - Los datos tienen licencia CC BY 4.0: hay que nombrar la fuente. La entrada ya pone «MET Norway» con su enlace.
-- Es un pronóstico para la ciudad, no un sensor en la calle: a veces dirá que llueve cuando en un barrio no llueve.
+- Es un pronóstico para la ciudad, no un sensor en la calle: a veces dirá que llueve cuando en un barrio no llueve. Por eso solo se muestra
+  lluvia si se esperan 0,5 mm o más en la hora (`LLUEVE_MM`, en `backend/clima.py`).
 
 ## Términos de uso
 
