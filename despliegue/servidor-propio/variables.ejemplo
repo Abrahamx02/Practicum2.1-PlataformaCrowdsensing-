@@ -16,5 +16,6 @@ LIMITE_BYTES_BASE=100000000000
 # Procesos del servidor (1 por cada nucleo disponible es una buena regla) y conexiones a la base por proceso
 PROCESOS=2
 POOL_MAX=10
-# Dias que se guardan los respaldos diarios en ./respaldos
+# Donde van los respaldos diarios: otro disco o una carpeta de red, cifrada (por ejemplo /mnt/respaldos). Y cuantos dias se guardan.
+CARPETA_RESPALDOS=./respaldos
 DIAS_RESPALDO=14

@@ -5,9 +5,12 @@ Desde la versión 6.4 el administrador mueve los umbrales de la plataforma en **
 
 ## Cómo funciona
 
-- Los ajustes van en grupos plegables: avisos y contacto, tipos de problema, qué puede hacer cada rol, bandeja y problemas repetidos,
-  prioridad automática, calidad de los datos, peso de cada dimensión, lo que pide la app al reportar, mapa público, cuentas y
-  sesiones, límites contra abuso, y datos antiguos y espacio.
+- Los ajustes van en grupos plegables: avisos y contacto, plazo para cada tipo, avisos de la Bandeja, cuadrillas, lo que ve quien
+  reporta, confianza en los reportes, tipos de problema, qué puede hacer cada rol, bandeja y problemas repetidos, prioridad
+  automática, calidad de los datos, peso de cada dimensión, lo que pide la app al reportar, mapa público, cuentas y sesiones, límites
+  contra abuso, y datos antiguos y espacio.
+- Los números se cambian con «−» y «+» (mantener presionado avanza más rápido) o escribiéndolos. Debajo dice qué pasaría con lo que
+  hay ahora: por ejemplo, cuántos casos quedarían fuera de plazo.
 - Los ajustes de tiempo tienen una casilla para no poner límite: **Todos** en la bandeja, **Siempre** para sumar apoyos mientras el
   problema siga abierto, **Todo el tiempo** en la prioridad.
 - Cada ajuste dice qué hace, su rango permitido y, si se cambió, cuál es su valor por defecto, con un enlace para volver a él.
@@ -24,6 +27,18 @@ Desde la versión 6.4 el administrador mueve los umbrales de la plataforma en **
   pide la configuración.
 - Los reportes que ya estaban no se recalculan solos. Para aplicar las nuevas reglas de calidad a todo: **Datos → Recalcular la
   calidad** (respeta las decisiones tomadas a mano).
+
+## Plazos, cuadrillas y vecinos
+
+| Grupo | Qué se decide |
+|---|---|
+| Plazo para cada tipo | Días para resolver, uno por tipo. Con eso la Bandeja marca lo vencido y el Resumen cuenta lo resuelto a tiempo |
+| Avisos de la Bandeja | Con cuántos días avisar antes de vencer, si lo vencido sube a prioridad alta, cuándo recordar lo que nadie ha tocado y desde cuántos reportes iguales avisar que algo está pasando en una parroquia |
+| Cuadrillas | Usarlas o no, cuántos lugares por día, si la foto al terminar se pide o se exige, quién cierra el caso y en cuántos días sin novedades vuelve a la Bandeja |
+| Lo que ve quien reporta | Si se dice cuánto suele tardar cada tipo y con cuántas personas que digan «Sigue igual» se vuelve a abrir un caso |
+| Confianza en los reportes | Con cuántos vecinos se acepta solo un reporte dudoso, cuántos cuentan por conexión, cuándo revisar una avalancha de celulares nuevos, cuándo revisar a mano lo de alguien con varios descartes y si la foto es obligatoria en baches y basura |
+
+Con las cuadrillas apagadas, la Bandeja funciona como antes: el operador marca «Ya van» y «Resuelto» él mismo.
 
 ## Qué puede hacer cada rol
 

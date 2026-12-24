@@ -10,18 +10,31 @@
     raiz.dataset.tema = final;
     raiz.dataset.modo = modo;
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", final === "oscuro" ? "#12171b" : "#eceff1");
+    if (meta && !meta.hasAttribute("data-fijo")) meta.setAttribute("content", final === "oscuro" ? "#12171b" : "#eceff1");
     document.dispatchEvent(new CustomEvent("mcs-tema"));
   }
-  // modo liviano en celulares con poca memoria o pocos nucleos: sin animaciones ni sombras (ver estilo.css)
-  try {
-    var memoria = navigator.deviceMemory, nucleos = navigator.hardwareConcurrency;
-    if ((memoria && memoria <= 2) || (nucleos && nucleos <= 2)) raiz.dataset.ligero = "";
-  } catch (e) { /* navegador viejo */ }
+  // Efectos visuales: completos o sencillos. En automatico se mira lo que el navegador ya dice del equipo (memoria, nucleos, ahorro
+  // de datos) y si antes se puso lento aqui mismo (nivel.js). Nada sale del equipo. Sencillos = sin animaciones ni sombras (estilo.css)
+  var DIAS = 86400000;
+  function efectos() { try { return localStorage.getItem("mcs.efectos") || "auto"; } catch (e) { return "auto"; } }
+  function convieneSencillo() {
+    try {
+      var memoria = navigator.deviceMemory, nucleos = navigator.hardwareConcurrency, red = navigator.connection;
+      if ((memoria && memoria <= 2) || (nucleos && nucleos <= 2) || (red && red.saveData)) return true;
+      return Date.now() - Number(localStorage.getItem("mcs.lento") || 0) < 14 * DIAS;
+    } catch (e) { return false; }
+  }
+  function aplicarEfectos() {
+    var cual = efectos(), sencillo = cual === "sencillos" || (cual === "auto" && convieneSencillo());
+    if (sencillo) raiz.dataset.ligero = ""; else delete raiz.dataset.ligero;
+    document.dispatchEvent(new CustomEvent("mcs-efectos"));
+  }
   function letra() { try { return localStorage.getItem("mcs.letra") === "grande" ? "grande" : "normal"; } catch (e) { return "normal"; } }
   function aplicarLetra() { if (letra() === "grande") raiz.dataset.letra = "grande"; else delete raiz.dataset.letra; }
-  window.MCS_TEMA = { letra: letra, fijarLetra: function (cual) { try { localStorage.setItem("mcs.letra", cual); } catch (e) { /* sin permiso */ } aplicarLetra(); }, modo: guardado, fijar: function (modo) { try { localStorage.setItem(clave, modo); } catch (e) { /* sin permiso */ } aplicar(); } };
+  window.MCS_TEMA = { efectos: efectos, fijarEfectos: function (cual) { try { localStorage.setItem("mcs.efectos", cual); if (cual !== "sencillos") localStorage.removeItem("mcs.lento"); } catch (e) { /* sin permiso */ } aplicarEfectos(); },
+    fueLento: function () { try { localStorage.setItem("mcs.lento", String(Date.now())); } catch (e) { /* sin permiso */ } aplicarEfectos(); }, letra: letra, fijarLetra: function (cual) { try { localStorage.setItem("mcs.letra", cual); } catch (e) { /* sin permiso */ } aplicarLetra(); }, modo: guardado, fijar: function (modo) { try { localStorage.setItem(clave, modo); } catch (e) { /* sin permiso */ } aplicar(); } };
   sistema.addEventListener("change", function () { if (guardado() === "auto") aplicar(); });
   aplicar();
   aplicarLetra();
+  aplicarEfectos();
 })();

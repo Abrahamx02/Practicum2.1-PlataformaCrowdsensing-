@@ -72,6 +72,15 @@ RUTAS_ACTIVAS = os.getenv("RUTAS", "1") != "0"
 RUTAS_URL_AUTO = (os.getenv("RUTAS_URL_AUTO") or "https://routing.openstreetmap.de/routed-car/route/v1/driving").strip().rstrip("/")
 RUTAS_URL_PIE = (os.getenv("RUTAS_URL_PIE") or "https://routing.openstreetmap.de/routed-foot/route/v1/foot").strip().rstrip("/")
 
+# Direccion publica de este servidor (Render la pone sola en RENDER_EXTERNAL_URL). Con ella la app instalada recibe las versiones
+# nuevas sin reinstalarse; sin ella, simplemente no se ofrecen. Guia: docs/guias/APPS_MOVILES.md
+URL_PUBLICA = (os.getenv("URL_PUBLICA") or os.getenv("RENDER_EXTERNAL_URL") or "").strip().rstrip("/")
+
+# El tiempo que hace en Loja, en la pantalla de entrada del panel (MET Norway: gratis, sin cuenta). Viene apagado: sus terminos los
+# lee y acepta una persona, y despues se pone CLIMA=1. Guia: docs/guias/CLIMA.md
+CLIMA_ACTIVO = os.getenv("CLIMA", "0") == "1"
+CLIMA_URL = (os.getenv("CLIMA_URL") or "https://api.met.no/weatherapi/locationforecast/2.0/compact").strip()
+
 # Redis (opcional): limites y cache compartidos entre varios servidores. Sin el, todo vive en la memoria de cada servidor.
 REDIS_URL = (os.getenv("REDIS_URL") or "").strip()
 

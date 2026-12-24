@@ -13,3 +13,6 @@ une conservando los commits y se marca con una etiqueta.
 7. **Release en GitHub:** *Releases → Draft a new release*, elegir la etiqueta y pegar la sección de ese número del `CHANGELOG.md`.
 8. **Desplegar:** si hay Render conectado, el *push* a `main` redespliega solo. Después, abrir el panel (administrador) → Sistema → Seguridad.
 9. **Apps:** la etiqueta lanza sola `Apps moviles` en GitHub Actions y deja el APK y el IPA en la página de la versión (ver `APPS_MOVILES.md`).
+   Quien ya tiene la app no hace nada: al desplegar, su celular baja solo los archivos nuevos.
+10. **Solo si cambió algo del instalador** (un permiso, un complemento de Capacitor, el ícono): subir `app.instalador_minimo` en
+    `configuracion.json` a esta versión. A quien tenga una app anterior se le ofrece el APK nuevo en Ayuda.

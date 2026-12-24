@@ -18,7 +18,7 @@ export async function pintarExportar() {
     { titulo: "Mapa (GeoJSON)", detalle: "Para QGIS, ArcGIS o geopandas", accion: bajarComo(() => "/exportar.geojson?" + q(), "reportes.geojson") },
     "-",
     { titulo: "Paquete de datos (ZIP)", detalle: "Dataset crudo y depurado, diccionario y huellas SHA-256", accion: bajarComo(() => "/exportar.zip?" + q(), "paquete.zip") },
-    { titulo: "Paquete para publicar (ZIP)", detalle: "Igual, con participantes P001, P002… y sin datos del navegador", accion: bajarComo(() => "/exportar.zip?publico=true&" + q(), "paquete_publicable.zip") },
+    { titulo: "Paquete para publicar (ZIP)", detalle: "Sin descripciones, sin la hora y con la ubicación aproximada, como en el mapa público. Los participantes son P001, P002…", accion: bajarComo(() => "/exportar.zip?publico=true&" + q(), "paquete_publicable.zip") },
     "-",
     { titulo: "Encuesta de experiencia (CSV)", detalle: "Respuestas de 1 a 5 y el índice de 0 a 100", accion: bajarComo(() => "/encuestas.csv", "encuesta.csv") },
   ]);

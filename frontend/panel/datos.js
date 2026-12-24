@@ -53,7 +53,8 @@ export function api(ruta, opciones = {}, espera = 30000) {
 export const enviarJson = (ruta, metodo, cuerpo) => api(ruta, { method: metodo, headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) });
 
 export async function cargarBase() {
-  const [config, zonas] = await Promise.all([pedir("/configuracion"), api("/zonas?geometria=true")]);
+  const conZonas = estado.perfil.rol !== "cuadrilla";                    // la cuadrilla solo necesita sus lugares
+  const [config, zonas] = await Promise.all([pedir("/configuracion"), conZonas ? api("/zonas?geometria=true") : []]);
   Object.assign(estado, { config, zonas, actualizado: Date.now() });
 }
 

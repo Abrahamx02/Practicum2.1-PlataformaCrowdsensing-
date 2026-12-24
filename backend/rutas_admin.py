@@ -5,16 +5,16 @@ import csv
 import io
 import os
 import platform
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path, Request
 from fastapi.responses import StreamingResponse
 
-from backend import ajustes, almacen, area, caminos, cache, config, cuentas, direcciones, mapa, paquete, repositorio, seguridad
+from backend import ajustes, almacen, area, atencion, caminos, cache, clima, config, cuentas, direcciones, mapa, paquete, repositorio, seguridad
 from backend.base import conexion
 from backend.config import CONFIG
-from backend.esquemas import CambioDeUsuario, PedidoArchivo, PedidoPurga, ReporteNuevo, UsuarioNuevo, ZonaNueva
+from backend.esquemas import CambioDeUsuario, ConClave, PedidoDescargaArchivo, PedidoPurga, ReporteNuevo, UsuarioNuevo, ZonaNueva
 from backend.fotos import revisar_foto
 from backend.permisos import requiere
 from backend.repositorio import Filtros
@@ -27,6 +27,17 @@ MAXIMO_CSV_BYTES = 5_000_000
 
 def _evento(con, request, usuario, accion, detalle=""):
     repositorio.registrar_evento(con, usuario["rol"], accion, detalle, huella(ip_del_cliente(request)), usuario["id"])
+
+
+def _exigir_clave(con, request, usuario, clave):
+    """Para lo mas delicado no basta la sesion abierta: un computador olvidado encendido no alcanza para llevarse todo."""
+    ip = ip_del_cliente(request)
+    if not seguridad.limite_fallos.hay_cupo(ip):
+        raise HTTPException(status_code=429, detail="Demasiados intentos seguidos. Espera un minuto.")
+    huella_guardada = con.execute("SELECT clave_hash FROM usuarios WHERE id = %s", (usuario["id"],)).fetchone()[0]
+    if not cuentas.verificar_clave(clave, huella_guardada):
+        seguridad.limite_fallos.anotar(ip)
+        raise HTTPException(status_code=403, detail="Esa no es tu contraseña.")
 
 
 def _cuantos(n, uno, varios):
@@ -49,10 +60,18 @@ def crear_usuario(datos: UsuarioNuevo, request: Request, usuario=Depends(requier
     with conexion() as con:
         if con.execute("SELECT 1 FROM usuarios WHERE lower(usuario) = lower(%s)", (datos.usuario,)).fetchone():
             raise HTTPException(status_code=409, detail="Ya existe una cuenta con ese usuario")
-        fila, temporal = cuentas.crear_usuario(con, datos.usuario, datos.nombre, datos.rol)
+        fila, temporal = cuentas.crear_usuario(con, datos.usuario, datos.nombre, datos.rol, area=datos.area if datos.rol == "cuadrilla" else "")
         _evento(con, request, usuario, "crear_cuenta", fila["usuario"] + " (" + fila["rol"] + ")")
     # la clave temporal se muestra UNA vez: el servidor no la guarda (solo su huella) y la persona debe cambiarla al entrar
     return {"cuenta": fila, "clave_temporal": temporal}
+
+
+def _soltar(con, usuario_id):
+    """Una cuadrilla que deja de existir no puede dejar lugares sin nadie: vuelven a la Bandeja."""
+    n = atencion.soltar_cuadrilla(con, usuario_id)
+    if n:
+        cache.olvidar("estadisticas")
+    return n
 
 
 @router.patch("/usuarios/{usuario_id}")
@@ -70,8 +89,11 @@ def cambiar_usuario(usuario_id: ID, datos: CambioDeUsuario, request: Request, us
             con.execute("UPDATE usuarios SET " + sets + " WHERE id = %s", list(cambios.values()) + [usuario_id])
         if "rol" in cambios or cambios.get("activo") is False:
             cuentas.revocar_sesiones(con, usuario_id)               # el cambio de permisos rige desde ya
+        devueltos = 0
+        if actual["rol"] == "cuadrilla" and (cambios.get("activo") is False or cambios.get("rol", "cuadrilla") != "cuadrilla"):
+            devueltos = _soltar(con, usuario_id)
         _evento(con, request, usuario, "cambiar_cuenta", actual["usuario"] + ": " + ", ".join(k + "=" + str(v) for k, v in cambios.items()))
-        return cuentas.obtener_usuario(con, usuario_id)
+        return {**cuentas.obtener_usuario(con, usuario_id), "lugares_devueltos": devueltos}
 
 
 @router.post("/usuarios/{usuario_id}/restablecer")
@@ -97,10 +119,11 @@ def borrar_usuario(usuario_id: ID, request: Request, usuario=Depends(requiere("g
             raise HTTPException(status_code=404, detail="No existe esa cuenta")
         if actual["rol"] == "administrador" and cuentas.administradores_activos(con, excepto=usuario_id) == 0:
             raise HTTPException(status_code=409, detail="Debe quedar al menos un administrador activo")
+        devueltos = _soltar(con, usuario_id) if actual["rol"] == "cuadrilla" else 0
         # el historial y la auditoria conservan lo que hizo (queda como "cuenta borrada")
         con.execute("DELETE FROM usuarios WHERE id = %s", (usuario_id,))
         _evento(con, request, usuario, "borrar_cuenta", actual["usuario"])
-    return {"borrada": usuario_id}
+    return {"borrada": usuario_id, "lugares_devueltos": devueltos}
 
 
 # ---------- zonas ----------
@@ -343,6 +366,22 @@ def cambiar_ajustes(cambios: dict, request: Request, usuario=Depends(requiere("g
     return ajustes.listar()
 
 
+@router.post("/ajustes/efecto")
+def efecto_de_los_plazos(cambios: dict, usuario=Depends(requiere("gestionar_sistema"))):
+    """Antes de guardar: cuantos problemas abiertos quedarian fuera de plazo con esos plazos. Solo la cuenta, ningun dato."""
+    try:
+        nuevos = {k.split(".", 1)[1]: v for k, v in ajustes.revisar(cambios).items() if k.startswith("plazos.")}
+    except ajustes.AjusteInvalido as error:
+        raise HTTPException(status_code=400, detail=str(error))
+    with conexion() as con:
+        filas = con.execute("SELECT r.categoria, " + repositorio.DIAS_ESPERA + " AS dias, count(*) FROM reportes r WHERE r.principal_id IS NULL "
+                            "AND r.estado_calidad IS DISTINCT FROM 'descartar' AND r.estado_atencion IN ('nuevo', 'en_atencion') GROUP BY 1, 2").fetchall()
+
+    def fuera(plazos):
+        return sum(n for categoria, dias, n in filas if dias > plazos.get(categoria, plazos["otro"]))
+    return {"ahora": fuera(CONFIG["plazos"]), "con_cambios": fuera({**CONFIG["plazos"], **nuevos})}
+
+
 @router.post("/ajustes/restablecer")
 def restablecer_ajustes(pedido: dict, request: Request, usuario=Depends(requiere("gestionar_sistema"))):
     """Recibe {"claves": [...]}: esos ajustes vuelven al valor de configuracion.json."""
@@ -367,6 +406,7 @@ def servidor(usuario=Depends(requiere("gestionar_sistema"))):
         tablas = con.execute("SELECT (SELECT count(*) FROM reportes), (SELECT count(*) FROM fotos), (SELECT count(*) FROM encuestas), "
                              "(SELECT count(*) FROM usuarios), (SELECT count(*) FROM zonas)").fetchone()
     return {"version": CONFIG["version_api"], "area": CONFIG["zona"]["nombre"],
+            "clima": clima.estado(),
             "rutas": "OpenStreetMap (OSRM)" if caminos.RUTAS_ACTIVAS else "apagadas (se muestra la línea recta)",
             "hora_servidor": datetime.now(timezone.utc).isoformat(), "base_de_datos": "ok",
             "postgresql": version_pg, "postgis": postgis, "migraciones": migraciones, "python": platform.python_version(),
@@ -391,12 +431,21 @@ def revision_de_seguridad(request: Request, usuario=Depends(requiere("gestionar_
     with conexion() as con:
         sin_cambiar = con.execute("SELECT count(*) FROM usuarios WHERE activo AND debe_cambiar_clave").fetchone()[0]
         admins = con.execute("SELECT count(*) FROM usuarios WHERE activo AND rol = 'administrador'").fetchone()[0]
-        bloqueadas = con.execute("SELECT count(*) FROM usuarios WHERE bloqueado_hasta > now()").fetchone()[0]
+        frenadas = con.execute("SELECT count(*) FROM intentos_acceso WHERE hasta > now()").fetchone()[0]
         fallidos = con.execute("SELECT count(*) FROM eventos WHERE accion = 'ingreso_fallido' AND cuando > now() - interval '1 hour'").fetchone()[0]
         sin_consentimiento = con.execute("SELECT count(*) FROM reportes WHERE NOT consentimiento").fetchone()[0]
         fotos = con.execute("SELECT count(*) FROM fotos").fetchone()[0]
         recuperaciones = con.execute("SELECT count(*) FROM recuperaciones_admin WHERE creada_en > now() - interval '7 days'").fetchone()[0]
         cap = repositorio.capacidad(con)
+        base_cifrada, base_lejos = con.pgconn.ssl_in_use, con.info.host not in ("", "localhost", "127.0.0.1", "::1", "db") and not con.info.host.startswith("/")
+        base_admin = con.execute("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE (rolname = current_user AND rolsuper) OR "
+                                 "(rolname = 'azure_pg_admin' AND pg_has_role(current_user, oid, 'member')))").fetchone()[0]
+        viejo = con.execute("SELECT min(recibido_en) FROM reportes").fetchone()[0]
+    if base_lejos:
+        punto("Conexión con la base de datos", "alerta" if not base_cifrada else "aviso" if base_admin else "ok",
+              "No va cifrada: agrega sslmode=require al final de DATABASE_URL." if not base_cifrada else
+              "Va cifrada, pero la plataforma entra con la cuenta administradora de la base. Conviene darle una cuenta propia (docs/guias/DESPLIEGUE_EN_LA_NUBE.md)." if base_admin else
+              "Va cifrada y con una cuenta propia, sin permisos de administrador. El cortafuegos de la base se revisa en el portal del proveedor.")
     punto("Cuentas del equipo", "ok" if sin_cambiar == 0 and admins >= 1 else "aviso",
           _cuantos(admins, "administrador activo", "administradores activos") + ". " +
           ("Todas las cuentas cambiaron su clave temporal." if sin_cambiar == 0 else
@@ -407,15 +456,18 @@ def revision_de_seguridad(request: Request, usuario=Depends(requiere("gestionar_
               "alguien tiene acceso a la base: cambia su contraseña en Azure. El detalle está en Auditoría.")
     punto("Ingresos fallidos (última hora)", "ok" if fallidos < 5 else "aviso" if fallidos < 30 else "alerta",
           ("Ninguno." if fallidos == 0 else _cuantos(fallidos, "intento", "intentos") + ".") +
-          (" " + _cuantos(bloqueadas, "cuenta bloqueada", "cuentas bloqueadas") + " ahora." if bloqueadas else ""))
+          (" " + _cuantos(frenadas, "conexión frenada", "conexiones frenadas") + " ahora; el resto del equipo puede entrar." if frenadas else ""))
     punto("Documentación pública de la API", "aviso" if config.HABILITAR_DOCS else "ok",
           "Está encendida (solo para desarrollo)." if config.HABILITAR_DOCS else "Apagada: nadie ve el mapa de la API desde afuera.")
     punto("Límites de uso", "ok", str(seguridad.limite_reportes.maximo) + " reportes por minuto por conexión; " +
-          str(seguridad.limite_logins.maximo) + " ingresos por minuto; las cuentas se bloquean tras " + str(CONFIG["cuentas"]["intentos_max"]) + " claves malas.")
+          str(seguridad.limite_logins.maximo) + " ingresos por minuto; tras " + str(CONFIG["cuentas"]["intentos_max"]) + " claves malas, esa conexión espera " + _minutos(CONFIG["cuentas"]["bloqueo_minutos"]) + ".")
     detras = bool(request.headers.get("x-forwarded-for") or request.headers.get("cf-connecting-ip"))
-    punto("Identificar a cada visitante", "aviso" if detras and not seguridad.CONFIAR_EN_PROXY else "ok",
+    interna = seguridad.CONFIAR_EN_PROXY and detras and seguridad.red_del_cliente(request) is None
+    punto("Identificar a cada visitante", "aviso" if interna or (detras and not seguridad.CONFIAR_EN_PROXY) else "ok",
           "Llegan cabeceras de proxy pero no se confía en ellas: todos comparten el mismo límite. Si hay un proxy tuyo delante (Render, Cloudflare), "
-          "pon CONFIAR_EN_PROXY=1." if detras and not seguridad.CONFIAR_EN_PROXY else "Cada visitante se cuenta por separado.")
+          "pon CONFIAR_EN_PROXY=1." if detras and not seguridad.CONFIAR_EN_PROXY else
+          "Tu visita llega con una dirección interna. Si estás en la red del Municipio es normal; si no, todos comparten el mismo límite: indica en CABECERA_IP "
+          "la cabecera donde tu proveedor pone la IP real." if interna else "Cada visitante se cuenta por separado.")
     punto("Cómo llegar (rutas)", "ok" if caminos.RUTAS_ACTIVAS else "aviso",
           "La ruta se calcula con OpenStreetMap (OSRM) y se ve dentro del panel; si el servicio no responde, se muestra la línea recta."
           if caminos.RUTAS_ACTIVAS else "Apagado (RUTAS=0): se muestra solo la línea recta hasta el reporte.")
@@ -428,6 +480,14 @@ def revision_de_seguridad(request: Request, usuario=Depends(requiere("gestionar_
           "ALMACEN_FOTOS=s3 pero faltan S3_BUCKET, S3_ACCESS_KEY o S3_SECRET_KEY: las fotos no se podrán guardar.")
     punto("Consentimiento", "ok" if sin_consentimiento == 0 else "alerta",
           "Todos los reportes tienen consentimiento." if sin_consentimiento == 0 else _cuantos(sin_consentimiento, "reporte", "reportes") + " sin consentimiento.")
+    meses = CONFIG["retencion"]["fotos_meses"]
+    pasados = bool(meses and viejo and viejo < datetime.now(timezone.utc) - timedelta(days=meses * 30.44))
+    punto("Plazo que promete el aviso de privacidad", "alerta" if pasados else "ok",
+          "Hay reportes con más de " + _cuantos(meses, "mes", "meses") + ". Archívalos y bórralos en Datos, Datos antiguos." if pasados else
+          "Ningún reporte pasa de " + _cuantos(meses, "mes", "meses") + "." if meses else "Sin plazo: el aviso dice que se guardan mientras la plataforma esté en uso.")
+    punto("Contacto para temas de privacidad", "ok" if CONFIG["municipio"]["contacto"] else "aviso",
+          "El aviso muestra: " + CONFIG["municipio"]["contacto"] + "." if CONFIG["municipio"]["contacto"] else
+          "Falta. La ley pide que las personas sepan a quién escribir: ponlo en Ajustes, Contacto.")
     punto("Direcciones de los reportes", "ok" if direcciones.ACTIVO else "aviso",
           ("Cada reporte nuevo recibe su calle y barrio desde OpenStreetMap (Nominatim)." if direcciones.ACTIVO else
            "Apagado (DIRECCIONES=0): el Municipio verá solo la parroquia y las coordenadas.") +
@@ -464,10 +524,11 @@ def estado_retencion(usuario=Depends(requiere("gestionar_retencion"))):
 
 
 @router.post("/retencion/archivo")
-def crear_archivo(pedido: PedidoArchivo, request: Request, usuario=Depends(requiere("gestionar_retencion"))):
+def crear_archivo(pedido: PedidoDescargaArchivo, request: Request, usuario=Depends(requiere("gestionar_retencion"))):
     """Descarga un ZIP con los reportes y fotos anteriores a la fecha (nada se borra todavia). Queda anotado con su huella."""
     filtro = Filtros(hasta=pedido.antes_de)
     with conexion() as con:
+        _exigir_clave(con, request, usuario, pedido.clave)
         archivo, nombre, sha, conteo = paquete.construir_zip(repositorio.iterar_para_exportar(con, filtro), False,
                                                              repositorio.iterar_fotos(con, pedido.antes_de))
         con.execute("INSERT INTO archivos_retencion (antes_de, reportes, fotos, sha256, usuario_id) VALUES (%s, %s, %s, %s, %s)",
@@ -498,10 +559,12 @@ def purgar(pedido: PedidoPurga, request: Request, usuario=Depends(requiere("gest
     return {"reportes_borrados": borrados}
 
 
-@router.get("/respaldo.zip")
-def respaldo(request: Request, usuario=Depends(requiere("respaldo"))):
-    """Respaldo completo (reportes con seudonimo, fotos, diccionario y manifiesto) para guardar fuera de la plataforma."""
+@router.post("/respaldo.zip")
+def respaldo(pedido: ConClave, request: Request, usuario=Depends(requiere("respaldo"))):
+    """Respaldo completo (reportes con seudonimo, fotos, diccionario y manifiesto) para guardar fuera de la plataforma. Es la unica forma en
+    que el administrador llega a los reportes: por eso pide su clave otra vez y cada descarga queda en la auditoria."""
     with conexion() as con:
+        _exigir_clave(con, request, usuario, pedido.clave)
         archivo, nombre, sha, _ = paquete.construir_zip(repositorio.iterar_para_exportar(con, Filtros()), False, repositorio.iterar_fotos(con))
         _evento(con, request, usuario, "respaldo", sha[:16])
     return StreamingResponse(paquete.leer_por_partes(archivo), media_type="application/zip",

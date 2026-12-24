@@ -11,6 +11,8 @@
   <link rel="stylesheet" href="../css/estilo.css">
   <link rel="stylesheet" href="../css/mapa.css">
   <link rel="stylesheet" href="../css/panel.css">
+  <link rel="stylesheet" href="../css/trabajo.css">
+  <link rel="stylesheet" href="../css/entrada.css">
   <script src="../js/tema.js"></script>
   <script type="module" src="panel.js"></script>
 </head>
@@ -21,33 +23,38 @@
         <strong class="palabra-marca"><svg viewBox="14.500 9.500 35 44" aria-hidden="true"><path d="M15 9.500H25V36.500A7 7 0 0 0 39 36.500V23.500H49V36.500A17 17 0 0 1 15 36.500Z"/><circle cx="32" cy="19.500" r="4.600"/></svg><span class="solo-lector">U</span>rbánica</strong>
         <span>Panel del equipo</span>
       </div>
+      <nav class="pestanas panel-nav" id="nav" aria-label="Secciones del panel" hidden></nav>
       <div class="barra-acciones" id="acciones" hidden></div>
     </div>
   </header>
 
-  <main class="ancho" id="contenido">
+  <main class="ancho panel-ancho" id="contenido">
     <noscript><div class="tarjeta">El panel necesita JavaScript.</div></noscript>
 
-    <section class="tarjeta acceso" id="acceso" aria-labelledby="titulo-acceso" hidden>
-      <svg class="sello-login" viewBox="0 0 64 64" aria-hidden="true">
-        <rect width="64" height="64" rx="14.3" fill="#f2b705"/>
-        <path fill="#1a2229" d="M15 9.5H25V36.5A7 7 0 0 0 39 36.5V23.5H49V36.5A17 17 0 0 1 15 36.5Z"/><circle class="m-punto" cx="32" cy="19.5" r="4.6" fill="#1a2229"/>
-      </svg>
-      <h1 class="paso-titulo" id="titulo-acceso">Panel del equipo</h1>
-      <p class="paso-ayuda">Entra con tu usuario y tu contraseña.</p>
-      <form id="formulario-acceso">
-        <input type="text" id="usuario" placeholder="Usuario" aria-label="Usuario" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="40">
-        <input type="password" id="clave" placeholder="Contraseña" aria-label="Contraseña" autocomplete="current-password" required maxlength="128">
-        <div class="alerta error" id="error-acceso" role="alert" hidden><svg class="icono"><use href="/iconos.svg#i-alerta"/></svg><p></p></div>
-        <button type="submit" class="boton boton-primario boton-ancho" id="boton-entrar">Entrar</button>
-      </form>
-      <p class="paso-ayuda ayuda-acceso">¿Olvidaste tu contraseña? Pide al administrador una clave temporal.</p>
-    </section>
-
-    <section class="tarjeta acceso" id="cambio-clave" hidden></section>
+    <!-- entrada: la Puerta de la Ciudad a un lado (arriba en el celular) y el formulario al otro -->
+    <div class="entrada" id="entrada" hidden>
+      <div class="entrada-escena" id="acceso-escena">
+        <div id="puerta" role="img" aria-label="La Puerta de la Ciudad de Loja, con el río, el puente y el cerro Villonaco detrás"></div>
+        <strong class="palabra-marca" aria-hidden="true"><svg viewBox="14.500 9.500 35 44"><path d="M15 9.500H25V36.500A7 7 0 0 0 39 36.500V23.500H49V36.500A17 17 0 0 1 15 36.500Z"/><circle cx="32" cy="19.500" r="4.600"/></svg>rbánica</strong>
+        <p class="tiempo-loja" id="tiempo-loja" hidden><span></span> <a href="https://www.met.no/en" target="_blank" rel="noopener noreferrer">MET Norway</a> <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></p>
+      </div>
+      <div class="entrada-lado">
+        <div class="entrada-tema" id="tema-acceso"></div>
+        <section class="entrada-caja" id="acceso" aria-labelledby="saludo" hidden>
+          <div class="entrada-saludo"><h1 id="saludo">Buenos días, Loja</h1><p>Entra para ver qué hay que arreglar hoy.</p></div>
+          <form id="formulario-acceso">
+            <div class="alerta error" id="error-acceso" role="alert" hidden><svg class="icono"><use href="/iconos.svg#i-alerta"/></svg><p></p></div>
+            <label class="campo-entrada"><span>Usuario</span><input type="text" id="usuario" name="usuario" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" required maxlength="40"></label>
+            <div class="campo-entrada"><label for="clave">Contraseña</label><input type="password" id="clave" name="clave" autocomplete="current-password" enterkeyhint="go" required maxlength="128" aria-describedby="mayusculas"><button type="button" id="ver-clave" aria-pressed="false">Mostrar</button><small id="mayusculas" role="status" hidden>Tienes las mayúsculas activadas</small></div>
+            <button type="submit" class="boton boton-primario boton-ancho" id="boton-entrar">Entrar</button>
+          </form>
+          <p class="entrada-ayuda">¿Olvidaste tu contraseña? Pide una temporal al administrador.</p>
+        </section>
+        <section class="entrada-caja" id="cambio-clave" hidden></section>
+      </div>
+    </div>
 
     <div id="app" hidden>
-      <nav class="pestanas panel-nav" id="nav" aria-label="Secciones del panel"></nav>
       <div id="contenido-panel">
         <section class="vista" id="vista-tablero" hidden></section>
         <section class="vista" id="vista-mapa" hidden></section>
@@ -55,6 +62,9 @@
         <section class="vista" id="vista-calidad" hidden></section>
         <section class="vista" id="vista-exportar" hidden></section>
         <section class="vista" id="vista-bandeja" hidden></section>
+        <section class="vista" id="vista-caso" hidden></section>
+        <section class="vista" id="vista-cuadrillas" hidden></section>
+        <section class="vista" id="vista-miruta" hidden></section>
         <section class="vista" id="vista-informe" hidden></section>
         <section class="vista" id="vista-cuentas" hidden></section>
         <section class="vista" id="vista-zonas" hidden></section>

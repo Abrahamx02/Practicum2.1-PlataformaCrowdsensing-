@@ -17,6 +17,7 @@ import time
 import urllib.parse
 import urllib.request
 
+from backend import caminos
 from backend.base import conexion
 
 log = logging.getLogger("urbanica.direcciones")
@@ -38,8 +39,15 @@ def clave(lat, lon):
     return "%.4f,%.4f" % (round(lat, 4), round(lon, 4))
 
 
-def formatear(respuesta):
-    """De la respuesta de Nominatim a algo como «Av. Universitaria 10-25, barrio El Sagrario»."""
+def _misma_calle(a, b):
+    def limpia(x):
+        return " ".join(p for p in x.lower().replace(".", " ").split() if p not in ("avenida", "av", "calle", "pasaje"))
+    return limpia(a) == limpia(b)
+
+
+def formatear(respuesta, cerca=()):
+    """De la respuesta de Nominatim a algo como «Av. Universitaria 10-25 y Colón, barrio El Sagrario»: en Loja la gente se ubica por
+    esquinas. cerca: las calles de alrededor, de la mas cercana a la mas lejana; la primera distinta es la que cruza."""
     a = (respuesta or {}).get("address") or {}
     calle = next((a[k] for k in ("road", "pedestrian", "footway", "residential", "path", "square") if a.get(k)), "")
     numero = a.get("house_number", "")
@@ -47,7 +55,8 @@ def formatear(respuesta):
     lugar = next((a[k] for k in ("amenity", "building", "shop", "school", "university", "park") if a.get(k)), "")
     partes = []
     if calle:
-        partes.append((calle + " " + numero).strip())
+        cruce = next((c for c in cerca if c and not _misma_calle(c, calle)), "")
+        partes.append((calle + " " + numero).strip() + (" y " + cruce if cruce else ""))
     elif lugar:
         partes.append(lugar)
     if barrio and barrio not in partes[0:1]:
@@ -72,7 +81,7 @@ def _consultar(lat, lon):
                 datos = json.loads(r.read(200_000).decode("utf-8"))
         finally:
             _ultima[0] = time.monotonic()
-    return formatear(datos)
+    return formatear(datos, caminos.calles_cerca(lat, lon))
 
 
 def ocupado():

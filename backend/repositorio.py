@@ -1,15 +1,17 @@
-"""Todas las consultas SQL del proyecto, en un solo lugar. Ningun valor del usuario se pega al SQL: todo va como parametro."""
+"""Las consultas SQL del proyecto: reportes, filtros, mapa, calidad, estadisticas, zonas y auditoria. Las de la atencion (Bandeja,
+asignaciones, cuadrillas y pedidos) estan en atencion.py. Ningun valor del usuario se pega al SQL: todo va como parametro."""
 import hashlib
 import hmac
+import re
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from backend import almacen, calidad
-from backend.config import CONFIG, dias_o_siempre, minutos_o_siempre
+from backend.config import CONFIG, IDS_CATEGORIAS, dias_o_siempre, minutos_o_siempre
 from backend.seguridad import seudonimo
 
 ZONA_HORARIA = "America/Guayaquil"
@@ -34,9 +36,25 @@ CONFIRMACIONES = ("(SELECT count(DISTINCT c.participante_id) FROM reportes c WHE
 SELECT_EQUIPO = ("SELECT " + ", ".join("r." + c for c in COLUMNAS_EQUIPO) +
                  ", r.participante_id, z.nombre AS zona, " + CONFIRMACIONES + " AS confirmaciones "
                  "FROM reportes r LEFT JOIN zonas z ON z.id = r.zona_id")
+
+
+def firmes():
+    """Las confirmaciones que valen para decidir algo solo (subir la prioridad, dar por bueno un dudoso): de una misma conexion cuentan
+    como mucho «por_red» personas y ninguna de las que llegaron en una avalancha de celulares nuevos. Sin esto, alguien con un script
+    podria inventarse diez vecinos en un minuto. Lo que se muestra sigue siendo el total (CONFIRMACIONES)."""
+    tope = int(CONFIANZA["por_red"])
+    return ("(SELECT coalesce(sum(" + ("least(g.n, " + str(tope) + ")" if tope else "g.n") + "), 0)::int FROM (SELECT count(*) AS n FROM "
+            "(SELECT DISTINCT ON (c.participante_id) c.participante_id, c.red FROM reportes c WHERE c.principal_id = r.id "
+            "AND c.participante_id <> r.participante_id AND c.estado_calidad IS DISTINCT FROM 'descartar' AND NOT c.red_dudosa "
+            "ORDER BY c.participante_id, c.id) q GROUP BY coalesce(q.red, q.participante_id)) g)")
+
+
+POR_VECINOS = "confirmado por vecinos"
 AGRUPAR = CONFIG["incidencias"]
+SIN_VERSION = "v0"            # el celular no dijo que version del aviso acepto: se anota asi, sin suponer que fue la vigente
 # prioridad automatica por concentracion: cuantos reportes abiertos hay cerca (ver "prioridad" en configuracion.json)
 PRIORIDAD = CONFIG["prioridad"]
+CONFIANZA, GENTE = CONFIG["confianza"], CONFIG["gente"]
 ZONA_CONCURRIDA = CONFIG["zona_concurrida"]
 ORDEN_PRIORIDAD = {"baja": 0, "media": 1, "alta": 2}
 SIN_CAMBIO_MANUAL = "NOT EXISTS (SELECT 1 FROM historial_atencion h WHERE h.reporte_id = p.id AND h.usuario_id IS NOT NULL)"
@@ -44,7 +62,7 @@ SIN_CAMBIO_MANUAL = "NOT EXISTS (SELECT 1 FROM historial_atencion h WHERE h.repo
 CONCENTRACION = ("(SELECT count(*) FROM reportes o WHERE ST_DWithin(o.ubicacion, p.ubicacion, %(radio)s) "
                  "AND o.fecha_dispositivo BETWEEN p.fecha_dispositivo - make_interval(days => %(dias)s) "
                  "AND p.fecha_dispositivo + make_interval(days => %(dias)s) "
-                 "AND o.estado_calidad IS DISTINCT FROM 'descartar' AND o.estado_atencion IN ('nuevo', 'en_atencion'))")
+                 "AND o.estado_calidad IS DISTINCT FROM 'descartar' AND NOT o.red_dudosa AND o.estado_atencion IN ('nuevo', 'en_atencion'))")
 
 
 def nivel_por_concentracion(n):
@@ -54,6 +72,35 @@ def nivel_por_concentracion(n):
     if n >= PRIORIDAD["media_desde"]:
         return "media"
     return "baja"
+
+
+# ---------- plazo de cada tipo: dias que lleva esperando y dias que tiene el Municipio (los dos en dias de calendario de Loja) ----------
+def _dia(columna):
+    return "(" + columna + " AT TIME ZONE '" + ZONA_HORARIA + "')::date"
+
+
+DIAS_ESPERA = "(" + _dia("now()") + " - " + _dia("r.recibido_en") + ")"
+DIAS_HASTA_RESOLVER = "(" + _dia("r.atencion_actualizada_en") + " - " + _dia("r.recibido_en") + ")"
+
+
+def sql_plazo():
+    """El plazo del tipo de r, en dias. Solo lleva ids y enteros de la configuracion: nada de esto lo escribe un usuario."""
+    casos = " ".join("WHEN '" + c + "' THEN " + str(int(CONFIG["plazos"][c])) for c in IDS_CATEGORIAS)
+    return "(CASE r.categoria " + casos + " ELSE " + str(int(CONFIG["plazos"]["otro"])) + " END)"
+
+
+def sql_vencido():
+    return "(r.estado_atencion IN ('nuevo', 'en_atencion') AND " + DIAS_ESPERA + " > " + sql_plazo() + ")"
+
+
+# las cuatro listas de la Bandeja. «Por confirmar»: la cuadrilla dice que termino y falta que el operador lo mire
+POR_CONFIRMAR = "EXISTS (SELECT 1 FROM asignaciones a WHERE a.reporte_id = r.id AND a.estado = 'terminada')"
+GRUPOS = {"por_atender": "r.estado_atencion = 'nuevo'",
+          "en_camino": "(r.estado_atencion = 'en_atencion' AND NOT " + POR_CONFIRMAR + ")",
+          "por_confirmar": "(r.estado_atencion = 'en_atencion' AND " + POR_CONFIRMAR + ")",
+          "cerrados": "r.estado_atencion IN ('resuelto', 'no_procede')"}
+SIN_TOCAR = ("(r.estado_atencion = 'nuevo' AND NOT EXISTS (SELECT 1 FROM historial_atencion h WHERE h.reporte_id = r.id AND h.usuario_id IS NOT NULL) "
+             "AND " + DIAS_ESPERA + " >= %s)")
 
 
 # ---------- filtros (zona, tiempo, hora del dia, categoria, estados, area del mapa, texto) ----------
@@ -74,6 +121,9 @@ class Filtros:
     bbox: Optional[tuple] = None                 # (oeste, sur, este, norte)
     solo_principales: bool = False               # un reporte por problema (sin las confirmaciones)
     sin_descartados: bool = False                # la bandeja del operador no muestra los datos que se descartaron
+    grupo: Optional[str] = None                  # lista de la Bandeja: por_atender, en_camino, por_confirmar, cerrados
+    cerrados_desde: Optional[datetime] = None    # la Bandeja: lo abierto siempre, y lo cerrado solo desde esta fecha
+    aviso: Optional[str] = None                  # vencidos, por_vencer, sin_tocar
 
 
 def _where(f: Filtros):
@@ -135,6 +185,21 @@ def _where(f: Filtros):
         partes.append("r.principal_id IS NULL")
     if f.sin_descartados and not f.estado:
         partes.append("r.estado_calidad IS DISTINCT FROM 'descartar'")
+    if f.grupo:
+        partes.append(GRUPOS[f.grupo])
+    if f.cerrados_desde:
+        partes.append("(r.estado_atencion IN ('nuevo', 'en_atencion') OR coalesce(r.atencion_actualizada_en, r.recibido_en) >= %s)")
+        valores.append(f.cerrados_desde)
+    if f.aviso == "vencidos":
+        partes.append(sql_vencido())
+    elif f.aviso == "por_vencer":
+        # con un plazo de 2 dias, avisar 2 dias antes seria avisar siempre: como mucho, desde el dia siguiente a que llego
+        partes.append("(r.estado_atencion IN ('nuevo', 'en_atencion') AND " + sql_plazo() + " - " + DIAS_ESPERA +
+                      " BETWEEN 0 AND least(%s, greatest(" + sql_plazo() + " - 1, 0)))")
+        valores.append(CONFIG["avisos"]["dias_antes"])
+    elif f.aviso == "sin_tocar":
+        partes.append(SIN_TOCAR)
+        valores.append(CONFIG["avisos"]["sin_tocar_dias"])
     return (" WHERE " + " AND ".join(partes)) if partes else "", valores
 
 
@@ -151,6 +216,10 @@ def asegurar_participante(con, participante_id):
 
 def _huella_token(token):
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def es_nuevo(con, participante_id):
+    return con.execute("SELECT 1 FROM participantes WHERE id = %s", (participante_id,)).fetchone() is None
 
 
 def comprobar_token(con, participante_id, token, registrar=False):
@@ -212,9 +281,25 @@ def participacion(con, f: Filtros):
 
 
 # ---------- reportes ----------
-def guardar_reporte(con, datos, fotos_bytes, recibido_en=None, evaluar=True):
+def version_del_aviso(datos):
+    """La version que la persona de verdad leyo. El texto viene dentro de la app: una anterior a la que lo estreno mostro el de antes,
+    aunque diga que acepto el vigente (la app vieja toma el numero de la configuracion del servidor)."""
+    c, v, app = CONFIG["consentimiento"], datos.consentimiento_version, datos.version_app
+    if not v:
+        return SIN_VERSION
+    if v == c["version"] and app and _numeros(app) < _numeros(c["desde_app"]):
+        return c["anterior"]
+    return v
+
+
+def _numeros(version):
+    return tuple(int(x) for x in re.findall(r"[0-9]+", version)[:3])
+
+
+def guardar_reporte(con, datos, fotos_bytes, recibido_en=None, evaluar=True, red=None):
     """Devuelve (id, creado). Si el celular reenvia el mismo reporte (mismo id_cliente), no lo duplica.
     recibido_en solo lo usa la importacion de CSV (para conservar la fecha original); normalmente es "ahora".
+    red: la huella de la conexion desde la que llego (seguridad.red_del_cliente).
     """
     # el participante se asegura en la misma sentencia que el reporte (una ida y vuelta menos a la base)
     sql = """
@@ -222,17 +307,17 @@ def guardar_reporte(con, datos, fotos_bytes, recibido_en=None, evaluar=True):
         INSERT INTO reportes (id_cliente, participante_id, categoria, descripcion, referencia, lat, lon, precision_m,
                               ubicacion, fecha_dispositivo, plataforma, navegador,
                               consentimiento, consentimiento_version, recibido_en, ubicacion_ajustada, velocidad_ms,
-                              gravedad, duracion_s, ajuste_m, canal, version_app, prioridad)
+                              gravedad, duracion_s, ajuste_m, canal, version_app, prioridad, red)
         VALUES (%s, %s, %s, %s, %s, %s, %s, %s, """ + PUNTO + """, %s, %s, %s, %s, %s, COALESCE(%s, now()), %s, %s,
-                %s, %s, %s, %s, %s, %s)
+                %s, %s, %s, %s, %s, %s, %s)
         ON CONFLICT (id_cliente) DO NOTHING
         RETURNING id
     """
     valores = (datos.participante_id, datos.id_cliente, datos.participante_id, datos.categoria, datos.descripcion, getattr(datos, "referencia", "") or None,
                datos.lat, datos.lon, datos.precision_m, datos.lon, datos.lat, datos.fecha_dispositivo, datos.plataforma,
-               datos.navegador, datos.consentimiento, datos.consentimiento_version, recibido_en,
+               datos.navegador, datos.consentimiento, version_del_aviso(datos), recibido_en,
                datos.ubicacion_ajustada, datos.velocidad_ms, datos.gravedad, datos.duracion_s, datos.ajuste_m, datos.canal,
-               datos.version_app, "baja")      # la prioridad la sube despues la concentracion de reportes (_priorizar_por_zona)
+               datos.version_app, "baja", red)      # la prioridad la sube despues la concentracion de reportes (_priorizar_por_zona)
     fila = con.execute(sql, valores).fetchone()
     if fila is None:
         existente = con.execute("SELECT id FROM reportes WHERE id_cliente = %s", (datos.id_cliente,)).fetchone()
@@ -240,9 +325,33 @@ def guardar_reporte(con, datos, fotos_bytes, recibido_en=None, evaluar=True):
     nuevo_id = fila[0]
     for orden, foto in enumerate(fotos_bytes or [], start=1):
         almacen.guardar(con, nuevo_id, orden, foto)
+    if red:
+        _mirar_avalancha(con, red, nuevo_id)
     if evaluar:
         evaluar_reporte(con, nuevo_id, nuevo=True)
     return nuevo_id, True
+
+
+def _mirar_avalancha(con, red, reporte_id):
+    """Muchos celulares que nunca habian reportado, en poco rato y desde la misma conexion: puede ser una feria con un solo Wi-Fi o alguien
+    inventando vecinos. No se rechaza nada: esos reportes, tambien los que ya habian entrado, esperan a que una persona los mire."""
+    maximo = CONFIANZA["nuevos_por_red"]
+    if not maximo:
+        return
+    nuevos = [f[0] for f in con.execute("SELECT DISTINCT p.id FROM reportes r JOIN participantes p ON p.id = r.participante_id WHERE r.red = %s "
+                                        "AND p.creado_en > now() - make_interval(mins => %s)", (red, CONFIANZA["nuevos_minutos"])).fetchall()]
+    if len(nuevos) <= maximo:
+        return
+    con.execute("UPDATE reportes SET red_dudosa = true WHERE red = %s AND participante_id = ANY(%s) AND NOT red_dudosa AND NOT revisado", (red, nuevos))
+    con.execute("UPDATE reportes SET estado_calidad = 'revisar', motivo_calidad = concat_ws(', ', nullif(motivo_calidad, ''), %s::text) "
+                "WHERE red = %s AND participante_id = ANY(%s) AND id <> %s AND estado_calidad = 'aceptar' AND NOT revisado",
+                (calidad.AVALANCHA, red, nuevos, reporte_id))
+
+
+def olvidar_redes(con):
+    """La huella de la conexion solo sirve los primeros dias: despues se borra."""
+    return con.execute("UPDATE reportes SET red = NULL WHERE red IS NOT NULL AND recibido_en < now() - make_interval(days => %s)",
+                       (CONFIANZA["red_dias"],)).rowcount
 
 
 def contar_reportes(con, f: Filtros):
@@ -331,7 +440,7 @@ def como_quedo(con, reporte_id):
     """Que paso con un reporte recien enviado, para decirselo a la persona: si es nuevo, si se sumo al problema de otra
     persona, si repite uno suyo o si quedo fuera del area. No devuelve nada de las otras personas, solo cuantas son."""
     f = con.cursor(row_factory=dict_row).execute("""
-        SELECT r.id, r.motivo_calidad, r.principal_id, p.participante_id = r.participante_id AS propio,
+        SELECT r.id, r.motivo_calidad, r.principal_id, r.estado_atencion, p.participante_id = r.participante_id AS propio,
                (SELECT count(DISTINCT o.participante_id) FROM reportes o WHERE coalesce(o.principal_id, o.id) = coalesce(r.principal_id, r.id)
                  AND o.estado_calidad IS DISTINCT FROM 'descartar')::int AS personas
         FROM reportes r LEFT JOIN reportes p ON p.id = r.principal_id WHERE r.id = %s""", (reporte_id,)).fetchone()
@@ -343,7 +452,8 @@ def como_quedo(con, reporte_id):
         resultado = "apoyo"
     else:
         resultado = "fuera_de_area" if fuera else "nuevo"
-    return {"resultado": resultado, "problema": f["principal_id"], "problema_propio": bool(f["propio"]), "personas": f["personas"]}
+    return {"resultado": resultado, "problema": f["principal_id"], "problema_propio": bool(f["propio"]), "personas": f["personas"],
+            "atencion": f["estado_atencion"]}
 
 
 def reportes_en_zona(con, lat, lon):
@@ -378,7 +488,8 @@ def mapa(con, f: Filtros, zoom, maximo_puntos=2500):
     where, valores = _where(f)
     if total <= maximo_puntos:
         filas = con.cursor(row_factory=dict_row).execute(
-            "SELECT r.id, r.lat, r.lon, r.categoria, r.estado_calidad, r.estado_atencion, r.prioridad, r.puntaje_calidad, r.principal_id "
+            "SELECT r.id, r.lat, r.lon, r.categoria, r.estado_calidad, r.estado_atencion, r.prioridad, r.puntaje_calidad, r.principal_id, "
+            + sql_vencido() + " AS vencido, (r.estado_atencion = 'en_atencion' AND " + POR_CONFIRMAR + ") AS por_confirmar "
             "FROM reportes r" + where + " ORDER BY r.id DESC LIMIT %s", valores + [maximo_puntos]).fetchall()
         return {"tipo": "puntos", "total": total, "puntos": filas}
     # demasiados: se agrupan en celdas de unos 60 pixeles de pantalla (como hacen los mapas grandes)
@@ -486,36 +597,35 @@ def estadisticas(con, f: Filtros):
                           "r.motivo_calidad <> '' GROUP BY m ORDER BY total DESC", valores).fetchall()
     general["motivos"] = {x["motivo"]: x["total"] for x in motivos}
     # metas de atencion: cuentan problemas (no confirmaciones ni descartados) y se comparan con el plazo que fija el Municipio
-    plazo = CONFIG["metas"]["dias_para_resolver"]
     general["atencion"] = cur.execute(
         "SELECT count(*) AS problemas, count(*) FILTER (WHERE r.estado_atencion = 'resuelto') AS resueltos, "
         "count(*) FILTER (WHERE r.estado_atencion = 'no_procede') AS no_procede, "
-        "count(*) FILTER (WHERE r.estado_atencion = 'resuelto' AND r.atencion_actualizada_en <= r.recibido_en + make_interval(days => %s)) AS en_plazo, "
-        "count(*) FILTER (WHERE r.estado_atencion IN ('nuevo', 'en_atencion') AND r.recibido_en < now() - make_interval(days => %s)) AS atrasados "
+        "count(*) FILTER (WHERE r.estado_atencion = 'resuelto' AND " + DIAS_HASTA_RESOLVER + " <= " + sql_plazo() + ") AS en_plazo, "
+        "count(*) FILTER (WHERE " + sql_vencido() + ") AS atrasados "
         + base + (" AND " if where else " WHERE ") + "r.principal_id IS NULL AND r.estado_calidad IS DISTINCT FROM 'descartar'",
-        [plazo, plazo] + valores).fetchone()
+        valores).fetchone()
     general["horas_hasta_resolver"] = cur.execute(
         "SELECT avg(extract(epoch FROM r.atencion_actualizada_en - r.recibido_en) / 3600)::float AS h " + base +
         (" AND " if where else " WHERE ") + "r.estado_atencion = 'resuelto' AND r.atencion_actualizada_en IS NOT NULL "
         "AND r.principal_id IS NULL AND r.estado_calidad IS DISTINCT FROM 'descartar'", valores).fetchone()["h"]      # igual que el informe
-    general.update(_cruces(cur, f, base + (" AND " if where else " WHERE "), valores, plazo, local))
+    general.update(_cruces(cur, f, base + (" AND " if where else " WHERE "), valores, local))
     return general
 
 
 ESTADOS_ATENCION = ("nuevo", "en_atencion", "resuelto", "no_procede")
 
 
-def _cruces(cur, f, base, valores, plazo, local):
+def _cruces(cur, f, base, valores, local):
     """Lo que ayuda a decidir (6.8): como va la atencion de cada tipo y de cada parroquia, que tan viejos son los problemas
     abiertos, en que dias y horas se reporta, cuanto se recibe y cuanto se resuelve, y como estaba el periodo anterior."""
     problemas = base + "r.principal_id IS NULL AND r.estado_calidad IS DISTINCT FROM 'descartar'"
     cuentas = ", ".join("count(*) FILTER (WHERE r.estado_atencion = '" + e + "') AS " + e for e in ESTADOS_ATENCION)
     abiertos = "r.estado_atencion IN ('nuevo', 'en_atencion')"
-    atrasados = "count(*) FILTER (WHERE " + abiertos + " AND r.recibido_en < now() - make_interval(days => %s)) AS atrasados "
+    atrasados = "count(*) FILTER (WHERE " + sql_vencido() + ") AS atrasados "
     datos = {}
     for nombre, columna in (("atencion_por_categoria", "r.categoria"), ("atencion_por_zona", "r.zona_id")):
         datos[nombre] = cur.execute("SELECT " + columna + " AS clave, count(*) AS total, " + cuentas + ", " + atrasados + problemas +
-                                    " GROUP BY 1 ORDER BY 2 DESC", [plazo] + valores).fetchall()
+                                    " GROUP BY 1 ORDER BY 2 DESC", valores).fetchall()
     edad = "extract(epoch FROM now() - r.recibido_en) / 86400"
     datos["edad_abiertos"] = cur.execute(
         "SELECT count(*) FILTER (WHERE " + edad + " < 3) AS hasta_3, count(*) FILTER (WHERE " + edad + " >= 3 AND " + edad + " < 7) AS hasta_7, "
@@ -537,7 +647,7 @@ def _cruces(cur, f, base, valores, plazo, local):
 
 
 # ---------- calidad (se calcula en el servidor) ----------
-CAMPOS_EVALUAR = ("id, participante_id, categoria, lat, lon, precision_m, fecha_dispositivo, recibido_en, descripcion, num_fotos, "
+CAMPOS_EVALUAR = ("id, participante_id, red_dudosa, categoria, lat, lon, precision_m, fecha_dispositivo, recibido_en, descripcion, num_fotos, "
                   "ubicacion_ajustada, velocidad_ms, revisado, estado_calidad, principal_id, estado_atencion, prioridad, atencion_actualizada_en, "
                   "gravedad, "
                   # dentro del area atendida: en una parroquia o a menos de 300 m (sin zonas cargadas decide el rectangulo)
@@ -591,11 +701,22 @@ def _subir_prioridad_si_corresponde(cur, principal_id):
     minimo = AGRUPAR.get("prioridad_alta_desde_confirmaciones") or 0
     if not minimo:
         return
-    fila = cur.execute("SELECT r.prioridad, r.estado_atencion, " + CONFIRMACIONES + " AS n FROM reportes r WHERE r.id = %s",
+    fila = cur.execute("SELECT r.prioridad, r.estado_atencion, " + firmes() + " AS n FROM reportes r WHERE r.id = %s",
                        (principal_id,)).fetchone()
     if fila and fila["n"] >= minimo and fila["prioridad"] != "alta" and fila["estado_atencion"] in ("nuevo", "en_atencion"):
         _poner_prioridad(cur, principal_id, fila["estado_atencion"], "alta",
                          "Automático: " + str(fila["n"]) + " personas más confirmaron el problema")
+
+
+def _aceptar_por_vecinos(cur, principal_id=None):
+    """Un problema dudoso que confirman varios vecinos distintos se acepta solo (Confianza en Ajustes; 0 = nunca). No toca lo que
+    el equipo ya decidio a mano ni lo que se descarto."""
+    if not CONFIANZA["vecinos_aceptan"]:
+        return 0
+    return cur.execute("UPDATE reportes r SET estado_calidad = 'aceptar', motivo_calidad = concat_ws(', ', nullif(r.motivo_calidad, ''), '" + POR_VECINOS + "') "
+                       "WHERE r.principal_id IS NULL AND r.estado_calidad = 'revisar' AND NOT r.revisado AND NOT r.red_dudosa AND " + firmes() + " >= %s"
+                       + (" AND r.id = %s" if principal_id else ""),
+                       (CONFIANZA["vecinos_aceptan"],) + ((principal_id,) if principal_id else ())).rowcount
 
 
 def _poner_prioridad(cur, principal_id, estado_atencion, prioridad, nota):
@@ -633,10 +754,12 @@ def _rafaga_en_zona(cur, reporte_id):
     if not z.get("subir_a_alta"):
         return 0
     parametros = {"id": reporte_id, "radio": z["radio_m"], "minutos": minutos_o_siempre(z["minutos"])}
-    n = cur.execute("SELECT count(DISTINCT o.participante_id) FROM reportes o, reportes p WHERE p.id = %(id)s "
-                    "AND ST_DWithin(o.ubicacion, p.ubicacion, %(radio)s) AND o.estado_calidad IS DISTINCT FROM 'descartar' "
-                    "AND o.fecha_dispositivo BETWEEN p.fecha_dispositivo - make_interval(mins => %(minutos)s) AND p.fecha_dispositivo",
-                    parametros).fetchone()
+    tope = int(CONFIANZA["por_red"])            # aqui tambien: de una misma conexion cuentan pocas personas
+    n = cur.execute("SELECT coalesce(sum(" + ("least(g.n, " + str(tope) + ")" if tope else "g.n") + "), 0)::int FROM (SELECT count(*) AS n FROM ("
+                    "SELECT DISTINCT ON (o.participante_id) o.participante_id, o.red FROM reportes o, reportes p WHERE p.id = %(id)s "
+                    "AND ST_DWithin(o.ubicacion, p.ubicacion, %(radio)s) AND o.estado_calidad IS DISTINCT FROM 'descartar' AND NOT o.red_dudosa "
+                    "AND o.fecha_dispositivo BETWEEN p.fecha_dispositivo - make_interval(mins => %(minutos)s) AND p.fecha_dispositivo "
+                    "ORDER BY o.participante_id, o.id) q GROUP BY coalesce(q.red, q.participante_id)) g", parametros).fetchone()
     n = n[0] if not isinstance(n, dict) else list(n.values())[0]
     if n < z["minimo"]:
         return 0
@@ -689,8 +812,10 @@ def _evaluar_uno(cur, reporte_id, nuevo=False):
                  WHERE n.id = %(id)s AND o.id <> n.id AND o.categoria = n.categoria AND o.participante_id = n.participante_id
                    AND o.fecha_dispositivo BETWEEN n.fecha_dispositivo - make_interval(mins => %(dup_min)s) AND n.fecha_dispositivo
                    AND (o.fecha_dispositivo < n.fecha_dispositivo OR o.id < n.id)
-                   AND ST_DWithin(o.ubicacion, n.ubicacion, %(dup_m)s)) AS duplicado""",
-                      {"p": fila["participante_id"], "id": reporte_id, "f": fila["fecha_dispositivo"], "rafaga": calidad.CAL["rafaga_minutos"],
+                   AND ST_DWithin(o.ubicacion, n.ubicacion, %(dup_m)s)) AS duplicado,
+               (SELECT count(*) FROM reportes d WHERE d.participante_id = %(p)s AND d.id <> %(id)s AND d.revisado AND d.estado_calidad = 'descartar'
+                   AND d.recibido_en >= now() - make_interval(days => %(descartes_dias)s)) AS descartes""",
+                      {"descartes_dias": CONFIANZA["descartes_dias"], "p": fila["participante_id"], "id": reporte_id, "f": fila["fecha_dispositivo"], "rafaga": calidad.CAL["rafaga_minutos"],
                        "dup_min": calidad.CAL["minutos_duplicado"], "dup_m": calidad.CAL["distancia_duplicado_m"]}).fetchone()
     anterior = ctx["anterior"]
     if anterior is not None:
@@ -699,12 +824,15 @@ def _evaluar_uno(cur, reporte_id, nuevo=False):
     confirma = None
     if principal is not None and not duplicado:
         confirma = "misma_persona" if principal["participante_id"] == fila["participante_id"] else "otra_persona"
-    evaluacion = calidad.evaluar(_fila_para_evaluar(fila), duplicado, anterior, recientes, confirma=confirma)
+    evaluacion = calidad.evaluar(_fila_para_evaluar(fila), duplicado, anterior, recientes, confirma=confirma, descartes=ctx["descartes"])
     _guardar_evaluacion(cur, reporte_id, evaluacion)
     if evaluacion["estado"] == "descartar" and principal is None and _tiene_confirmaciones(cur, reporte_id):
         promover_confirmacion(cur, reporte_id)    # un principal descartado cede el problema a su confirmacion valida
     if confirma == "otra_persona" and evaluacion["estado"] != "descartar":
+        _aceptar_por_vecinos(cur, principal["id"])
         _subir_prioridad_si_corresponde(cur, principal["id"])
+    if evaluacion["estado"] == "revisar" and principal is None and not nuevo:
+        _aceptar_por_vecinos(cur, reporte_id)
     if evaluacion["estado"] != "descartar":
         _priorizar_por_zona(cur, reporte_id)
         _rafaga_en_zona(cur, reporte_id)
@@ -737,6 +865,9 @@ def recalcular_calidad(con, solo_pendientes=False):
     de los reportes que el equipo decidio a mano. Se recorre con un cursor del servidor: no carga la tabla en memoria.
     """
     escritor = con.cursor()
+    descartes = dict(con.execute("SELECT participante_id, count(*) FROM reportes WHERE revisado AND estado_calidad = 'descartar' "
+                                 "AND recibido_en >= now() - make_interval(days => %s) GROUP BY 1", (CONFIANZA["descartes_dias"],)).fetchall())
+    reciente = datetime.now(timezone.utc) - timedelta(days=CONFIANZA["descartes_dias"])
     por_participante = {}            # participante -> sus ultimos reportes (rafagas, saltos y doble envio)
     ventana = calidad.CAL["rafaga_minutos"] * 60
     ventana_dup = calidad.CAL["minutos_duplicado"] * 60
@@ -787,7 +918,8 @@ def recalcular_calidad(con, solo_pendientes=False):
                 confirma = None
                 if principal and not duplicado:
                     confirma = "misma_persona" if principal["participante_id"] == fila["participante_id"] else "otra_persona"
-                evaluacion = calidad.evaluar(_fila_para_evaluar(fila), duplicado, anterior, recientes, confirma=confirma)
+                evaluacion = calidad.evaluar(_fila_para_evaluar(fila), duplicado, anterior, recientes, confirma=confirma,
+                                             descartes=descartes.get(fila["participante_id"], 0) if fila["recibido_en"] >= reciente else 0)
                 _guardar_evaluacion(escritor, fila["id"], evaluacion)
                 estado = evaluacion["estado"]
                 cambiados += 1
@@ -796,15 +928,18 @@ def recalcular_calidad(con, solo_pendientes=False):
                 principales.setdefault((fila["categoria"], cf, cc), []).append(
                     {k: fila[k] for k in ("id", "lat", "lon", "fecha_dispositivo", "participante_id", "estado_atencion", "prioridad",
                                           "atencion_actualizada_en")})
+    _aceptar_por_vecinos(con)
+    from backend import atencion                # aqui y no arriba: atencion ya usa este archivo
+    atencion.reparar_asignaciones(con)          # si cambio a que problema pertenece un reporte, lo asignado se va con el principal
     # prioridad automatica para los problemas con muchas confirmaciones que nadie del municipio ha tocado todavia
     minimo = AGRUPAR.get("prioridad_alta_desde_confirmaciones") or 0
     _priorizar_por_zona(con.cursor(row_factory=dict_row))    # y por concentracion de reportes en la zona
     if minimo:
         subidos = con.execute(
             "UPDATE reportes r SET prioridad = 'alta' WHERE r.principal_id IS NULL AND r.estado_atencion IN ('nuevo', 'en_atencion') "
-            "AND r.prioridad <> 'alta' AND " + CONFIRMACIONES + " >= %s "
+            "AND r.prioridad <> 'alta' AND " + firmes() + " >= %s "
             "AND NOT EXISTS (SELECT 1 FROM historial_atencion h WHERE h.reporte_id = r.id) "
-            "RETURNING r.id, r.estado_atencion, " + CONFIRMACIONES + " AS n", (minimo,)).fetchall()
+            "RETURNING r.id, r.estado_atencion, " + firmes() + " AS n", (minimo,)).fetchall()
         for reporte_id, estado_atencion, n in subidos:
             con.execute("UPDATE reportes SET prioridad = 'alta' WHERE principal_id = %s", (reporte_id,))
             con.execute("INSERT INTO historial_atencion (reporte_id, usuario_id, estado_anterior, estado_nuevo, prioridad, nota) "
@@ -825,6 +960,8 @@ def promover_confirmacion(con, principal_id, enlazar_viejo=True):
     cur.execute("UPDATE reportes SET principal_id = %s WHERE principal_id = %s", (nuevo["id"], principal_id))
     cur.execute("UPDATE historial_atencion SET reporte_id = %s WHERE reporte_id = %s", (nuevo["id"], principal_id))
     cur.execute("UPDATE fotos_solucion SET reporte_id = %s WHERE reporte_id = %s", (nuevo["id"], principal_id))
+    from backend import atencion
+    atencion.mover_al_nuevo_principal(cur, principal_id, nuevo["id"])
     if enlazar_viejo:                   # el viejo sigue siendo del mismo problema, ahora como reporte descartado del grupo
         cur.execute("UPDATE reportes SET principal_id = %s WHERE id = %s", (nuevo["id"], principal_id))
     _evaluar_uno(cur, nuevo["id"])     # ya no "confirma otro reporte": se le vuelve a calcular la calidad
@@ -846,29 +983,7 @@ def decidir_reporte(con, reporte_id, decision):
     return obtener_reporte(con, reporte_id)
 
 
-# ---------- incidencias (operador municipal) ----------
-def cambiar_atencion(con, reporte_id, usuario_id, estado=None, prioridad=None, nota=""):
-    """La atencion es del PROBLEMA: si se cambia desde una confirmacion, se aplica a su principal y a todo el grupo
-    (asi cada persona que lo reporto ve en "Mis reportes" que ya se resolvio). El historial queda en el principal.
-    """
-    fila = con.execute("SELECT coalesce(principal_id, id) FROM reportes WHERE id = %s", (reporte_id,)).fetchone()
-    if fila is None:
-        return None
-    principal_id = fila[0]
-    anterior, prioridad_actual = con.execute("SELECT estado_atencion, prioridad FROM reportes WHERE id = %s FOR UPDATE",
-                                             (principal_id,)).fetchone()
-    nuevo = estado or anterior
-    prioridad = prioridad or prioridad_actual
-    con.execute("UPDATE reportes SET estado_atencion = %s, prioridad = %s, atencion_actualizada_en = now() WHERE id = %s OR principal_id = %s",
-                (nuevo, prioridad, principal_id, principal_id))
-    if nuevo in ("en_atencion", "resuelto"):
-        # quien lo atiende ya comprobo que el problema existe: un dato «por revisar» queda aceptado sin pasar por otra revision
-        con.execute("UPDATE reportes SET estado_calidad = 'aceptar', revisado = true WHERE id = %s AND estado_calidad = 'revisar'", (principal_id,))
-    con.execute("INSERT INTO historial_atencion (reporte_id, usuario_id, estado_anterior, estado_nuevo, prioridad, nota) "
-                "VALUES (%s, %s, %s, %s, %s, %s)", (principal_id, usuario_id, anterior, nuevo, prioridad, nota))
-    return obtener_reporte(con, reporte_id)
-
-
+# ---------- incidencias (operador municipal). Los cambios de estado estan en atencion.py ----------
 def historial(con, reporte_id):
     """De una confirmacion se muestra el historial de su problema (el del principal)"""
     return con.cursor(row_factory=dict_row).execute(
@@ -908,10 +1023,16 @@ def mis_reportes(con, participante_id, limite=50):
     mas reportaron el mismo problema. Nada del equipo (notas, prioridad, puntaje) sale de aqui."""
     return con.cursor(row_factory=dict_row).execute(
         "SELECT r.id, r.categoria, r.recibido_en, r.fecha_dispositivo, r.estado_calidad, r.motivo_calidad, r.estado_atencion, "
-        "r.atencion_actualizada_en, r.num_fotos, r.principal_id, "
+        "r.atencion_actualizada_en, r.num_fotos, r.principal_id, r.zona_id, "
+        # cuando empezaron a atenderlo, si se volvio a abrir y que dijo esta persona de como quedo
+        "(SELECT max(h.cuando) FROM historial_atencion h WHERE h.reporte_id = coalesce(r.principal_id, r.id) AND h.estado_nuevo = 'en_atencion' "
+        " AND h.estado_anterior <> 'en_atencion') AS en_camino_desde, "
+        "(r.estado_atencion = 'nuevo' AND EXISTS (SELECT 1 FROM historial_atencion h WHERE h.reporte_id = coalesce(r.principal_id, r.id) "
+        " AND h.estado_anterior = 'resuelto' AND h.estado_nuevo = 'nuevo')) AS reabierto, "
+        "(SELECT o.quedo_bien FROM opiniones_arreglo o WHERE o.reporte_id = coalesce(r.principal_id, r.id) AND o.participante_id = r.participante_id) AS quedo_bien, "
         "(SELECT p.participante_id = r.participante_id FROM reportes p WHERE p.id = r.principal_id) AS principal_propio, r.descripcion, r.referencia, r.direccion, r.lat, r.lon, r.precision_m, r.ubicacion_ajustada, "
         "coalesce((SELECT array_agg(f.id ORDER BY f.orden) FROM fotos f WHERE f.reporte_id = r.id), '{}') AS fotos_ids, "
-        "EXISTS (SELECT 1 FROM fotos_solucion s WHERE s.reporte_id = coalesce(r.principal_id, r.id)) AS foto_solucion, "
+        "(r.estado_atencion = 'resuelto' AND EXISTS (SELECT 1 FROM fotos_solucion s WHERE s.reporte_id = coalesce(r.principal_id, r.id))) AS foto_solucion, "
         "(SELECT count(*) FROM reportes o WHERE coalesce(o.principal_id, o.id) = coalesce(r.principal_id, r.id) "
         " AND o.participante_id <> r.participante_id AND o.estado_calidad IS DISTINCT FROM 'descartar')::int AS otras_personas "
         "FROM reportes r WHERE r.participante_id = %s ORDER BY r.id DESC LIMIT %s", (participante_id, limite)).fetchall()

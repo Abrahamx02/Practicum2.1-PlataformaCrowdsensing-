@@ -19,8 +19,8 @@ from psycopg.rows import dict_row
 from backend import config
 from backend.seguridad import huella, llave_sesion
 
-ROLES = ("visualizador", "operador", "administrador")
-NOMBRE_ROL = {"visualizador": "Visualizador de datos", "operador": "Operador municipal", "administrador": "Administrador"}
+ROLES = ("visualizador", "operador", "cuadrilla", "administrador")
+NOMBRE_ROL = {"visualizador": "Visualizador de datos", "operador": "Operador municipal", "cuadrilla": "Cuadrilla", "administrador": "Administrador"}
 C = config.CUENTAS
 COOKIE = "mcs_sesion"
 ALGORITMO = "HS256"
@@ -77,7 +77,8 @@ def clave_temporal():
 
 
 # ---------- usuarios ----------
-CAMPOS_USUARIO = "id, usuario, nombre, rol, activo, debe_cambiar_clave, creado_en, ultimo_acceso, bloqueado_hasta"
+CAMPOS_USUARIO = "id, usuario, nombre, rol, area, activo, debe_cambiar_clave, creado_en, ultimo_acceso, " \
+                 "(SELECT count(*) FROM intentos_acceso i WHERE i.usuario_id = usuarios.id AND i.hasta > now())::int AS conexiones_frenadas"
 
 
 def listar_usuarios(con):
@@ -88,14 +89,14 @@ def obtener_usuario(con, usuario_id):
     return con.cursor(row_factory=dict_row).execute("SELECT " + CAMPOS_USUARIO + " FROM usuarios WHERE id = %s", (usuario_id,)).fetchone()
 
 
-def crear_usuario(con, usuario, nombre, rol, clave=None, debe_cambiar=True):
+def crear_usuario(con, usuario, nombre, rol, clave=None, debe_cambiar=True, area=""):
     """Crea la cuenta y devuelve (fila, clave_temporal). Si no se da clave, el servidor inventa una temporal."""
     temporal = None
     if clave is None:
         clave = temporal = clave_temporal()
     fila = con.cursor(row_factory=dict_row).execute(
-        "INSERT INTO usuarios (usuario, nombre, rol, clave_hash, debe_cambiar_clave) VALUES (%s, %s, %s, %s, %s) "
-        "RETURNING " + CAMPOS_USUARIO, (usuario.lower(), nombre, rol, hash_clave(clave), debe_cambiar)).fetchone()
+        "INSERT INTO usuarios (usuario, nombre, rol, clave_hash, debe_cambiar_clave, area) VALUES (%s, %s, %s, %s, %s, %s) "
+        "RETURNING " + CAMPOS_USUARIO, (usuario.lower(), nombre, rol, hash_clave(clave), debe_cambiar, area)).fetchone()
     return fila, temporal
 
 
@@ -155,8 +156,9 @@ def aplicar_recuperaciones(con, usuario=None):
 
 def cambiar_clave(con, usuario_id, nueva, debe_cambiar=False):
     """Sube la "version" de la clave: todas las sesiones abiertas con la clave anterior dejan de valer."""
-    con.execute("""UPDATE usuarios SET clave_hash = %s, clave_version = clave_version + 1, debe_cambiar_clave = %s,
-                   intentos_fallidos = 0, bloqueado_hasta = NULL WHERE id = %s""", (hash_clave(nueva), debe_cambiar, usuario_id))
+    con.execute("UPDATE usuarios SET clave_hash = %s, clave_version = clave_version + 1, debe_cambiar_clave = %s WHERE id = %s",
+                (hash_clave(nueva), debe_cambiar, usuario_id))
+    con.execute("DELETE FROM intentos_acceso WHERE usuario_id = %s", (usuario_id,))
     revocar_sesiones(con, usuario_id)
 
 
@@ -167,7 +169,8 @@ def _ahora():
 
 def crear_token(con, fila, ip):
     jti = uuid.uuid4().hex
-    vence = _ahora() + timedelta(hours=C["sesion_horas"])
+    # la cuadrilla entra en la mañana y trabaja todo el dia en la calle, a ratos sin señal: su sesion dura la jornada
+    vence = _ahora() + timedelta(hours=C["sesion_horas_cuadrilla"] if fila["rol"] == "cuadrilla" else C["sesion_horas"])
     con.execute("INSERT INTO sesiones (jti, usuario_id, vence_en, ip_huella) VALUES (%s, %s, %s, %s)",
                 (jti, fila["id"], vence, huella(ip)))
     datos = {"sub": str(fila["id"]), "rol": fila["rol"], "cv": fila["clave_version"], "jti": jti,
@@ -184,26 +187,54 @@ def leer_token(token):
         return None
 
 
+def _anotar_fallo(cur, usuario_id, red):
+    """Una clave mala desde esa conexion. A las intentos_max seguidas, esa conexion espera bloqueo_minutos para esa cuenta."""
+    fallos = cur.execute("""INSERT INTO intentos_acceso (usuario_id, red, fallos, en_la_hora) VALUES (%s, %s, 1, 1)
+                            ON CONFLICT (usuario_id, red) DO UPDATE SET fallos = intentos_acceso.fallos + 1,
+                                en_la_hora = CASE WHEN intentos_acceso.desde > now() - interval '1 hour' THEN intentos_acceso.en_la_hora + 1 ELSE 1 END,
+                                desde = CASE WHEN intentos_acceso.desde > now() - interval '1 hour' THEN intentos_acceso.desde ELSE now() END
+                            RETURNING fallos""", (usuario_id, red)).fetchone()["fallos"]
+    if fallos < C["intentos_max"]:
+        return False
+    cur.execute("UPDATE intentos_acceso SET fallos = 0, hasta = now() + make_interval(mins => %s) WHERE usuario_id = %s AND red = %s",
+                (C["bloqueo_minutos"], usuario_id, red))
+    return True
+
+
+def _frenada(cur, usuario_id, red):
+    """True si esta conexion tiene que esperar. Lo normal es que solo se frene quien falla. Si prueban claves de una cuenta desde muchas
+    conexiones a la vez, durante esa hora entran solo las conexiones desde las que esa cuenta ya habia entrado."""
+    fila = cur.execute("""SELECT coalesce(bool_or(red = %(red)s AND hasta > now()), false) AS esta,
+                                 coalesce(sum(en_la_hora) FILTER (WHERE desde > now() - interval '1 hour'), 0) AS en_total
+                          FROM intentos_acceso WHERE usuario_id = %(id)s""", {"id": usuario_id, "red": red}).fetchone()
+    if fila["esta"]:
+        return True
+    if fila["en_total"] < C["intentos_max"] * 10:
+        return False
+    return cur.execute("SELECT 1 FROM sesiones WHERE usuario_id = %s AND ip_huella = %s LIMIT 1", (usuario_id, red)).fetchone() is None
+
+
+def olvidar_intentos(con):
+    return con.execute("DELETE FROM intentos_acceso WHERE desde < now() - interval '1 day' AND (hasta IS NULL OR hasta < now())").rowcount
+
+
 def iniciar_sesion(con, usuario, clave, ip):
     """Devuelve (token, vence, fila) o (None, motivo, None). Siempre gasta el mismo tiempo, exista o no la cuenta."""
-    cur = con.cursor(row_factory=dict_row)
-    fila = cur.execute("SELECT id, usuario, nombre, rol, clave_hash, clave_version, activo, debe_cambiar_clave, intentos_fallidos, "
-                       "bloqueado_hasta FROM usuarios WHERE lower(usuario) = lower(%s)", (usuario,)).fetchone()
+    cur, red = con.cursor(row_factory=dict_row), huella(ip)
+    fila = cur.execute("SELECT id, usuario, nombre, rol, area, clave_hash, clave_version, activo, debe_cambiar_clave "
+                       "FROM usuarios WHERE lower(usuario) = lower(%s)", (usuario,)).fetchone()
     if fila is None:
         verificar_clave(clave, _HUELLA_FALSA)
         return None, "credenciales", None
-    if fila["bloqueado_hasta"] and fila["bloqueado_hasta"] > _ahora():
+    if _frenada(cur, fila["id"], red):
         verificar_clave(clave, _HUELLA_FALSA)
         return None, "bloqueada", None
     if not verificar_clave(clave, fila["clave_hash"]):
-        intentos = fila["intentos_fallidos"] + 1
-        bloqueo = _ahora() + timedelta(minutes=C["bloqueo_minutos"]) if intentos >= C["intentos_max"] else None
-        cur.execute("UPDATE usuarios SET intentos_fallidos = %s, bloqueado_hasta = %s WHERE id = %s",
-                    (0 if bloqueo else intentos, bloqueo, fila["id"]))
-        return None, ("bloqueada" if bloqueo else "credenciales"), None
+        return None, ("bloqueada" if _anotar_fallo(cur, fila["id"], red) else "credenciales"), None
     if not fila["activo"]:
         return None, "credenciales", None
-    cur.execute("UPDATE usuarios SET intentos_fallidos = 0, bloqueado_hasta = NULL, ultimo_acceso = now() WHERE id = %s", (fila["id"],))
+    cur.execute("DELETE FROM intentos_acceso WHERE usuario_id = %s AND red = %s", (fila["id"], red))
+    cur.execute("UPDATE usuarios SET ultimo_acceso = now() WHERE id = %s", (fila["id"],))
     token, vence = crear_token(con, fila, ip)
     return token, vence, fila
 
@@ -214,10 +245,10 @@ def usuario_de_token(con, token):
     if not datos:
         return None
     fila = con.cursor(row_factory=dict_row).execute(
-        """SELECT u.id, u.usuario, u.nombre, u.rol, u.debe_cambiar_clave, u.clave_version, s.jti
+        """SELECT u.id, u.usuario, u.nombre, u.rol, u.area, u.debe_cambiar_clave, u.clave_version, s.jti
            FROM sesiones s JOIN usuarios u ON u.id = s.usuario_id
            WHERE s.jti = %s AND NOT s.revocada AND s.vence_en > now() AND u.activo
-             AND s.ultima_actividad > now() - make_interval(mins => %s)""",
+             AND (u.rol = 'cuadrilla' OR s.ultima_actividad > now() - make_interval(mins => %s))""",
         (datos["jti"], C["inactividad_minutos"])).fetchone()
     if fila is None or str(fila["id"]) != datos["sub"] or fila["clave_version"] != datos["cv"] or fila["rol"] != datos["rol"]:
         return None
@@ -258,4 +289,4 @@ if __name__ == "__main__":
                 _, temporal = crear_usuario(conexion_cli, sys.argv[2], sys.argv[4] if len(sys.argv) > 4 else "", sys.argv[3])
         print("Cuenta lista. Clave temporal (se pide cambiarla al entrar):", temporal)
     else:
-        print('Uso: python -m backend.cuentas crear USUARIO visualizador|operador|administrador ["Nombre"]')
+        print('Uso: python -m backend.cuentas crear USUARIO visualizador|operador|cuadrilla|administrador ["Nombre"]')

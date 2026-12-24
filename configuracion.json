@@ -1,5 +1,5 @@
 {
-  "version_api": "6.8.0",
+  "version_api": "6.9.0",
   "categorias": [
     {
       "id": "bache",
@@ -101,8 +101,13 @@
     "fuera_de_area": "descartar"
   },
   "consentimiento": {
-    "version": "v5",
-    "cambios": "v5: uso por el Municipio para atender cada problema (ya no como estudio académico), referencia escrita y calle aproximada del lugar. v4: el consentimiento se da una vez al empezar (no en cada reporte) y se agregan la gravedad que indica la persona y cuánto tarda en reportar. v3: hasta 5 fotos y acceso del personal autorizado del municipio para atender el problema"
+    "version": "v6",
+    "anterior": "v5",
+    "desde_app": "6.9.0",
+    "responsable": "Equipo de Urbánica, proyecto de Prácticum de la Universidad Técnica Particular de Loja",
+    "servidores": "Estados Unidos y Canadá",
+    "nota": "El aviso de la app muestra estos datos. Si cambia el responsable, el lugar de los servidores o para qué se usan los datos, hay que subir la versión: la app vuelve a pedir el consentimiento. desde_app es la primera app que trae este texto: lo que llega de una más vieja se anota con la versión anterior, que es la que esa persona leyó.",
+    "cambios": "v6: responsable de los datos, plazo, países de los servidores, derechos y huella de la conexión contra reportes falsos. v5: uso por el Municipio para atender cada problema (ya no como estudio académico), referencia escrita y calle aproximada del lugar. v4: el consentimiento se da una vez al empezar (no en cada reporte) y se agregan la gravedad que indica la persona y cuánto tarda en reportar. v3: hasta 5 fotos y acceso del personal autorizado del municipio para atender el problema"
   },
   "limites": {
     "reportes_por_minuto_por_ip": 60,
@@ -114,6 +119,7 @@
     "logins_por_minuto_por_ip": 10,
     "reportes_por_minuto_por_participante": 10,
     "consultas_por_minuto_por_ip": 120,
+    "celulares_nuevos_por_hora_por_ip": 100,
     "nota": "Los limites por IP se pensaron para redes donde muchas personas comparten una sola IP (Wi-Fi de la universidad, datos moviles con CGNAT): por eso son amplios y, ademas, cada codigo de participante tiene su propio limite."
   },
   "capacidad": {
@@ -130,7 +136,7 @@
       },
       {
         "id": "en_atencion",
-        "nombre": "En atención"
+        "nombre": "En camino"
       },
       {
         "id": "resuelto",
@@ -164,6 +170,7 @@
   },
   "cuentas": {
     "sesion_horas": 8,
+    "sesion_horas_cuadrilla": 14,
     "inactividad_minutos": 120,
     "intentos_max": 5,
     "bloqueo_minutos": 15,
@@ -221,9 +228,53 @@
     "subir_a_alta": true
   },
   "metas": {
-    "dias_para_resolver": 15,
     "porcentaje_resueltos": 80,
-    "nota": "Metas de atención que el Municipio se propone. Se cambian en Sistema → Ajustes y se usan solo en el Resumen: no cambian ningún reporte."
+    "nota": "Meta de atención que el Municipio se propone. Se cambia en Sistema → Ajustes y se usa solo en el Resumen: no cambia ningún reporte."
+  },
+  "plazos": {
+    "agua": 3,
+    "transito": 2,
+    "basura": 4,
+    "luminaria_danada": 7,
+    "bache": 15,
+    "veredas": 30,
+    "otro": 15
+  },
+  "nota_plazos": "Días que tiene el Municipio para resolver cada tipo de problema, contados desde que llegó. La Bandeja avisa antes de que venzan y el Resumen cuenta cuántos se resolvieron a tiempo.",
+  "avisos": {
+    "dias_antes": 2,
+    "vencido_sube_alta": true,
+    "sin_tocar_dias": 5,
+    "juntos_minimo": 10,
+    "juntos_horas": 2
+  },
+  "cuadrillas": {
+    "activo": true,
+    "lugares_por_dia": 8,
+    "sin_novedades_dias": 3,
+    "foto_al_terminar": "pedir",
+    "quien_cierra": "operador",
+    "pedidos_primero": 10
+  },
+  "gente": {
+    "decir_tiempo": true,
+    "minimo_resueltos": 10,
+    "reabrir_personas": 2,
+    "reabrir_dias": 15
+  },
+  "confianza": {
+    "vecinos_aceptan": 3,
+    "descartes_para_revisar": 4,
+    "descartes_dias": 30,
+    "por_red": 3,
+    "nuevos_por_red": 10,
+    "nuevos_minutos": 60,
+    "red_dias": 30,
+    "foto_obligatoria": false,
+    "foto_tipos": [
+      "bache",
+      "basura"
+    ]
   },
   "equipo": {
     "visualizador_ajusta_calidad": true,
@@ -231,6 +282,11 @@
     "visualizador_exporta": true,
     "visualizador_decide_calidad": true,
     "operador_decide_calidad": false
+  },
+  "app": {
+    "instalador_minimo": "6.9.0",
+    "instalador": "https://github.com/Abrahamx02/Practicum2.1-PlataformaCrowdsensing-/releases/download/v{version}-beta/Urbanica-android.apk",
+    "nota": "La app instalada baja sola los archivos de cada versión nueva. instalador_minimo es la app más vieja que puede recibirlos: solo se sube cuando cambia algo que va dentro del instalador (un permiso, un complemento de Capacitor). A quien tenga una anterior se le ofrece el instalador nuevo."
   },
   "municipio": {
     "aviso": "",

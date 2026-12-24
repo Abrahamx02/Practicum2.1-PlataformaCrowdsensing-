@@ -90,6 +90,7 @@ export async function enviarPendientes(enviar) {
       descartados++;
     }
   }
-  await guardar(quedan);
+  // lo que se agregó mientras se enviaban los demás (un reporte nuevo sin señal) también se queda
+  await guardar([...quedan, ...leerPendientes().slice(pendientes.length)]);
   return { enviados, descartados, quedan: quedan.length };
 }

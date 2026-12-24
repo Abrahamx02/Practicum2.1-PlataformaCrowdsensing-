@@ -66,8 +66,8 @@ services:
     depends_on:
       - servidor
 
-  # respaldo diario de la base en ./respaldos (se guardan los ultimos DIAS_RESPALDO dias). Copiar esa carpeta fuera del
-  # servidor (otra unidad o el sistema de respaldos del Municipio) es parte del procedimiento.
+  # respaldo diario de la base (se guardan los ultimos DIAS_RESPALDO dias). CARPETA_RESPALDOS debe apuntar a otro disco o a una
+  # carpeta de red cifrada: un respaldo en el mismo equipo no sirve si el equipo se pierde.
   respaldo:
     image: postgis/postgis:17-3.5
     restart: unless-stopped
@@ -75,7 +75,7 @@ services:
       PGPASSWORD: ${DB_CLAVE}
       DIAS_RESPALDO: ${DIAS_RESPALDO:-14}
     volumes:
-      - ./respaldos:/respaldos
+      - ${CARPETA_RESPALDOS:-./respaldos}:/respaldos
     entrypoint: ["sh", "-c", "while true; do pg_dump -h db -U mcs -d mcs --no-owner --no-acl -Fc -f /respaldos/mcs_$$(date +%Y%m%d_%H%M).dump && find /respaldos -name 'mcs_*.dump' -mtime +$${DIAS_RESPALDO} -delete; sleep 86400; done"]
     depends_on:
       db:

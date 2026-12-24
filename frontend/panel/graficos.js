@@ -1,6 +1,6 @@
 // Gráficos del panel: HTML, CSS y SVG sin librerías (la CSP no permite scripts ni estilos en línea).
 // Reglas que siguen todos:
-//   - cada color significa siempre lo mismo: amarillo recibido, azul en atención, verde resuelto, gris no procede; y para cantidades,
+//   - cada color significa siempre lo mismo: amarillo recibido, azul en camino, verde resuelto, gris no procede; y para cantidades,
 //     una sola escala de claro a oscuro. Ningún color se usa solo: al lado va el nombre o el número;
 //   - se elige la forma por la pregunta: comparar (barras), partes de un total (una barra partida), tiempo (líneas), días y horas
 //     (cuadrícula), lugar (mapa);
@@ -12,7 +12,7 @@ const SVG = "http://www.w3.org/2000/svg";
 const svg = (etiqueta, atributos = {}, ...hijos) => { const e = document.createElementNS(SVG, etiqueta); for (const [k, v] of Object.entries(atributos)) e.setAttribute(k, v); e.append(...hijos); return e; };
 const fechaCorta = (iso) => new Date(iso + "T12:00:00Z").toLocaleDateString("es-EC", { timeZone: "UTC", day: "numeric", month: "short" }).replace(".", "");
 export const porcentaje = (n, total) => (total ? Math.round(100 * n / total) : 0) + " %";
-export const ESTADOS = [["nuevo", "Recibido"], ["en_atencion", "En atención"], ["resuelto", "Resuelto"], ["no_procede", "No procede"]];
+export const ESTADOS = [["nuevo", "Recibido"], ["en_atencion", "En camino"], ["resuelto", "Resuelto"], ["no_procede", "No procede"]];
 
 // ---------- el globo con el dato exacto ----------
 let globo = null;
@@ -71,7 +71,7 @@ export function barraPartida(partes, etiqueta) {
 }
 
 // Filas comparables, cada una partida por estado de atención. filas: [{ nombre, icono?, clase?, total, nuevo, en_atencion, resuelto, no_procede, atrasados, alTocar? }]
-export function filasPorEstado(filas, { plazo = 0 } = {}) {
+export function filasPorEstado(filas) {
   const visibles = filas.filter((f) => f.total);
   if (!visibles.length) return vacio();
   const maximo = Math.max(...visibles.map((f) => f.total));
@@ -83,7 +83,7 @@ export function filasPorEstado(filas, { plazo = 0 } = {}) {
     const fila = el(f.alTocar ? "button" : "div", { class: "fila-estado", ...(f.alTocar ? { type: "button", onclick: f.alTocar, "aria-label": f.nombre + ": " + f.total + ". Ver solo esto" } : {}) },
       f.icono ? el("span", { class: "ico-cat " + (f.clase || "") }, icono(f.icono)) : null,
       el("span", { class: "fila-estado-nombre", text: f.nombre }), el("span", { class: "fila-estado-valor", text: num(f.total) }), el("div", { class: "fila-estado-pista" }, barra),
-      f.atrasados ? el("span", { class: "fila-estado-nota" }, icono("alerta"), num(f.atrasados) + (f.atrasados === 1 ? " lleva" : " llevan") + " más de " + plazo + " días") : null);
+      f.atrasados ? el("span", { class: "fila-estado-nota" }, icono("alerta"), num(f.atrasados) + (f.plazo ? " fuera del plazo de " + (f.plazo === 1 ? "1 día" : f.plazo + " días") : " fuera de plazo")) : null);
     conGlobo(fila, () => [f.nombre, ESTADOS.filter(([k]) => f[k]).map(([k, t]) => [num(f[k]), t.toLowerCase(), "e-" + k])]);
     caja.append(fila);
   }

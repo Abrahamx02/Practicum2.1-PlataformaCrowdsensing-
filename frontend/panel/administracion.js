@@ -2,7 +2,7 @@
 // (importar, recalcular, datos antiguos y respaldo). A proposito no tiene tablero ni mapa de datos.
 import { api, bajar, enviarJson, estado, recargarZonas } from "./datos.js";
 import { crearMapa } from "./mapa.js";
-import { $, NOMBRE_ROL, aviso, bytes, conCarga, confirmar, cuantos, el, encabezado, fechaCorta, fechaLarga, hace, icono, minutosLegibles, num, porciento, tarjeta, selectorArchivo } from "./ui.js";
+import { $, NOMBRE_ROL, aviso, bytes, conCarga, confirmar, cuantos, el, encabezado, fechaCorta, fechaLarga, hace, icono, minutosLegibles, num, pedirClave, porciento, preguntar, tarjeta, selectorArchivo } from "./ui.js";
 
 const error = (caja, e) => caja.replaceChildren(el("div", { class: "alerta error" }, icono("alerta"), el("p", { text: e.message })));
 const esqueleto = (caja) => caja.replaceChildren(el("div", { class: "esqueleto" }), el("div", { class: "esqueleto" }));
@@ -23,11 +23,19 @@ function mostrarClaveTemporal(usuario, clave) {
 // ---------- cuentas ----------
 // Qué hace cada rol, dicho para quien lo va a asignar
 const ROLES = {
-  operador: ["bandeja", "Atiende los problemas: los ve en la bandeja y en el mapa, llega al lugar, cambia su estado y quita fotos con caras o placas."],
-  visualizador: ["tablero", "Mira los datos: resumen, mapa y calidad. Revisa los reportes dudosos y descarga la información. No cambia el estado de ningún problema."],
-  administrador: ["escudo", "Cuida la plataforma: cuentas, parroquias, participantes, ajustes y respaldos. No ve los reportes ni el mapa de datos."],
+  operador: ["bandeja", "Recibe los problemas en la Bandeja, decide quién va a cada lugar, confirma cómo quedó y cierra el caso."],
+  cuadrilla: ["gente", "Va a los lugares que le asignen: ve su ruta en el celular, toma la foto y avisa si terminó. No ve la Bandeja ni nada de quien reportó."],
+  visualizador: ["tablero", "Mira los datos: resumen, mapa y calidad. Revisa los reportes dudosos y puede pedir que un caso vaya primero."],
+  administrador: ["escudo", "Cuida la plataforma: cuentas, parroquias, participantes, ajustes y respaldos. No ve los reportes en el panel; solo salen en el respaldo, que pide su clave y queda en la auditoría."],
 };
 const iconoDeRol = (rol) => (ROLES[rol] || ["usuarios"])[0];
+// las áreas son las de «quién lo atiende» de cada tipo (Ajustes): con eso se sugiere la cuadrilla que le toca
+function selectorDeArea(valor = "", alCambiar = () => {}) {
+  const areas = [...new Set([...(estado.config.categorias || []).map((c) => c.atiende).filter(Boolean), valor].filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
+  const s = el("select", { "aria-label": "Área", onchange: () => alCambiar(s.value) }, el("option", { value: "", text: "De todo" }), ...areas.map((a) => el("option", { value: a, text: a })));
+  s.value = valor;
+  return s;
+}
 
 function crearCuenta(alTerminar) {
   const usuario = el("input", { type: "text", id: "cuenta-usuario", placeholder: "maria.perez", autocomplete: "off", "aria-label": "Usuario", pattern: "[A-Za-z0-9._\\-]{3,40}", maxlength: "40", autocapitalize: "none", spellcheck: "false",
@@ -35,23 +43,27 @@ function crearCuenta(alTerminar) {
   const nombre = el("input", { type: "text", id: "cuenta-nombre", placeholder: "María Pérez", autocomplete: "off", "aria-label": "Nombre" });
   const roles = el("fieldset", { class: "roles" }, el("legend", { text: "Qué va a hacer" }), ...Object.entries(ROLES).map(([clave, [dibujo, texto]], i) =>
     el("label", { class: "rol" }, el("input", { type: "radio", name: "rol-nuevo", value: clave, checked: i === 0 }), el("span", { class: "rol-caja" }, icono(dibujo), el("strong", { text: NOMBRE_ROL[clave] }), el("small", { text: texto })))));
+  const area = selectorDeArea(), campoArea = el("label", { class: "form-cuenta-area", hidden: true }, el("span", {}, "Área ", el("small", { text: "para sugerirla cuando le toque" })), area);
+  roles.addEventListener("change", () => { const c = roles.querySelector("input:checked").value === "cuadrilla"; campoArea.hidden = !c; nombre.placeholder = c ? "Cuadrilla 2" : "María Pérez"; usuario.placeholder = c ? "cuadrilla2" : "maria.perez"; });
   const fallo = el("div", { class: "alerta error", role: "alert", hidden: true }, icono("alerta"), el("p"));
   const crear = el("button", { type: "submit", class: "boton boton-primario", text: "Crear cuenta" });
   const formulario = el("form", { class: "form-cuenta", onsubmit: (e) => { e.preventDefault(); fallo.hidden = true; conCarga(crear, async () => {
     try {
-      const r = await enviarJson("/usuarios", "POST", { usuario: usuario.value.trim(), nombre: nombre.value.trim(), rol: roles.querySelector("input:checked").value });
+      const r = await enviarJson("/usuarios", "POST", { usuario: usuario.value.trim(), nombre: nombre.value.trim(), rol: roles.querySelector("input:checked").value, area: area.value });
       ventana.close();
       mostrarClaveTemporal(r.cuenta.usuario, r.clave_temporal);
       alTerminar();
     } catch (err) { fallo.hidden = false; fallo.lastChild.textContent = err.message; }
   }); } },
-  el("div", { class: "form-cuenta-campos" }, el("label", { for: "cuenta-usuario" }, el("span", { text: "Usuario" }), usuario), el("label", { for: "cuenta-nombre" }, el("span", {}, "Nombre ", el("small", { text: "(opcional)" })), nombre)), roles, fallo,
+  el("div", { class: "form-cuenta-campos" }, el("label", { for: "cuenta-usuario" }, el("span", { text: "Usuario" }), usuario), el("label", { for: "cuenta-nombre" }, el("span", {}, "Nombre ", el("small", { text: "(opcional)" })), nombre)), roles, campoArea, fallo,
   el("div", { class: "form-cuenta-pie" }, el("p", { class: "paso-ayuda", text: "Al crearla verás una clave temporal una sola vez. La persona pone la suya al entrar." }), crear));
   const ventana = el("dialog", { class: "dialogo dialogo-cuenta", "aria-label": "Crear una cuenta" }, el("div", { class: "dialogo-caja" }, el("h2", { text: "Crear una cuenta" }), formulario));
   ventana.addEventListener("close", () => ventana.remove(), { once: true });
   document.body.append(ventana);
   ventana.showModal();
 }
+
+const devueltos = (r) => (r.lugares_devueltos ? " " + cuantos(r.lugares_devueltos, "lugar volvió", "lugares volvieron") + " a la Bandeja." : "");
 
 export async function pintarCuentas() {
   const raiz = $("vista-cuentas"), lista = el("div", { class: "lista lista-cuentas" });
@@ -64,27 +76,28 @@ export async function pintarCuentas() {
       lista.replaceChildren(...cuentas.map((c) => {
         const yo = c.usuario === estado.perfil.usuario;
         const cambiarRol = el("select", { "aria-label": "Rol de " + c.usuario, disabled: yo, onchange: async (e) => {
-          try { await enviarJson("/usuarios/" + c.id, "PATCH", { rol: e.target.value }); aviso("Rol cambiado. Sus sesiones abiertas se cerraron."); dibujar(); }
+          if (c.rol === "cuadrilla" && !await confirmar({ titulo: "¿Quitarle el rol de cuadrilla a " + (c.nombre || c.usuario) + "?", texto: "Los lugares que tenga pendientes vuelven a la Bandeja.", boton: "Cambiar rol" })) { e.target.value = c.rol; return; }
+          try { const r = await enviarJson("/usuarios/" + c.id, "PATCH", { rol: cambiarRol.value }); aviso("Rol cambiado. Sus sesiones abiertas se cerraron." + devueltos(r)); dibujar(); }
           catch (err) { aviso(err.message, "error"); dibujar(); }
         } }, ...Object.entries(NOMBRE_ROL).map(([k, t]) => el("option", { value: k, text: t })));
         cambiarRol.value = c.rol;
-        const bloqueada = c.bloqueado_hasta && new Date(c.bloqueado_hasta) > new Date();
         return el("div", { class: "fila-cuenta-equipo" + (c.activo ? "" : " inactiva") },
           el("span", { class: "ico-cat c-otro" }, icono(iconoDeRol(c.rol))),
           el("span", { class: "fila-texto" }, el("strong", { text: c.usuario + (c.nombre ? ", " + c.nombre : "") + (yo ? " (tú)" : "") }),
-            el("small", { text: (c.activo ? "" : "Desactivada, ") + (bloqueada ? "Bloqueada por intentos, " : "") + (c.debe_cambiar_clave ? "Con clave temporal, " : "") +
+            el("small", { text: (c.activo ? "" : "Desactivada, ") + (c.conexiones_frenadas ? "Alguien falló la clave varias veces, " : "") + (c.debe_cambiar_clave ? "Con clave temporal, " : "") +
               (c.ultimo_acceso ? "entró " + hace(c.ultimo_acceso) : "nunca entró") })),
-          cambiarRol,
+          el("span", { class: "cuenta-rol" }, cambiarRol, c.rol === "cuadrilla" ? selectorDeArea(c.area || "", async (area) => { try { await enviarJson("/usuarios/" + c.id, "PATCH", { area }); aviso("Área cambiada."); } catch (err) { aviso(err.message, "error"); dibujar(); } }) : null),
           el("div", { class: "acciones-cuenta" },
             el("button", { type: "button", class: "boton boton-texto boton-chico", text: "Nueva clave", disabled: yo, onclick: async () => {
               if (!await confirmar({ titulo: "¿Nueva clave temporal para " + c.usuario + "?", texto: "Su clave actual deja de servir y se cierran sus sesiones.", boton: "Generar" })) return;
               try { const r = await api("/usuarios/" + c.id + "/restablecer", { method: "POST" }); mostrarClaveTemporal(c.usuario, r.clave_temporal); dibujar(); } catch (err) { aviso(err.message, "error"); }
             } }),
             el("button", { type: "button", class: "boton boton-texto boton-chico", text: c.activo ? "Desactivar" : "Activar", disabled: yo, onclick: async () => {
-              try { await enviarJson("/usuarios/" + c.id, "PATCH", { activo: !c.activo }); aviso(c.activo ? "Cuenta desactivada." : "Cuenta activada."); dibujar(); } catch (err) { aviso(err.message, "error"); }
+              if (c.activo && !await confirmar({ titulo: "¿Desactivar la cuenta " + c.usuario + "?", texto: "No podrá entrar hasta que la actives otra vez." + (c.rol === "cuadrilla" ? " Los lugares que tenga pendientes vuelven a la Bandeja." : ""), boton: "Desactivar" })) return;
+              try { const r = await enviarJson("/usuarios/" + c.id, "PATCH", { activo: !c.activo }); aviso((c.activo ? "Cuenta desactivada." : "Cuenta activada.") + devueltos(r)); dibujar(); } catch (err) { aviso(err.message, "error"); }
             } }),
             el("button", { type: "button", class: "boton boton-texto boton-chico texto-peligro", text: "Borrar", disabled: yo, onclick: async () => {
-              if (!await confirmar({ titulo: "¿Borrar la cuenta " + c.usuario + "?", texto: "Lo que hizo queda en la auditoría y el historial como «cuenta borrada».", boton: "Borrar", peligro: true })) return;
+              if (!await confirmar({ titulo: "¿Borrar la cuenta " + c.usuario + "?", texto: "Lo que hizo queda en la auditoría y el historial como «cuenta borrada»." + (c.rol === "cuadrilla" ? " Los lugares que tenga pendientes vuelven a la Bandeja." : ""), boton: "Borrar", peligro: true })) return;
               try { await api("/usuarios/" + c.id, { method: "DELETE" }); aviso("Cuenta borrada."); dibujar(); } catch (err) { aviso(err.message, "error"); }
             } })));
       }));
@@ -119,9 +132,9 @@ export async function pintarZonas() {
   lista.replaceChildren(...estado.zonas.map((z) => el("div", { class: "fila-reporte fila-zona", style: "cursor:default" },
     el("span", { class: "fila-texto" }, el("strong", { text: z.nombre }), el("small", { text: num(z.reportes) + (z.reportes === 1 ? " reporte, " : " reportes, ") + z.km2.toString().replace(".", ",") + " km²" })),
     el("button", { type: "button", class: "boton boton-texto boton-chico", text: "Renombrar", onclick: async () => {
-      const nuevo = window.prompt("Nuevo nombre para «" + z.nombre + "»", z.nombre);
-      if (!nuevo || nuevo.trim() === z.nombre) return;
-      try { await enviarJson("/zonas/" + z.id, "PUT", { nombre: nuevo.trim(), geometria: z.geometria }); await recargarZonas(); pintarZonas(); } catch (e) { aviso(e.message, "error"); }
+      const nuevo = await preguntar({ titulo: "Nuevo nombre para «" + z.nombre + "»", valor: z.nombre });
+      if (!nuevo || nuevo === z.nombre) return;
+      try { await enviarJson("/zonas/" + z.id, "PUT", { nombre: nuevo, geometria: z.geometria }); await recargarZonas(); pintarZonas(); } catch (e) { aviso(e.message, "error"); }
     } }),
     el("button", { type: "button", class: "boton boton-texto boton-chico texto-peligro", text: "Borrar", onclick: async () => {
       const texto = z.reportes ? "Tiene " + cuantos(z.reportes, "reporte", "reportes") + ": no se borran, pero quedan sin parroquia si ninguna otra zona los cubre. Los reportes nuevos de ese lugar quedarán fuera del área que atiende el Municipio."
@@ -160,7 +173,9 @@ const ACCIONES = { ingreso: "Entró", ingreso_fallido: "Intento de entrada falli
   importar_zonas: "Subió zonas", importar: "Importó reportes (CSV)", recalcular_calidad: "Recalculó la calidad", decidir_calidad: "Decidió la calidad de un reporte",
   atender_incidencia: "Cambió el estado de una incidencia", quitar_foto: "Quitó una foto", retirar_participante: "Retiró a un participante", retiro_voluntario: "Un participante se retiró solo",
   exportar: "Descargó datos", archivar: "Archivó datos antiguos", purgar: "Borró datos antiguos", respaldo: "Descargó un respaldo",
-  ajustes_cambiados: "Cambió ajustes", ajustes_restablecidos: "Restableció ajustes", completar_direcciones: "Completó direcciones" };
+  ajustes_cambiados: "Cambió ajustes", ajustes_restablecidos: "Restableció ajustes", completar_direcciones: "Completó direcciones",
+  asignar: "Asignó lugares", falta_algo: "Devolvió un trabajo a la cuadrilla", trabajo_terminado: "Marcó un lugar como terminado", no_se_pudo: "Marcó que no se pudo", deshacer: "Deshizo un cambio",
+  poner_primero: "Puso un caso primero", quitar_primero: "Quitó un caso de los primeros", opinar_arreglo: "Un participante dijo cómo quedó" };
 let seccion = "ajustes";
 
 export function pintarSistema() {
@@ -179,10 +194,11 @@ export function pintarSistema() {
 
 // ---------- ajustes: los umbrales que el administrador mueve sin tocar configuracion.json ----------
 let pendientes = {};
-const gruposAbiertos = new Set();
+const gruposAbiertos = new Set(["Plazo para cada tipo"]);
 const sinGuardar = () => Object.keys(pendientes).length > 0;
-const NOMBRE_OPCION = { recordar: "Recordar", exigir: "Exigir", descartar: "Descartar", revisar: "Revisar", voyager: "Voyager (con color)", positron: "Positron (gris)" };
+const NOMBRE_OPCION = { recordar: "Recordar", exigir: "Exigir", descartar: "Descartar", revisar: "Revisar", voyager: "Voyager (con color)", positron: "Positron (gris)", pedir: "Pedir", operador: "El operador", cuadrilla: "La cuadrilla" };
 const TODO_EL_TIEMPO = "Todo el tiempo";
+const UNA = { días: "día", lugares: "lugar", casos: "caso", personas: "persona", vecinos: "vecino", descartes: "descarte", reportes: "reporte", avisos: "aviso", horas: "hora", fotos: "foto", meses: "mes", puntos: "punto", intentos: "intento", consultas: "consulta", caracteres: "carácter" };
 const legible = (a, v) => typeof v === "boolean" ? (v ? "Sí" : "No") : v === 0 && (a.cero || a.tipo === "opcion") ? (a.cero || TODO_EL_TIEMPO)
   : typeof v === "number" ? (a.unidad === "min" ? minutosLegibles(v) : v.toLocaleString("es-EC") + (a.unidad ? " " + a.unidad : "")) : a.tipo === "texto" ? (v ? "«" + v + "»" : "vacío") : (NOMBRE_OPCION[v] || v);
 window.addEventListener("beforeunload", (e) => { if (sinGuardar()) e.preventDefault(); });
@@ -202,7 +218,24 @@ async function ajustesSistema(caja) {
     if (valido) invalidos.delete(a.clave); else invalidos.add(a.clave);
     if (valido && valor === a.valor) delete pendientes[a.clave]; else if (valido) pendientes[a.clave] = valor;
     if (a.grupo === "Peso de cada dimensión") revisarPesos();
+    if (a.clave.startsWith("plazos.")) medirEfecto();
     pintarBarra();
+  }
+  // lo que pasaría con los plazos que se están moviendo, antes de guardar
+  const efecto = el("p", { class: "efecto", role: "status" }, icono("info"), el("span"));
+  let relojEfecto = 0, pedidoEfecto = 0;
+  function medirEfecto() {
+    clearTimeout(relojEfecto);
+    relojEfecto = setTimeout(async () => {
+      const mio = ++pedidoEfecto, cambios = Object.fromEntries(Object.entries(pendientes).filter(([k]) => k.startsWith("plazos.")));
+      try {
+        const r = await enviarJson("/ajustes/efecto", "POST", cambios);
+        if (mio !== pedidoEfecto) return;
+        const cambia = Object.keys(cambios).length > 0;
+        efecto.lastChild.replaceChildren(cambia ? "Con estos plazos, hoy habría " : "Con estos plazos, hoy hay ", el("strong", { text: num(r.con_cambios) + " fuera de plazo" }), cambia ? ". Ahora hay " + num(r.ahora) + "." : ".");
+        efecto.hidden = false;
+      } catch (e) { efecto.hidden = true; }
+    }, 250);
   }
   let pesosBien = true;
   function revisarPesos() {
@@ -256,6 +289,25 @@ async function ajustesSistema(caja) {
     });
   }
 
+  // − 3 días +: un toque mueve uno; dejarlo apretado corre más rápido. El número también se escribe.
+  function conPasos(a, entrada) {
+    const rango = a.maximo - a.minimo, paso = rango > 2000 ? 60 : rango > 400 ? 10 : 1;
+    let reloj = 0;
+    const mover = (n) => {
+      if (entrada.disabled) return;
+      const v = Number(entrada.value) || a.minimo, base = paso === 1 ? v + n : (n > 0 ? Math.floor(v / paso) * paso + paso : Math.ceil(v / paso) * paso - paso);
+      entrada.value = Math.max(a.minimo, Math.min(a.maximo, base));
+      entrada.dispatchEvent(new Event("input"));
+    };
+    const boton = (n, dibujo, texto) => el("button", { type: "button", class: "paso-n", "aria-label": texto + ": " + a.nombre, onclick: (e) => { if (e.detail === 0 || !e.currentTarget.dataset.corrio) mover(n); delete e.currentTarget.dataset.corrio; },
+      onpointerdown: (e) => { const b = e.currentTarget; if (e.button > 0) return; delete b.dataset.corrio; clearTimeout(reloj); const correr = (espera) => { reloj = setTimeout(() => { b.dataset.corrio = "1"; mover(n); correr(70); }, espera); }; correr(450); },
+      onpointerup: () => clearTimeout(reloj), onpointerleave: () => clearTimeout(reloj), onpointercancel: () => clearTimeout(reloj), oncontextmenu: (e) => e.preventDefault() }, icono(dibujo));
+    const unidad = el("span", { class: "unidad" }), decir = () => { unidad.textContent = a.unidad === "min" ? "min" : Number(entrada.value) === 1 ? UNA[a.unidad] || a.unidad : a.unidad; entrada.style.width = Math.max(2, String(entrada.value).length) + ".6ch"; };
+    entrada.addEventListener("input", decir);
+    decir();
+    return el("span", { class: "campo-pasos" }, boton(-1, "menos", "Bajar"), el("label", { class: "campo-valor" }, entrada, unidad), boton(1, "mas", "Subir"));
+  }
+
   function control(a) {
     const nombre = "ajuste-" + a.clave.replace(/\./g, "-");
     if (a.tipo === "si_no") {
@@ -287,17 +339,17 @@ async function ajustesSistema(caja) {
       entrada.setAttribute("aria-invalid", String(!valido));
       anotar(a, valido ? v : a.valor, valido);
     });
-    const campo = el("span", { class: "campo-numero" }, entrada, a.unidad ? el("span", { class: "unidad", text: a.unidad }) : null);
+    const campo = a.tipo === "entero" ? conPasos(a, entrada) : el("span", { class: "campo-numero" }, entrada, a.unidad ? el("span", { class: "unidad", text: a.unidad }) : null);
     if (!a.cero) return campo;
     // «Siempre», «Todos»… en lugar de un número: una casilla lo dice con palabras (en la base se guarda como 0)
     const siempre = el("input", { type: "checkbox", onchange: () => {
       const numero = a.valor || a.por_defecto || a.minimo;
-      entrada.disabled = siempre.checked;
+      entrada.disabled = siempre.checked; campo.classList.toggle("apagado", siempre.checked);
       entrada.classList.remove("campo-error"); entrada.setAttribute("aria-invalid", "false");
       entrada.value = siempre.checked ? "" : numero;
       anotar(a, siempre.checked ? 0 : numero);
     } });
-    siempre.checked = entrada.disabled = valorDe(a) === 0;
+    siempre.checked = entrada.disabled = valorDe(a) === 0; campo.classList.toggle("apagado", siempre.checked);
     return el("span", { class: "campo-con-siempre" }, campo, el("label", { class: "casilla" }, siempre, a.cero));
   }
 
@@ -308,7 +360,8 @@ async function ajustesSistema(caja) {
       el("span", { class: "rango", text: a.tipo === "entero" || a.tipo === "decimal" ? "Entre " + a.minimo.toLocaleString("es-EC") + " y " + a.maximo.toLocaleString("es-EC") + (a.cero ? ", o «" + a.cero + "»" : "") + ". " : "" }));
     const marca = a.cambiado ? el("p", { class: "ajuste-cambiado" }, el("span", { text: "Cambiado. Por defecto: " + legible(a, a.por_defecto) + "." }),
       (() => { const b = el("button", { type: "button", class: "boton-enlace", text: "Volver al valor por defecto", onclick: () => restablecer([a.clave], b) }); return b; })()) : null;
-    return el("div", { class: "ajuste" + (a.cambiado ? " es-cambiado" : "") }, el("div", { class: "ajuste-texto" }, etiqueta, pie, marca), el("div", { class: "ajuste-control" }, control(a)));
+    const tipo = a.clave.startsWith("plazos.") ? a.clave.slice(7) : "";
+    return el("div", { class: "ajuste" + (a.cambiado ? " es-cambiado" : "") + (tipo ? " con-dibujo" : "") }, tipo ? icono(tipo) : null, el("div", { class: "ajuste-texto" }, etiqueta, pie, marca), el("div", { class: "ajuste-control" }, control(a)));
   }
 
   function dibujar() {
@@ -333,12 +386,12 @@ async function ajustesSistema(caja) {
           const d = el("details", { class: "grupo-ajustes", open: gruposAbiertos.has(g.nombre) || null, ontoggle: () => (d.open ? gruposAbiertos.add(g.nombre) : gruposAbiertos.delete(g.nombre)) },
             el("summary", {}, el("span", { text: g.nombre }), el("small", { text: cuantos(g.items.length, "ajuste", "ajustes") + (n ? ", " + n + " cambiado" + (n > 1 ? "s" : "") : "") })),
             g.nombre === "Peso de cada dimensión" ? sumaPesos : null,
-            ...g.items.map(fila));
+            ...g.items.map(fila), g.items.some((a) => a.clave.startsWith("plazos.")) ? efecto : null);
           return d;
         }),
         cambiados.length ? el("div", { class: "centrado ajustes-volver" }, todo) : null),
       barra);
-    revisarPesos(); pintarBarra();
+    revisarPesos(); pintarBarra(); medirEfecto();
   }
   dibujar();
 }
@@ -361,7 +414,7 @@ async function servidor(caja) {
       } catch (e) { aviso(e.message, "error"); }
     }) }, icono("refrescar"), "Probar el mapa ahora");
     caja.replaceChildren(el("div", { class: "rejilla dos" },
-      tarjeta("Estado del servidor", el("table", { class: "tabla-simple" }, el("tbody", {}, fila("Versión", "v" + s.version), fila("Área atendida", s.area), fila("Rutas («Cómo llegar»)", s.rutas),
+      tarjeta("Estado del servidor", el("table", { class: "tabla-simple" }, el("tbody", {}, fila("Versión", "v" + s.version), fila("Área atendida", s.area), fila("Rutas («Cómo llegar»)", s.rutas), fila("Clima en la entrada", s.clima),
         fila("Base de datos", "PostgreSQL " + s.postgresql + " con PostGIS " + s.postgis), fila("Migraciones aplicadas", String(s.migraciones)),
         fila("Entorno", s.entorno + ", Python " + s.python), fila("Caché y límites", s.cache === "Redis" ? "Redis (compartido entre servidores)" : "Memoria de este servidor"),
         fila("Fotos guardadas en", s.almacen_fotos), fila("Hora del servidor", fechaLarga(s.hora_servidor)),
@@ -436,7 +489,9 @@ export async function pintarDatos() {
     try { const r = await api("/calidad/recalcular", { method: "POST" }, 300000); aviso("Listo: se volvió a calcular " + cuantos(r.calculados, "reporte", "reportes") + "."); } catch (e) { aviso(e.message, "error"); }
   }) }, icono("refrescar"), "Recalcular la calidad");
   const respaldo = el("button", { type: "button", class: "boton boton-primario", onclick: () => conCarga(respaldo, async () => {
-    try { const sha = await bajar("/respaldo.zip", "respaldo.zip"); aviso("Respaldo descargado. Huella: " + (sha || "").slice(0, 12) + "…"); } catch (e) { aviso(e.message, "error"); }
+    const clave = await pedirClave({ titulo: "Descargar todos los datos", texto: "El archivo trae cada reporte con su ubicación y sus fotos. Queda anotado en la auditoría quién lo descargó.", boton: "Descargar" });
+    if (!clave) return;
+    try { const sha = await bajar("/respaldo.zip", "respaldo.zip", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clave }) }); aviso("Respaldo descargado. Huella: " + (sha || "").slice(0, 12) + "…"); } catch (e) { aviso(e.message, "error"); }
   }) }, icono("descargar"), "Descargar respaldo completo");
   const retencion = el("div");
   const direcciones = el("div");
@@ -480,9 +535,11 @@ async function pintarRetencion(caja) {
   const hace30 = new Date(Date.now() - 31 * 864e5).toISOString().slice(0, 10);
   const fecha = el("input", { type: "date", max: hace30, value: new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10), });
   const archivar = el("button", { type: "button", class: "boton boton-secundario", onclick: () => conCarga(archivar, async () => {
+    const clave = await pedirClave({ titulo: "Descargar los datos antiguos", texto: "El archivo trae cada reporte con su ubicación y sus fotos. Queda anotado en la auditoría quién lo descargó.", boton: "Descargar" });
+    if (!clave) return;
     try {
       const sha = await bajar("/retencion/archivo", "archivo.zip", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ antes_de: new Date(fecha.value + "T00:00:00").toISOString() }) });
+        body: JSON.stringify({ antes_de: new Date(fecha.value + "T00:00:00").toISOString(), clave }) });
       aviso("Archivo descargado (huella " + (sha || "").slice(0, 12) + "…). Guárdalo antes de borrar.");
       pintarRetencion(caja);
     } catch (e) { aviso(e.message, "error"); }

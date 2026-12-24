@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#eceff1">
+  <meta name="theme-color" content="#1a2229" data-fijo>
   <meta name="color-scheme" content="light dark">
   <meta name="description" content="Reporta problemas de la ciudad de Loja desde tu celular: baches, alumbrado, basura y más. Tu reporte llega al personal que lo atiende.">
   <title>Urbánica · Reporta lo que ves en Loja</title>
@@ -14,10 +14,11 @@
   <link rel="preload" href="/fuentes/overpass.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/estilo.css">
   <link rel="stylesheet" href="css/mapa.css">
+  <link rel="stylesheet" href="css/ciudadano.css">
   <script src="js/tema.js"></script>
   <script type="module" src="js/main.js"></script>
 </head>
-<body>
+<body class="app-ciudad">
   <header class="barra">
     <div class="barra-interior">
       <div class="titulos">
@@ -40,33 +41,19 @@
     <section class="tarjeta bienvenida" id="bienvenida" aria-labelledby="titulo-bienvenida" hidden>
       <p class="sobretitulo" id="bienvenida-sobre" hidden></p>
       <h1 class="paso-titulo" id="titulo-bienvenida" tabindex="-1">Reporta lo que ves en tu barrio</h1>
-      <p class="paso-ayuda">Un bache, un foco apagado, basura acumulada. Tu reporte llega al personal del Municipio que lo atiende y puedes seguir su estado.</p>
-      <ol class="pasos-intro">
-        <li><strong>Elige el problema</strong><span>y agrega una foto si quieres</span></li>
-        <li><strong>Confirma dónde está</strong><span>el GPS lo encuentra solo</span></li>
-        <li><strong>Envía</strong><span>en menos de un minuto</span></li>
+      <p class="paso-ayuda">Un bache, un foco apagado, basura acumulada. Le llega al Municipio y aquí ves cómo va.</p>
+      <ol class="pasos-caso">
+        <li class="hecho"><i aria-hidden="true"></i><div><strong>Elige el problema</strong><span>Con una foto, si quieres</span></div></li>
+        <li class="falta"><i aria-hidden="true"></i><div><strong>Confirma dónde está</strong><span>El GPS lo encuentra solo</span></div></li>
+        <li class="falta"><i aria-hidden="true"></i><div><strong>Envía</strong><span>Toma menos de un minuto</span></div></li>
       </ol>
       <!-- La privacidad va plegada para que la primera pantalla se vea limpia; un toque la abre completa -->
       <details class="privacidad-plegable">
         <summary><svg class="icono"><use href="/iconos.svg#i-escudo"/></svg><span><strong>Tu privacidad está protegida</strong><small>Sin nombre, correo ni teléfono. Toca para ver más.</small></span></summary>
-        <ul class="garantias">
-          <li><svg class="icono"><use href="/iconos.svg#i-escudo"/></svg>Sin tu nombre, correo ni teléfono.</li>
-          <li><svg class="icono"><use href="/iconos.svg#i-pin"/></svg>La ubicación solo se toma mientras haces un reporte.</li>
-          <li><svg class="icono"><use href="/iconos.svg#i-cerrar"/></svg>Con «Borrar mis reportes y retirarme», en Ayuda, se borra todo lo tuyo.</li>
-        </ul>
-        <ul class="aviso-completo">
-          <li>Para qué: para que el personal autorizado del Municipio ubique y atienda cada problema, y para estadísticas de la ciudad que no identifican a nadie.</li>
-          <li>Se guarda: tipo de problema, descripción, la referencia que escribas, ubicación y su precisión, la calle aproximada, fecha y hora, tipo de celular (iOS o Android), velocidad, si moviste el pin, cuánto tardaste en reportar, hasta 5 fotos si las agregas y un código al azar.</li>
-          <li>No se guarda tu nombre, correo, teléfono ni cédula. El permiso de ubicación se pide una vez, al empezar; la ubicación se toma solo mientras usas la app para reportar, nunca en segundo plano ni con la app cerrada.</li>
-          <li>En este navegador queda una cookie técnica con tu código, para que no pierdas tus reportes si se borran los datos del sitio. No hay cookies de publicidad.</li>
-          <li>Quién lo ve: el personal autorizado del Municipio (para atender el problema) y el equipo técnico que mantiene la plataforma. Cada persona entra con su propia cuenta y ninguna ve tu código.</li>
-          <li>Evita fotografiar rostros y placas de vehículos: esas fotos se quitan.</li>
-          <li>Pueden reportar personas de 18 años o más.</li>
-        </ul>
+        <div id="aviso-completo"></div>
         <p class="paso-ayuda nota">Después de aceptar, tu celular te pedirá permiso para usar tu ubicación: acéptalo para que tus reportes queden en el lugar correcto.</p>
       </details>
-      <p class="paso-ayuda nota">Al tocar «Acepto y empiezo» aceptas el aviso de privacidad y confirmas que tienes 18 años o más.</p>
-      <div class="acciones fija"><button type="button" class="boton boton-primario" id="aceptar-bienvenida">Acepto y empiezo <svg class="icono"><use href="/iconos.svg#i-siguiente"/></svg></button></div>
+      <div class="acciones fija"><p class="paso-ayuda nota">Al tocar «Acepto y empiezo» aceptas el aviso de privacidad y confirmas que tienes 18 años o más.</p><button type="button" class="boton boton-primario" id="aceptar-bienvenida">Acepto y empiezo <svg class="icono"><use href="/iconos.svg#i-siguiente"/></svg></button></div>
     </section>
 
     <div id="zona-formulario" hidden>
@@ -83,13 +70,14 @@
         <fieldset>
           <legend class="solo-lector">Tipo de problema</legend>
           <div class="categorias" id="categorias"></div>
+          <button type="button" class="cambiar-tipo" id="cambiar-tipo" hidden>Cambiar</button>
         </fieldset>
 
         <div id="detalles" hidden>
           <span class="etiqueta" id="titulo-fotos">Fotos <small id="foto-nota">(opcional, hasta 5)</small></span>
           <div class="fotos" id="fotos" role="group" aria-labelledby="titulo-fotos">
             <button type="button" class="foto-agregar" id="boton-foto" aria-haspopup="dialog">
-              <svg class="icono"><use href="/iconos.svg#i-camara"/></svg><span>Agregar foto</span><small id="fotos-cuenta">0 de 5</small>
+              <b aria-hidden="true"><svg class="icono"><use href="/iconos.svg#i-camara"/></svg></b><span>Agregar foto</span><small id="fotos-cuenta">0 de 5</small>
             </button>
           </div>
           <!-- un solo boton: en iPhone el sistema ya ofrece "Tomar foto" o "Fototeca"; en Android se muestran las dos opciones
@@ -107,32 +95,25 @@
         <div class="acciones fija"><button type="button" class="boton boton-primario" id="siguiente-1">Continuar <svg class="icono"><use href="/iconos.svg#i-siguiente"/></svg></button></div>
       </section>
 
-      <!-- PASO 2 -->
-      <section class="tarjeta" id="paso-2" aria-labelledby="titulo-2" hidden>
-        <h1 class="paso-titulo" id="titulo-2" tabindex="-1">¿Dónde está?</h1>
-        <p class="paso-ayuda" id="ayuda-paso-2">Usamos el GPS de tu celular. Afuera funciona mejor.</p>
-
-        <!-- mientras se busca la señal; cuando hay un punto, la precisión se lee sobre el mapa -->
-        <div class="ubicacion" id="buscando-ubicacion">
-          <div class="medidor" id="medidor" role="img" aria-label="Precisión de la ubicación">
-            <svg viewBox="0 0 160 160" aria-hidden="true"><circle class="fondo" cx="80" cy="80" r="70"/><circle class="valor" id="medidor-valor" cx="80" cy="80" r="70"/></svg>
-            <div class="centro"><strong id="medidor-numero">—</strong><span id="medidor-texto">sin ubicación</span></div>
+      <!-- PASO 2: el mapa manda y todo lo demás va en una sola hoja -->
+      <section class="lugar" id="paso-2" aria-labelledby="titulo-2" hidden>
+        <div class="lugar-mapa" id="minimapa"></div>
+        <div class="lugar-hoja">
+          <div class="lugar-progreso" aria-hidden="true"><i class="hecho"></i><i class="actual"></i><i></i></div>
+          <div class="lugar-donde" aria-live="polite">
+            <p id="lugar-antes"></p>
+            <h1 id="titulo-2" tabindex="-1">¿Dónde está?</h1>
+            <p id="lugar-despues"></p>
           </div>
-        </div>
-        <div class="etiquetas" id="etiquetas-ubicacion"></div>
-
-        <!-- el aviso y el boton van antes del mapa: si la ubicacion es mala, es lo primero que hay que ver -->
-        <div class="alerta" id="mensaje-ubicacion" role="status" hidden><svg class="icono"><use href="/iconos.svg#i-info"/></svg><p></p></div>
-        <button type="button" class="boton boton-secundario boton-ancho" id="boton-ubicacion" hidden><svg class="icono"><use href="/iconos.svg#i-pin"/></svg> Buscar mi ubicación</button>
-        <div class="minimapa" id="minimapa" hidden></div>
-        <p class="direccion-cerca" id="direccion-cerca" aria-live="polite" hidden><svg class="icono"><use href="/iconos.svg#i-pin"/></svg><span></span></p>
-
-        <label class="etiqueta" for="referencia">¿Cómo encontrarlo? <small>(opcional)</small></label>
-        <input type="text" id="referencia" maxlength="140" autocomplete="off" enterkeyhint="done" placeholder="Ej.: frente a la escuela">
-
-        <div class="acciones fija">
-          <button type="button" class="boton boton-secundario" id="atras-2" aria-label="Atrás"><svg class="icono"><use href="/iconos.svg#i-atras"/></svg></button>
-          <button type="button" class="boton boton-primario" id="siguiente-2" disabled>Continuar <svg class="icono"><use href="/iconos.svg#i-siguiente"/></svg></button>
+          <button type="button" class="boton boton-secundario" id="boton-ubicacion" hidden><svg class="icono"><use href="/iconos.svg#i-centrar"/></svg><span>Buscar con el GPS</span></button>
+          <div class="lugar-sena">
+            <label for="referencia">Una seña para encontrarlo <small>(opcional)</small></label>
+            <input type="text" id="referencia" maxlength="140" autocomplete="off" enterkeyhint="done" placeholder="Ej.: frente a la panadería">
+          </div>
+          <div class="lugar-botones">
+            <button type="button" class="boton boton-secundario" id="atras-2"><svg class="icono"><use href="/iconos.svg#i-atras"/></svg>Atrás</button>
+            <button type="button" class="boton boton-primario" id="siguiente-2" disabled>Sí, es aquí</button>
+          </div>
         </div>
       </section>
 
@@ -155,13 +136,14 @@
     </div>
 
     <!-- EXITO -->
-    <section class="tarjeta exito" id="pantalla-exito" aria-labelledby="titulo-exito" hidden>
-      <div class="sello"><svg class="icono" id="exito-icono"><use href="/iconos.svg#i-check"/></svg></div>
-      <h1 class="paso-titulo" id="titulo-exito" tabindex="-1">Reporte enviado</h1>
-      <p id="exito-texto">Gracias por participar.</p>
-      <button type="button" class="boton boton-primario boton-ancho" id="otro-reporte">Hacer otro reporte</button>
-      <button type="button" class="boton boton-secundario boton-ancho" id="ver-mis">Ver mis reportes</button>
-      <button type="button" class="boton boton-texto" id="ir-encuesta">¿Cómo te fue con la app?</button>
+    <section class="enviado" id="pantalla-exito" aria-labelledby="titulo-exito" hidden>
+      <div class="constancia-foto" id="exito-foto"></div>
+      <div class="constancia-texto"><span class="placa" id="exito-placa" hidden></span><h1 id="titulo-exito" tabindex="-1">Listo, ya lo tiene el Municipio</h1><p id="exito-texto"></p></div>
+      <div id="exito-pasos"></div>
+      <div class="enviado-pie">
+        <button type="button" class="boton boton-primario" id="otro-reporte">Reportar otra cosa</button>
+        <button type="button" class="boton boton-texto" id="ver-mis">Ver mi reporte</button>
+      </div>
     </section>
     </div>
     <div class="vista" id="vista-ciudad" hidden></div>

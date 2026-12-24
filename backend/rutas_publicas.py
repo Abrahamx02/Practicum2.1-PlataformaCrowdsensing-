@@ -3,16 +3,17 @@ un codigo al azar y una llave secreta que vive en su celular (el servidor guarda
 Asi se cumple la minimizacion de datos (LOPDP): nada de correo, telefono ni nombre.
 """
 import re
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Path, Query, Request, Response
 
-from backend import almacen, area, cache, direcciones, mapa, repositorio
+from backend import almacen, app_movil, area, atencion, cache, clima, direcciones, mapa, repositorio
 from backend.base import conexion
 from backend.config import CONFIG, IDS_CATEGORIAS
-from backend.esquemas import PATRON_CODIGO, PATRON_TOKEN, Encuesta, ReporteNuevo
+from backend.esquemas import PATRON_CODIGO, PATRON_TOKEN, Encuesta, Opinion, ReporteNuevo
 from backend.fotos import revisar_foto
-from backend.seguridad import es_https, huella, ip_del_cliente, limite_consultas, limite_por_codigo, limite_reportes
+from backend.seguridad import es_https, huella, ip_del_cliente, limite_altas, limite_consultas, limite_por_codigo, limite_reportes, red_del_cliente
 
 router = APIRouter()
 
@@ -54,6 +55,27 @@ def salud(respuesta: Response, base: bool = False):
     return estado
 
 
+@router.get("/clima", tags=["Estado"])
+def clima_de_loja():
+    """Como esta el cielo de Loja (nubes, lluvia, temperatura) para dibujar la entrada del panel. Vacio si esta apagado o no se sabe."""
+    return clima.ahora()
+
+
+@router.get("/app/version", tags=["App instalada"])
+def version_de_la_app():
+    """Que version tiene este servidor y de donde baja la app instalada sus archivos nuevos (con su huella para comprobarlos)."""
+    return app_movil.version()
+
+
+@router.get("/app/paquete/{huella}.zip", tags=["App instalada"])
+def paquete_de_la_app(huella: str = Path(pattern="^[0-9a-f]{64}$")):
+    """Los archivos de la app del ciudadano, los mismos que publica la web. Solo existe el de la version actual."""
+    datos, actual = app_movil.paquete()
+    if not datos or huella != actual:
+        raise HTTPException(status_code=404, detail="Ese paquete ya no está: hay una versión más nueva")
+    return Response(content=datos, media_type="application/zip")
+
+
 @router.get("/configuracion", tags=["Estado"])
 def configuracion():
     """El formulario lee de aqui las categorias, la zona, los limites y la version del consentimiento (una sola fuente de verdad).
@@ -63,8 +85,9 @@ def configuracion():
     return {"version": CONFIG["version_api"], "zona": CONFIG["zona"], "area": area.para_la_app(),
             # todas (hacen falta los nombres de los reportes viejos); "activo" dice si se ofrece para reportar
             "categorias": [{**c, **tipos[c["id"]]} for c in CONFIG["categorias"]], "municipio": CONFIG["municipio"], "captura": CONFIG["captura"],
-            "consentimiento": CONFIG["consentimiento"], "estados_atencion": CONFIG["incidencias"]["estados"],
-            "gravedad": CONFIG["gravedad"],
+            "consentimiento": {**{k: CONFIG["consentimiento"][k] for k in ("version", "responsable", "servidores")}, "contacto": CONFIG["municipio"]["contacto"],
+                               "meses": CONFIG["retencion"]["fotos_meses"], "huella_dias": CONFIG["confianza"]["red_dias"]}, "estados_atencion": CONFIG["incidencias"]["estados"],
+            "gravedad": CONFIG["gravedad"], "foto_obligatoria": CONFIG["confianza"]["foto_tipos"] if CONFIG["confianza"]["foto_obligatoria"] else [],
             "mapa_publico": {k: CONFIG["mapa_publico"][k] for k in ("activo", "dias", "dias_opciones", "redondeo_m")},
             # que mapa de fondo usa la pagina (solo el nombre: las llaves nunca salen del servidor)
             "mapa_fondo": mapa.fuente_principal()}
@@ -86,9 +109,14 @@ def crear_reporte(datos: ReporteNuevo, request: Request, respuesta: Response, ta
         except HTTPException as error:
             raise HTTPException(status_code=error.status_code, detail="Foto " + str(numero) + ": " + str(error.detail))
     with conexion() as con:
+        # un celular que nunca ha reportado: hay un tope por conexion y por hora. Al que le toca, su app lo guarda y lo reintenta sola
+        if repositorio.es_nuevo(con, datos.participante_id) and not limite_altas.permitir(ip_del_cliente(request)):
+            raise HTTPException(status_code=429, detail="Hay muchos celulares nuevos en esta conexión. Tu reporte queda guardado y se envía más tarde.")
         _exigir_dueno(con, datos.participante_id, datos.token_participante, registrar=True)
-        nuevo_id, creado = repositorio.guardar_reporte(con, datos, [f for f in fotos if f])
+        nuevo_id, creado = repositorio.guardar_reporte(con, datos, [f for f in fotos if f], red=red_del_cliente(request))
         como = repositorio.como_quedo(con, nuevo_id)
+        zona_id = con.execute("SELECT zona_id FROM reportes WHERE id = %s", (nuevo_id,)).fetchone()[0]
+        como["tarda"] = atencion.tiempo_habitual(con, datos.categoria, zona_id) if como["resultado"] in ("nuevo", "apoyo") else None
     _recordar_participante(request, respuesta, datos.participante_id, datos.token_participante)
     if not creado:
         respuesta.status_code = 200
@@ -100,14 +128,16 @@ def crear_reporte(datos: ReporteNuevo, request: Request, respuesta: Response, ta
 @router.get("/direccion", tags=["Participante"])
 def direccion_aproximada(request: Request, lat: float = Query(ge=-90, le=90, allow_inf_nan=False),
                          lon: float = Query(ge=-180, le=180, allow_inf_nan=False)):
-    """Calle y barrio aproximados de un punto de Loja, para mostrar "Cerca de ..." antes de enviar.
-    Solo dentro del area del mapa; si Nominatim esta ocupado o no responde, devuelve null (el formulario sigue igual)."""
+    """La esquina y la parroquia de un punto de Loja, para que la persona compruebe el lugar antes de enviar. Solo dentro del area
+    del mapa; si Nominatim esta ocupado o no responde, la direccion va en null (la parroquia sale de la base) y se puede seguir."""
     if not limite_consultas.permitir(ip_del_cliente(request)):
         raise HTTPException(status_code=429, detail="Demasiadas consultas seguidas. Espera un minuto.")
     if not mapa.area_permitida(lon, lat, lon, lat):
-        return {"direccion": None}
+        return {"direccion": None, "parroquia": None}
+    with conexion() as con:
+        zona = con.execute("SELECT nombre FROM zonas WHERE id = mcs_zona_de(ST_SetSRID(ST_MakePoint(%s, %s), 4326))", (lon, lat)).fetchone()
     texto = direcciones.buscar(lat, lon, consultar=not direcciones.ocupado())
-    return {"direccion": texto or None}
+    return {"direccion": texto or None, "parroquia": zona[0] if zona else None}
 
 
 @router.get("/reportes/similares", tags=["Participante"])
@@ -186,6 +216,8 @@ CONSEJOS = {
     "baja precisión": "El GPS no fue muy preciso. La próxima vez sal a un lugar abierto y espera unos segundos.",
     "fecha incoherente": "La hora de tu celular no coincidió con la del servidor. Activa la hora automática.",
     "sin descripción ni foto": "Una descripción o una foto ayuda a entender mejor el problema.",
+    "confirmado por vecinos": "Varias personas confirmaron este problema.",
+    "falta la foto": "Para este tipo de problema hace falta una foto; el equipo lo va a revisar.",
     "ubicación puesta a mano": "Pusiste el punto tú mismo en el mapa; el equipo lo va a revisar.",
 }
 ESTADOS_SIMPLES = {"aceptar": "aceptado", "revisar": "en_revision", "descartar": "descartado"}
@@ -218,7 +250,10 @@ def mis_reportes(request: Request, respuesta: Response, participante_id: str = Q
     with conexion() as con:
         _exigir_dueno(con, participante_id, x_token_participante)
         filas = repositorio.mis_reportes(con, participante_id)
+        tardan = {(f["categoria"], f["zona_id"]): atencion.tiempo_habitual(con, f["categoria"], f["zona_id"])
+                  for f in filas if f["estado_atencion"] in ("nuevo", "en_atencion")}
     _recordar_participante(request, respuesta, participante_id, x_token_participante)
+    limite_para_opinar = datetime.now(timezone.utc) - timedelta(days=CONFIG["gente"]["reabrir_dias"])
     salida = []
     for f in filas:
         motivos = [m for m in f["motivo_calidad"].split(", ") if m]
@@ -234,8 +269,28 @@ def mis_reportes(request: Request, respuesta: Response, participante_id: str = Q
                        "otras_personas": f["otras_personas"], "confirma": f["principal_id"] is not None,
                        "problema": f["principal_id"], "problema_propio": bool(f["principal_propio"]), "repetido": repetido,
                        "fuera_de_area": "fuera de la zona" in motivos,
-                       "foto_solucion": f["foto_solucion"]})
+                       "foto_solucion": f["foto_solucion"], "en_camino_desde": f["en_camino_desde"] if f["estado_atencion"] != "nuevo" else None,
+                       "reabierto": f["reabierto"], "quedo_bien": f["quedo_bien"], "tarda": tardan.get((f["categoria"], f["zona_id"])),
+                       "puede_opinar": f["estado_atencion"] == "resuelto" and f["quedo_bien"] is None and not repetido
+                       and (f["atencion_actualizada_en"] or f["recibido_en"]) > limite_para_opinar})
     return salida
+
+
+@router.post("/mis-reportes/{reporte_id}/opinion", tags=["Participante"])
+def opinar(request: Request, cuerpo: Opinion, reporte_id: int = Path(ge=1, le=2147483647),
+           x_token_participante: Optional[str] = Header(default=None, pattern=PATRON_TOKEN)):
+    """«¿Quedó bien?»: lo responde quien lo reportó cuando el Municipio dice que ya está. Si varias personas dicen que sigue igual,
+    el problema se vuelve a abrir."""
+    if not limite_consultas.permitir(ip_del_cliente(request)):
+        raise HTTPException(status_code=429, detail="Demasiadas consultas seguidas. Espera un minuto.")
+    with conexion() as con:
+        _exigir_dueno(con, cuerpo.participante_id, x_token_participante)
+        hecho = atencion.opinar(con, reporte_id, cuerpo.participante_id, cuerpo.quedo_bien)
+    if hecho is None:
+        raise HTTPException(status_code=404, detail="No existe ese reporte")
+    if hecho["reabierto"]:
+        cache.olvidar("estadisticas")
+    return hecho
 
 
 @router.get("/mis-reportes/fotos/{foto_id}", tags=["Participante"])
@@ -261,7 +316,8 @@ def foto_de_la_solucion(request: Request, reporte_id: int = Path(ge=1, le=214748
         raise HTTPException(status_code=429, detail="Demasiadas consultas seguidas. Espera un minuto.")
     with conexion() as con:
         _exigir_dueno(con, participante_id, x_token_participante)
-        es_suyo = con.execute("SELECT 1 FROM reportes WHERE id = %s AND participante_id = %s", (reporte_id, participante_id)).fetchone()
+        # lo que sube la cuadrilla se ve recien cuando el problema queda resuelto
+        es_suyo = con.execute("SELECT 1 FROM reportes WHERE id = %s AND participante_id = %s AND estado_atencion = 'resuelto'", (reporte_id, participante_id)).fetchone()
         fila = repositorio.foto_de_solucion(con, reporte_id) if es_suyo else None
     if fila is None:
         raise HTTPException(status_code=404, detail="No hay foto de la solución")

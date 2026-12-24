@@ -78,16 +78,23 @@ REST, por qué sin colas, cómo escala) está en [ARQUITECTURA.md](ARQUITECTURA.
 | `js/geomapa.js` | El fondo del mapa: qué mosaicos pedir y cómo estirarlos entre dos niveles de zoom |
 | `js/mapa-grande.js`, `js/visor.js` | Un mapa o una foto a pantalla completa |
 | `js/gestos.js` | Atajos con el dedo de la app instalada. En el navegador no se usan |
+| `js/actualizar.js` | La app instalada se pone al día sola (con `backend/app_movil.py`). En el navegador no hace nada |
+| `js/nivel.js` | Mide si las animaciones van fluidas y, si no, pasa a efectos sencillos |
 | `js/utilidades.js` | Funciones pequeñas sin dependencias (códigos, distancias, validaciones). Todas tienen prueba |
 | `js/api.js`, `js/cola.js`, `js/foto.js`, `js/minimapa.js`, `js/teclado.js`, `js/tema.js` | Servidor, cola sin internet, fotos, mini mapa, teclado en pantalla, modo claro y oscuro |
 | `panel/panel.js` | Entrada al panel, menú según el rol y navegación |
 | `panel/datos.js`, `panel/filtros.js` | Estado compartido y la barra de filtros que se mantiene entre pestañas |
 | `panel/tablero.js`, `mapa.js`, `reportes.js`, `calidad.js`, `exportar.js` | Vistas del visualizador |
-| `panel/bandeja.js` | Vistas del operador (bandeja e informe para imprimir) |
+| `panel/mesa.js` | La Bandeja del operador: lista y mapa juntos, los cuatro grupos, avisos y elegir varios |
+| `panel/caso.js`, `panel/acciones.js` | La página de un caso y lo que se puede hacer con él (con «Deshacer») |
+| `panel/asignar.js`, `panel/cuadrillas.js` | Elegir quién va, el avance del día de cada cuadrilla, su ruta y la hoja para imprimir |
+| `panel/miruta.js`, `panel/sinred.js` | La pantalla de la cuadrilla y lo que guarda en el celular para trabajar sin señal |
+| `panel/informe.js`, `panel/primero.js` | Informe del operador y los casos que el visualizador pide poner primero |
+| `panel/puerta.js`, `panel/escena.js` | La entrada: qué cielo toca (hora, puesta del sol y clima) y el movimiento con WebGL. Los dibujos, en `panel/puerta/`, salen de `scripts/escena_puerta.py` |
 | `panel/ruta.js` | «Cómo llegar»: la ruta antes de salir y la guía en el camino |
 | `panel/administracion.js` | Vistas del administrador |
 | `panel/graficos.js` | Gráficos hechos con HTML y SVG, sin librerías |
-| `css/estilo.css` | Colores (variables), componentes y la app. `css/mapa.css` tiene todos los mapas y `css/panel.css`, lo del panel |
+| `css/estilo.css` | Colores (variables) y componentes que comparten la app y el panel. `css/ciudadano.css`, el aspecto de la app de quien reporta. `css/mapa.css` tiene todos los mapas; `css/panel.css`, lo común del panel; `css/trabajo.css`, Bandeja y cuadrillas; `css/entrada.css`, la entrada |
 | `iconos.svg` | Todos los íconos en un archivo (`<use href="/iconos.svg#i-nombre">`) |
 | `sw.js` | Guarda la app en el celular para abrir sin internet. **Al cambiar archivos de la app, subir `NOMBRE_CACHE`** |
 
@@ -116,7 +123,11 @@ consentimiento en `configuracion.json`. Ejemplo completo: la migración `011_gra
 
 **Cambiar lo que ve la persona en «Mis reportes».** `frontend/js/participante.js` (`abrirReporte`). Los datos salen de `mis_reportes` en `repositorio.py`: solo lo que la persona envió y en qué va su atención; nunca notas, prioridad ni puntaje del equipo. Sus fotos se piden a `/api/v1/mis-reportes/fotos/{id}` con la llave del celular.
 
-**Agregar un gesto.** Solo en `frontend/js/gestos.js`, y solo si lo mismo se puede hacer con un botón a la vista. Vale aunque se haga lento o torcido, se cancela regresando el dedo y nunca envía ni borra nada. El panel no lleva gestos: se abre en el navegador, que ya tiene los suyos.
+**Agregar un gesto.** Solo en `frontend/js/gestos.js`, y solo si lo mismo se puede hacer con un botón a la vista. Vale aunque se haga lento o torcido, se cancela regresando el dedo y nunca envía ni borra nada. El panel se abre en el navegador, que ya tiene los suyos: su único gesto es subir y bajar la lista de la Bandeja en el celular.
+
+**Cambiar cómo se asigna o se cierra un caso.** Las reglas (sugerencias, grupos de la Bandeja, avisos, vuelta automática, deshacer) están en `backend/atencion.py`; las rutas, en `rutas_operador.py` y `rutas_cuadrillas.py`. Una cuadrilla solo puede tocar lo que tiene asignado: se revisa en cada consulta, no en la pantalla.
+
+**Agregar algo que se mueve.** Que tenga sentido quieto: en los equipos modestos y para quien pide menos movimiento no se anima nada (`:root[data-ligero]` en `estilo.css`).
 
 **Cambiar una regla de calidad.** Umbrales y pesos en `configuracion.json` → `calidad`. La lógica está en
 `backend/calidad.py`. Después, en el panel del administrador, «Recalcular la calidad» aplica la regla a todo lo guardado.

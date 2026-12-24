@@ -23,17 +23,35 @@ de la UTPL. El código no cambia: solo la variable `DATABASE_URL`.
 
 1. Activar **Azure for Students** en <https://azure.microsoft.com/free/students> con el correo `@utpl.edu.ec` (no pide tarjeta).
 2. En el portal de Azure: **Crear un recurso → Azure Database for PostgreSQL → Servidor flexible**.
-   - Grupo de recursos: `mcs-loja`. Nombre del servidor: `mcs-loja-db`. Región: **Canada Central** (la del piloto) o **East US 2**. Lo importante es que quede cerca del servidor de Render (ver «Rapidez»).
+   - Grupo de recursos y nombre del servidor: los que quieras, pero no los publiques. Región: **Canada Central** o **East US 2**. Lo importante es que quede cerca del servidor de Render (ver «Rapidez»).
    - Versión de PostgreSQL: **16**. Tipo de carga: **Desarrollo**.
    - **Proceso y almacenamiento → Configurar**: nivel **Flexible (Burstable)**, **B1ms**, almacenamiento **32 GiB**. Desactivar
      el crecimiento automático del almacenamiento (para no salir del plan gratis).
-   - Autenticación: **solo PostgreSQL**. Usuario administrador: `mcsadmin`. Contraseña: larga y al azar (guárdala en un gestor de contraseñas).
-3. **Redes**: acceso público. Marcar *Permitir el acceso público desde cualquier servicio de Azure*… y agregar la regla
-   `0.0.0.0 – 255.255.255.255` (Render gratis no tiene IP fija). La conexión siempre va cifrada (`require_secure_transport = ON`, viene así).
+   - Autenticación: **solo PostgreSQL**. Usuario administrador: uno que no sea obvio. Contraseña: larga y al azar (guárdala en un gestor de contraseñas).
+3. **Redes**: acceso público, pero solo para el servidor. En Render: el servicio → **Connect** → pestaña **Outbound**; ahí salen los rangos
+   de IP desde los que se conecta (también en el plan gratis). En Azure se agrega **una regla por rango**, con su primera y su última IP
+   (`216.24.60.0/24` va de `216.24.60.0` a `216.24.60.255`).
+   - Dejar **sin marcar** «Permitir el acceso público desde cualquier servicio de Azure».
+   - **No crear** la regla `0.0.0.0 – 255.255.255.255`. Si ya existe, agregar primero las de Render, comprobar que el panel abre y recién
+     entonces borrarla.
+   - Para entrar desde tu computador (pgAdmin, `psql`), agregar tu IP solo mientras la uses.
+   - Esos rangos los comparten todos los servicios de Render de la misma región: reducen mucho la exposición, pero la contraseña sigue
+     siendo larga y al azar. La conexión siempre va cifrada (`require_secure_transport = ON`, viene así).
 4. Crear. Cuando termine: **Parámetros del servidor → `azure.extensions`** → marcar **POSTGIS** → Guardar.
-5. **Bases de datos → Agregar**: `mcs`.
+5. **Una cuenta propia para la plataforma.** La administradora queda solo para mantenimiento. Conectado con ella:
+
+   ```sql
+   CREATE ROLE urbanica LOGIN PASSWORD 'una-larga-y-al-azar';
+   GRANT urbanica TO CURRENT_USER;
+   CREATE DATABASE mcs OWNER urbanica;
+   \c mcs
+   CREATE EXTENSION postgis;
+   ```
+
+   Así, si algún día se filtra la cadena de conexión, no sirve para tocar otras bases ni crear cuentas. En una base que ya funciona con la
+   administradora no hace falta cambiarlo de inmediato; Sistema → Seguridad lo recuerda.
 6. La cadena de conexión queda así (va en Render, nunca en GitHub):
-   `postgresql://mcsadmin:<CONTRASEÑA>@mcs-loja-db.postgres.database.azure.com:5432/mcs?sslmode=require`
+   `postgresql://urbanica:<CONTRASEÑA>@<SERVIDOR>.postgres.database.azure.com:5432/mcs?sslmode=require`
 7. En el portal: **Cost Management → Presupuestos** → crear un presupuesto de 1 USD con aviso por correo. Así cualquier cobro inesperado se ve enseguida.
 
 La primera vez que el servidor arranque con esa cadena, crea todas las tablas solo (migraciones). Para pasar los datos de Neon:

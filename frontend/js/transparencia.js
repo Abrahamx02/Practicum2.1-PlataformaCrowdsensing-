@@ -5,7 +5,7 @@ import { pedir } from "./api.js";
 import { el, icono } from "./interfaz.js";
 import { crearMapaBase } from "./mapa-base.js";
 
-const NOMBRES = { nuevo: "Recibido", en_atencion: "En atención", resuelto: "Resuelto", no_procede: "No procede" };
+const NOMBRES = { nuevo: "Recibido", en_atencion: "En camino", resuelto: "Resuelto", no_procede: "No procede" };
 const num = (n) => Number(n || 0).toLocaleString("es-EC");
 const fecha = (d) => { const f = new Date(d + "T12:00:00"); return f.toLocaleDateString("es-EC", { day: "numeric", month: "long", ...(f.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) }); };
 const dias = (n) => (n < 1 ? "menos de un día" : Math.round(n) === 1 ? "1 día" : Math.round(n) + " días");
@@ -73,7 +73,7 @@ export function crearTransparencia(config) {
       const porcentaje = r.problemas ? Math.round(100 * r.resueltos / r.problemas) : 0;
       cifras.replaceChildren(
         cifra(num(r.problemas), r.problemas === 1 ? "problema reportado" : "problemas reportados"),
-        cifra(num(r.en_atencion), "en atención", "c-azul"),
+        cifra(num(r.en_atencion), "en camino", "c-azul"),
         cifra(num(r.resueltos), "resueltos (" + porcentaje + " %)", "c-verde"),
         cifra(r.mediana_dias_resolver == null ? "—" : dias(r.mediana_dias_resolver), "tiempo típico para resolver"));
       const maximo = Math.max(1, ...r.por_categoria.map((c) => c.total));

@@ -1,11 +1,12 @@
 // Service worker: guarda la pagina en el celular para que abra aunque no haya internet.
 // Con internet siempre trae la version nueva; sin internet usa la guardada.
 // IMPORTANTE: al cambiar archivos del formulario, subir el numero de NOMBRE_CACHE.
-const NOMBRE_CACHE = "urbanica-v13";
+const NOMBRE_CACHE = "urbanica-v15";
 const CACHE_MOSAICOS = "mcs-mosaicos-v4";   // fondo del mapa: se guarda para que el mini mapa aparezca al instante
 const MAXIMO_MOSAICOS = 400;
-const ARCHIVOS = ["/", "/index.html", "/css/estilo.css", "/css/mapa.css", "/fuentes/overpass.woff2", "/iconos.svg", "/logo-marca.svg", "/icono-maskable-512.png", "/js/main.js", "/js/api.js", "/js/cola.js", "/js/foto.js",
-                  "/js/ubicacion.js", "/js/utilidades.js", "/js/tema.js", "/js/interfaz.js", "/js/geomapa.js", "/js/camara.js", "/js/mapa-grande.js", "/js/gestos.js", "/js/visor.js", "/js/minimapa.js", "/js/participante.js", "/js/destino.js", "/js/teclado.js", "/js/mapa-base.js", "/js/transparencia.js", "/js/navegacion.js", "/manifest.json", "/icono-192.png", "/icono-512.png"];
+const CACHE_PANEL = "urbanica-panel-v1";       // las pantallas del panel (sin datos) para la cuadrilla que se queda sin señal: ver panel/sinred.js
+const ARCHIVOS = ["/", "/index.html", "/css/estilo.css", "/css/mapa.css", "/css/ciudadano.css", "/fuentes/overpass.woff2", "/iconos.svg", "/logo-marca.svg", "/icono-maskable-512.png", "/js/main.js", "/js/api.js", "/js/cola.js", "/js/foto.js",
+                  "/js/ubicacion.js", "/js/utilidades.js", "/js/tema.js", "/js/interfaz.js", "/js/geomapa.js", "/js/camara.js", "/js/mapa-grande.js", "/js/gestos.js", "/js/visor.js", "/js/minimapa.js", "/js/participante.js", "/js/seguimiento.js", "/js/destino.js", "/js/actualizar.js", "/js/privacidad.js", "/js/nivel.js", "/js/teclado.js", "/js/mapa-base.js", "/js/transparencia.js", "/js/navegacion.js", "/manifest.json", "/icono-192.png", "/icono-512.png"];
 
 self.addEventListener("install", function (evento) {
   evento.waitUntil(caches.open(NOMBRE_CACHE).then(function (cache) { return cache.addAll(ARCHIVOS); }));
@@ -14,7 +15,7 @@ self.addEventListener("install", function (evento) {
 
 self.addEventListener("activate", function (evento) {
   evento.waitUntil(caches.keys().then(function (nombres) {
-    return Promise.all(nombres.filter(function (n) { return n !== NOMBRE_CACHE && n !== CACHE_MOSAICOS; }).map(function (n) { return caches.delete(n); }));
+    return Promise.all(nombres.filter(function (n) { return ![NOMBRE_CACHE, CACHE_MOSAICOS, CACHE_PANEL].includes(n); }).map(function (n) { return caches.delete(n); }));
   }));
   self.clients.claim();
 });
@@ -26,7 +27,14 @@ self.addEventListener("fetch", function (evento) {
   if (url.origin === location.origin && url.pathname.startsWith("/api/v1/mapa/") && url.pathname.endsWith(".png")) {
     evento.respondWith(mosaico(evento.request, url.searchParams.get("p") === "auto")); return;
   }
-  // solo los archivos del formulario; la API y el panel del equipo nunca se guardan
+  // el panel: siempre lo último; sin internet, lo que la cuadrilla guardó. Lo que no se guardó antes no se inventa
+  if (url.origin === location.origin && !ARCHIVOS.includes(url.pathname) && /^\/(panel|css|js)\//.test(url.pathname)) {
+    evento.respondWith(fetch(evento.request).catch(function () {
+      return caches.open(CACHE_PANEL).then(function (cache) { return cache.match(url.pathname); }).then(function (guardado) { return guardado || caches.match(evento.request); }).then(function (r) { return r || Response.error(); });
+    }));
+    return;
+  }
+  // solo los archivos del formulario; la API nunca se guarda
   if (url.origin !== location.origin || !ARCHIVOS.includes(url.pathname)) return;
   evento.respondWith(
     fetch(evento.request).then(function (respuesta) {

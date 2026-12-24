@@ -45,12 +45,16 @@ flowchart LR
 | `rutas_auth.py` | Entrar, salir, quién soy, cambiar contraseña |
 | `rutas_datos.py` | Visualizador y operador: lista, detalle, fotos, mapa, tablero, participación, exportaciones |
 | `rutas_operador.py` | Operador: resumen e informe de incidencias, cambio de estado, decisión de calidad, quitar fotos |
+| `atencion.py` | Reglas del trabajo diario: grupos de la Bandeja, plazos y avisos, a quién sugerir, asignar, terminar, devolver, reabrir y deshacer |
+| `rutas_cuadrillas.py` | Cuadrillas: sugerencias y avance para el operador; «Mis lugares», terminar y no se pudo para la cuadrilla |
 | `rutas_admin.py` | Administrador: cuentas, zonas, participantes, importar, sistema, seguridad, retención y respaldo |
 | `repositorio.py` | Todo el SQL (parametrizado), con los filtros comunes de zona, tiempo, hora, área y estado |
 | `calidad.py` | Seis dimensiones, puntaje, estado y señales de confianza |
 | `fotos.py` / `almacen.py` | Revisión estructural del JPEG (sin EXIF ni datos pegados) y dónde se guarda la foto |
 | `cache.py` | Caché con vencimiento y limitador de pedidos (memoria o Redis) |
 | `paquete.py` | CSV y GeoJSON por partes, ZIP versionado en archivo temporal |
+| `app_movil.py` | Arma el paquete con el que la app instalada se pone al día, con su huella |
+| `clima.py` | El tiempo que hace en Loja para la entrada del panel (MET Norway). Viene apagado |
 | `mapa.py` | Mosaicos del mapa por el servidor (la llave de CARTO nunca sale) |
 | `rutas_compartir.py` | Solo en la instalación local con túnel: enlace https y QR para abrir la app desde celulares |
 

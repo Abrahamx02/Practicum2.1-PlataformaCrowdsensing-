@@ -5,6 +5,7 @@ import csv
 import hashlib
 import io
 import json
+import math
 import os
 import re
 import tempfile
@@ -106,13 +107,28 @@ def geojson_por_partes(filas):
     yield "]}"
 
 
+def _a_la_cuadricula(grados):
+    """El mismo redondeo del mapa publico: el centro de la celda de redondeo_m metros."""
+    paso = CONFIG["mapa_publico"]["redondeo_m"] / 111320
+    return round((math.floor(grados / paso) + .5) * paso, 6)
+
+
+def _solo_el_dia(momento):
+    return momento.astimezone(HORA_LOJA).replace(hour=0, minute=0, second=0, microsecond=0) if momento else momento
+
+
+# lo que escribe la persona o dice exactamente donde estaba no sale de la plataforma
+FUERA_DE_LO_PUBLICO = ("descripcion", "direccion", "referencia", "navegador")
+
+
 def para_publicar(fila, numeros):
-    """Version publicable: el seudonimo pasa a P01, P02... (por orden de aparicion), sin navegador ni numero de fotos.
-    Asi nadie puede cruzar el dataset con el celular de una persona."""
+    """Version publicable: el seudonimo pasa a P001, P002... (por orden de aparicion), la ubicacion va a la cuadricula del mapa publico,
+    las fechas quedan sin hora y se quitan los textos libres. Un punto exacto con su hora basta para saber de quien es un reporte."""
     fila = dict(fila)
     if fila["participante"] not in numeros:
         numeros[fila["participante"]] = "P%03d" % (len(numeros) + 1)
-    fila.update({"participante": numeros[fila["participante"]], "navegador": "", "num_fotos": None})
+    fila.update({"participante": numeros[fila["participante"]], "num_fotos": None, "lat": _a_la_cuadricula(fila["lat"]), "lon": _a_la_cuadricula(fila["lon"])},
+                **{c: "" for c in FUERA_DE_LO_PUBLICO}, **{c: _solo_el_dia(fila.get(c)) for c in ("recibido_en", "fecha_dispositivo", "atencion_actualizada_en")})
     return fila
 
 
@@ -174,7 +190,8 @@ def construir_zip(filas, publico=False, fotos=None):
             "archivos": resumen,
             "uso": "Datos con fines académicos y de investigación. Los participantes aparecen con seudónimos.",
             "version_publicable": publico,
-            "sin": ["seudónimos (reemplazados por P001, P002...)", "navegador", "fotos"] if publico else ["códigos reales de participante"],
+            "sin": ["seudónimos (reemplazados por P001, P002...)", "ubicación exacta (cuadrícula de " + str(CONFIG["mapa_publico"]["redondeo_m"]) + " m)", "hora",
+                    "descripciones, direcciones y referencias", "navegador", "fotos"] if publico else ["códigos reales de participante"],
         }
         temporal = tempfile.SpooledTemporaryFile(max_size=50_000_000)
         n_fotos = 0

@@ -1,4 +1,4 @@
-// Revisa los colores de frontend/css/estilo.css en modo claro y oscuro:
+// Revisa los colores de frontend/css/estilo.css en modo claro y oscuro, y los del asfalto de la app del ciudadano (ciudadano.css):
 //   - texto: contraste WCAG AA (4.5:1) sobre su fondo; cifras grandes y marcas: 3:1
 //   - tipos de problema (puntos del mapa): se distinguen entre todos los pares, con vision normal y con daltonismo
 //   - estados (aceptar / revisar / descartar; nuevo / en atencion / resuelto): lo mismo
@@ -28,6 +28,9 @@ function variables(texto) {
 }
 const CLARO = variables(bloque(":root"));
 const OSCURO = { ...CLARO, ...variables(bloque(':root[data-tema="oscuro"]')) };
+// las partes que van siempre oscuras en la app del ciudadano
+const CIUDADANO = readFileSync(fileURLToPath(new URL("../frontend/css/ciudadano.css", import.meta.url)), "utf8");
+const ASFALTO = { ...CLARO, ...variables(CIUDADANO.slice(CIUDADANO.indexOf("color-scheme: dark;"), CIUDADANO.indexOf("}", CIUDADANO.indexOf("color-scheme: dark;")))) };
 const TIPOS = ["bache", "luminaria_danada", "basura", "agua", "veredas", "transito"];   // "otro" es gris a proposito
 function colorTipo(id, oscuro) {
   const m = CSS.match(new RegExp((oscuro ? ':root\\[data-tema="oscuro"\\] ' : "(?<!\\] )") + "\\.c-" + id + " \\{ --c: (#[0-9a-fA-F]{6})"));
@@ -62,7 +65,7 @@ const NORMAL = 15, DALTONISMO = 8;
 export function revisar() {
   const fallas = [], lineas = [];
   const pedir = (ok, texto) => { lineas.push((ok ? "  ok    " : "  FALLA ") + texto); if (!ok) fallas.push(texto); };
-  for (const [modo, v, oscuro] of [["claro", CLARO, false], ["oscuro", OSCURO, true]]) {
+  for (const [modo, v, oscuro] of [["claro", CLARO, false], ["oscuro", OSCURO, true], ["asfalto", ASFALTO, null]]) {
     lineas.push("Modo " + modo);
     const texto = [
       ["texto", "fondo"], ["texto", "superficie"], ["texto-suave", "superficie"], ["texto-suave", "fondo"],
@@ -71,6 +74,7 @@ export function revisar() {
       ["ok", "superficie"], ["error", "superficie"], ["azul-texto", "superficie"],
     ];
     for (const [t, f] of texto) { const c = contraste(v[t], v[f]); pedir(c >= 4.5, `texto ${t} sobre ${f}: ${c.toFixed(2)}:1 (minimo 4.5)`); }
+    if (oscuro === null) continue;      // en el asfalto solo hay texto: los puntos y estados son del mapa y del panel
     // estados como marcas (puntos del mapa, anillos, barras): 3:1 contra la superficie del panel
     for (const m of ["verde", "naranja", "rojo", "azul", "nuevo"]) {
       const c = contraste(v[m], v.superficie); pedir(c >= 3, `marca ${m} sobre superficie: ${c.toFixed(2)}:1 (minimo 3)`);

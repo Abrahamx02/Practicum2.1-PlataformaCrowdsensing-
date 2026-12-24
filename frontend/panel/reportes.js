@@ -1,10 +1,10 @@
-// Lista de reportes (paginas del servidor, con filtros) y la hoja de detalle. El operador ve lo que necesita para atender el
-// problema: dónde es, cómo llegar, las fotos y el seguimiento. El equipo de datos ve la calidad y decide los casos dudosos.
-import { reducirFoto } from "../js/foto.js";
+// Lista de reportes (paginas del servidor, con filtros) y la hoja de detalle del equipo de datos: dónde es, las fotos, la calidad y
+// la decisión sobre los casos dudosos. El operador trabaja en su Bandeja (mesa.js y caso.js).
 import { abrirVisor } from "../js/visor.js";
 import { abrirRuta } from "./ruta.js";
-import { api, enviarJson, estado, olvidarFoto, parametros, urlDeFoto, urlDeFotoSolucion } from "./datos.js";
-import { $, NOMBRE_ATENCION, NOMBRE_DIMENSION, NOMBRE_PRIORIDAD, aviso, avisoAlIr, colorDeNota, confirmar, conCarga, corre, cuantos, el, fechaLarga, hace, icono,
+import { api, enviarJson, estado, parametros, urlDeFoto } from "./datos.js";
+import { botonPrimero } from "./primero.js";
+import { $, NOMBRE_ATENCION, NOMBRE_DIMENSION, NOMBRE_PRIORIDAD, aviso, colorDeNota, conCarga, cuantos, el, fechaLarga, hace, icono,
          nombreCategoria, num, pildora, pildoraAtencion, placa } from "./ui.js";
 
 export const ganchos = { irA: null, irAlMapa: null, alCambiar: null, filtrar: null, abrir: (id) => abrirHoja(id) };
@@ -25,7 +25,6 @@ function nombreGravedad(categoria, valor) {
 const atiende = (categoria) => ((estado.config.categorias || []).find((x) => x.id === categoria) || {}).atiende || "";
 const CANAL = { web: "navegador", pwa: "app instalada desde el navegador", app: "app de Android/iOS" };
 const puede = (permiso) => estado.perfil && estado.perfil.permisos.includes(permiso);
-const veCalidad = () => puede("ver_datos") || puede("decidir_calidad");
 
 // «confirma otro reporte» no es un defecto del dato; y «zona» se dice igual que en el resto del panel
 const TEXTO_MOTIVO = { "fuera de la zona": "fuera de las parroquias", "duplicado": "repetido de la misma persona" };
@@ -33,34 +32,29 @@ const NO_ES_PROBLEMA = ["confirma otro reporte", "repite un reporte propio"];
 export const motivos = (r) => (r.motivo_calidad || "").split(", ").filter((m) => m && !NO_ES_PROBLEMA.includes(m)).map((m) => TEXTO_MOTIVO[m] || m);
 
 // ---------- lista ----------
-export function crearLista({ modo = "calidad", extra = {} } = {}) {
+export function crearLista() {
   const lista = el("div", { class: "lista lista-reportes" });
   const cuenta = el("span", { class: "cuenta" });
   const mas = el("button", { type: "button", class: "boton boton-secundario", text: "Ver más", hidden: true });
   let siguiente = null, pedido = 0;
 
   function fila(r) {
-    const derecha = modo === "atencion"
-      ? el("span", { class: "pildoras-columna" }, pildoraAtencion(r.estado_atencion),
-          corre(r) ? el("small", { class: "prioridad-alta", text: "Prioridad alta" }) : null)
-      : pildora(r.estado_calidad, r.puntaje_calidad);
     return el("button", { type: "button", class: "fila-reporte", onclick: () => abrirHoja(r.id) },
       el("span", { class: "ico-cat c-" + r.categoria }, icono(r.categoria)),
       el("span", { class: "fila-texto" }, el("strong", {}, nombreCategoria(estado.config, r.categoria), placa(r.id)),
         r.descripcion ? el("span", { class: "fila-desc", text: r.descripcion }) : null,
         el("small", { class: "fila-lugar" }, icono("pin"), lugarCorto(r) + (r.referencia ? " (" + r.referencia + ")" : "")),
         el("small", { text: [hace(r.recibido_en), r.num_fotos ? r.num_fotos + (r.num_fotos > 1 ? " fotos" : " foto") : (r.descripcion ? "" : "sin descripción ni foto")].filter(Boolean).join(", ") }),
-        r.estado_calidad === "descartar" && modo === "atencion" ? el("small", { class: "fila-descartado", text: "Descartado: " + (motivos(r).join(", ") || "lo decidió una persona del equipo") }) : null,
         r.confirmaciones ? el("small", { class: "confirmado", text: "Confirmado por " + r.confirmaciones + (r.confirmaciones === 1 ? " persona más" : " personas más") })
           : r.principal_id ? el("small", { class: "confirmado", text: "Mismo problema que el #" + r.principal_id }) : null),
-      derecha, icono("siguiente", "icono chevron"));
+      pildora(r.estado_calidad, r.puntaje_calidad), icono("siguiente", "icono chevron"));
   }
 
   async function cargar(desdeCero = true) {
     const mio = ++pedido;
     if (desdeCero) { siguiente = null; lista.replaceChildren(...[1, 2, 3].map(() => el("div", { class: "esqueleto" }))); }
     try {
-      const r = await api("/reportes?" + parametros({ limite: 40, antes_de_id: desdeCero ? "" : siguiente, contar: desdeCero ? "true" : "false", ...extra }).toString());
+      const r = await api("/reportes?" + parametros({ limite: 40, antes_de_id: desdeCero ? "" : siguiente, contar: desdeCero ? "true" : "false" }).toString());
       if (mio !== pedido) return;
       if (desdeCero) {
         cuenta.textContent = num(r.total) + (r.total === 1 ? " reporte" : " reportes");
@@ -115,76 +109,8 @@ function fotosDelReporte(r) {
     const abrir = el("button", { type: "button", class: "ver-foto", "aria-label": "Ver en grande la foto " + f.orden, disabled: true, onclick: () => { const lista = vistas.filter(Boolean); abrirVisor(lista, lista.indexOf(vistas[i])); } }, imagen);
     urlDeFoto(f.id).then((u) => { imagen.src = u; vistas[i] = { url: u, texto: "Reporte #" + r.id }; abrir.disabled = false; caja.classList.remove("cargando-foto"); }).catch(() => { caja.textContent = "No se pudo abrir la foto"; });
     caja.append(abrir);
-    if (puede("moderar_fotos")) {
-      caja.append(el("button", { type: "button", class: "quitar", "aria-label": "Quitar la foto " + f.orden + " (caras, placas u otros datos personales)", title: "Quitar: se ven caras, placas u otros datos personales",
-        onclick: async () => {
-          if (!await confirmar({ titulo: "¿Quitar esta foto?", texto: "El reporte se queda, pero sin esta foto. Hazlo si se ven caras, placas u otros datos personales.", boton: "Quitar foto", peligro: true })) return;
-          try {
-            await api("/fotos/" + f.id, { method: "DELETE" });
-            olvidarFoto(f.id);
-            despuesDeCambiar(await api("/reportes/" + r.id), "Foto quitada.");
-          } catch (e) { aviso(e.message, "error"); }
-        } }, icono("cerrar")));
-    }
     return caja;
   }));
-}
-
-function fotoDeSolucion(r) {
-  if (!r.foto_solucion || !puede("ver_incidencias")) return null;
-  const caja = el("figure", { class: "foto-resuelta" });
-  const imagen = el("img", { alt: "Foto de la solución del problema" });
-  urlDeFotoSolucion(r.principal_id || r.id).then((u) => { imagen.src = u; imagen.onload = () => URL.revokeObjectURL(u); })
-    .catch(() => { caja.textContent = "No se pudo abrir la foto"; });
-  caja.append(imagen, el("figcaption", { text: "Foto de la solución" }));
-  return caja;
-}
-
-function controlesDeAtencion(r) {
-  if (!puede("gestionar_incidencias")) return null;
-  if (r.principal_id) return null;              // el seguimiento se hace en el reporte principal (ver mismoProblema)
-  let elegido = r.estado_atencion;
-  let foto = null;
-  // foto del trabajo terminado: solo con «Resuelto»; la ve cada persona que reportó el problema
-  const vista = el("img", { class: "foto-solucion-vista", alt: "Foto de la solución", hidden: "" });
-  const archivo = el("input", { type: "file", accept: "image/*", class: "solo-lector", id: "foto-solucion-" + r.id,
-    onchange: async () => {
-      const f = archivo.files && archivo.files[0];
-      if (!f) return;
-      try {
-        foto = await reducirFoto(f, estado.config.captura.foto_max_lado_px, estado.config.captura.foto_calidad);
-        vista.src = foto.urlVistaPrevia; vista.hidden = false; recordar(); etiquetaFoto.lastChild.textContent = "Cambiar la foto";
-      } catch (e) { aviso("No se pudo usar esa imagen. Prueba con otra foto.", "error"); }
-    } });
-  const etiquetaFoto = el("label", { class: "boton boton-secundario", for: "foto-solucion-" + r.id }, icono("camara"),
-    el("span", { text: r.foto_solucion ? "Reemplazar la foto de la solución" : "Agregar foto de la solución" }));
-  const bloqueFoto = el("div", { class: "foto-solucion", hidden: elegido === "resuelto" ? null : "" }, archivo, etiquetaFoto, vista,
-    el("p", { class: "paso-ayuda nota", text: "Opcional. Muestra el arreglo; evita caras y placas de carros." }));
-  const botones = Object.entries(NOMBRE_ATENCION).map(([clave, texto]) => el("button", { type: "button", "aria-pressed": String(clave === elegido), text: texto,
-    onclick: (e) => { elegido = clave; bloqueFoto.hidden = clave !== "resuelto"; recordar(); botones.forEach((b) => b.setAttribute("aria-pressed", String(b === e.currentTarget))); } }));
-  const prioridad = el("select", { "aria-label": "Prioridad" }, ...Object.entries(NOMBRE_PRIORIDAD).map(([k, t]) => el("option", { value: k, text: "Prioridad " + t.toLowerCase() })));
-  prioridad.value = r.prioridad;
-  const nota = el("textarea", { rows: "2", maxlength: "500", placeholder: "Nota para el historial (opcional): qué se hizo, quién lo atiende…" });
-  // Cerrar un problema sin foto ni nota deja a la gente sin saber qué se hizo: se recuerda (o se exige, según Ajustes)
-  const recordatorio = el("p", { class: "paso-ayuda nota recordatorio", hidden: true });
-  const faltaExplicar = () => ["resuelto", "no_procede"].includes(elegido) && elegido !== r.estado_atencion && !nota.value.trim() && !(foto && elegido === "resuelto");
-  const recordar = () => {
-    recordatorio.hidden = !faltaExplicar();
-    recordatorio.textContent = elegido === "resuelto" ? "Una foto o una nota corta de qué se hizo ayuda a que la gente confíe en que se resolvió." : "Cuenta en la nota por qué no procede: así queda claro para el equipo.";
-  };
-  nota.addEventListener("input", recordar);
-  const guardar = el("button", { type: "button", class: "boton boton-primario", text: "Guardar seguimiento", onclick: () => conCarga(guardar, async () => {
-    if (faltaExplicar() && !await confirmar({ titulo: elegido === "resuelto" ? "¿Marcar como resuelto sin foto ni nota?" : "¿Cerrar sin explicar por qué?",
-      texto: elegido === "resuelto" ? "Quien lo reportó verá «Resuelto», pero no qué se hizo." : "En el historial no quedará el motivo.", boton: "Guardar así", cancelar: "Agregar una nota" })) { nota.focus(); return; }
-    try {
-      const cuerpo = { estado_atencion: elegido, prioridad: prioridad.value, nota: nota.value.trim() };
-      if (foto && elegido === "resuelto") cuerpo.foto_solucion_base64 = foto.base64;
-      const nuevo = await enviarJson("/incidencias/" + r.id, "PATCH", cuerpo);
-      despuesDeCambiar(nuevo, "Seguimiento guardado.");
-    } catch (e) { aviso(e.message, "error"); }
-  }) });
-  return el("section", { class: "seguimiento" }, el("h3", { text: "Seguimiento del municipio" }),
-    el("div", { class: "segmentos segmentos-ancho", role: "group", "aria-label": "Estado de atención" }, ...botones), bloqueFoto, prioridad, nota, recordatorio, guardar);
 }
 
 // Reportes del mismo problema: uno que se sumó lleva al principal; el principal separa a quienes lo apoyaron de los envíos
@@ -192,7 +118,7 @@ function controlesDeAtencion(r) {
 function mismoProblema(r) {
   if (r.principal_id) {
     return el("div", { class: "alerta mismo-problema" }, icono("enlace"), el("div", {},
-      el("p", { text: "Es el mismo problema que el #" + r.principal_id + ". El seguimiento del Municipio se hace en ese reporte y se aplica a los dos." }),
+      el("p", { text: "Es el mismo problema que el #" + r.principal_id + ". Lo que haga el Municipio se aplica a los dos." }),
       el("button", { type: "button", class: "boton boton-primario boton-chico", text: "Ir al reporte #" + r.principal_id, onclick: () => abrirHoja(r.principal_id) })));
   }
   if (!r.grupo || !r.grupo.length) return null;
@@ -219,7 +145,7 @@ function historial(r) {
       el("small", { text: fechaLarga(h.cuando) + ", " + h.quien + ", prioridad " + h.prioridad }), h.nota ? el("p", { text: h.nota }) : null))));
 }
 
-// El lugar, primero y en grande: es lo que necesita la cuadrilla para ir. Con enlaces para llegar y para ver lo cercano.
+// El lugar, primero y en grande. Con enlaces para llegar y para ver lo cercano.
 function bloqueLugar(r) {
   const hoja = $("hoja");
   const coordenadas = r.lat.toFixed(5) + ", " + r.lon.toFixed(5);
@@ -236,7 +162,6 @@ function bloqueLugar(r) {
     el("div", { class: "lugar-acciones" },
       el("button", { type: "button", class: "boton boton-secundario", onclick: () => abrirRuta(r) }, icono("ruta"), "Cómo llegar"),
       ganchos.irAlMapa ? el("button", { type: "button", class: "boton boton-secundario", onclick: () => { hoja.close(); ganchos.irAlMapa(r.lat, r.lon, r.principal_id || r.id); } }, icono("mapa"), "Ver en el mapa") : null),
-    veCalidad() || !avisoAlIr(r) ? null : el("p", { class: "aviso-al-ir" }, icono("info"), el("span", { text: avisoAlIr(r) })),
     el("p", { class: "lugar-relacionados" }, copiar),
     ganchos.filtrar && (calle || r.zona_id) ? el("p", { class: "lugar-relacionados" }, el("span", { text: "Ver también:" }),
       calle ? el("button", { type: "button", class: "boton-enlace", text: "Otros reportes en " + calle, onclick: () => { hoja.close(); ganchos.filtrar({ texto: calle }); } }) : null,
@@ -268,8 +193,8 @@ function pintarHoja(r) {
     el("div", { class: "hoja-cuerpo" },
       bloqueLugar(r),
       fotosDelReporte(r),
-      el("div", { class: "fila-pildoras" }, pildoraAtencion(r.estado_atencion), veCalidad() ? pildora(r.estado_calidad, r.puntaje_calidad) : null,
-        r.revisado && veCalidad() ? el("span", { class: "etiqueta-chica", text: "Decidido por una persona" }) : null,
+      el("div", { class: "fila-pildoras" }, pildoraAtencion(r.estado_atencion), pildora(r.estado_calidad, r.puntaje_calidad),
+        r.revisado ? el("span", { class: "etiqueta-chica", text: "Decidido por una persona" }) : null,
         el("span", { class: "etiqueta-chica prioridad-" + r.prioridad, text: "Prioridad " + NOMBRE_PRIORIDAD[r.prioridad].toLowerCase() }),
         r.gravedad ? el("span", { class: "nivel-pildora nivel-" + r.gravedad, text: "Según quien reporta: " + nombreGravedad(r.categoria, r.gravedad).toLowerCase() }) : null),
       el("p", { class: "descripcion-reporte" + (r.descripcion ? "" : " vacia"), text: r.descripcion || "Quien reportó no escribió una descripción." }),
@@ -277,12 +202,9 @@ function pintarHoja(r) {
         " m (de cualquier tipo). La prioridad automática sube cuando se concentran reportes." }) : null,
       atiende(r.categoria) ? el("p", { class: "paso-ayuda nota", text: "Le corresponde a: " + atiende(r.categoria) + "." }) : null,
       mismoProblema(r),
-      fotoDeSolucion(r),
-      controlesDeAtencion(r),
+      botonPrimero(r, async () => { try { pintarHoja(await api("/reportes/" + r.id)); } catch (e) { hoja.close(); } if (ganchos.alCambiar) ganchos.alCambiar(); }),
       historial(r),
-      // el operador no ve puntajes; el equipo de datos los tiene abiertos, que es lo suyo
-      veCalidad() ? el("details", { class: "plegable", open: !puede("gestionar_incidencias") ? "" : null },
-        el("summary", { text: "Calidad del dato" }), avisoDeCalidad(r), porQue, acciones) : null,
+      el("details", { class: "plegable", open: true }, el("summary", { text: "Calidad del dato" }), avisoDeCalidad(r), porQue, acciones),
       el("details", { class: "plegable" }, el("summary", { text: "Datos técnicos" }),
       el("dl", { class: "datos" },
         dato("Capturado", fechaLarga(r.fecha_dispositivo)),

@@ -4,7 +4,7 @@ from typing import Annotated, Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from fastapi.responses import StreamingResponse
 
-from backend import ajustes, almacen, cache, diccionario, paquete, repositorio
+from backend import ajustes, almacen, atencion, cache, diccionario, paquete, repositorio
 from backend.esquemas import ReglasCalidad
 from backend.base import conexion
 from backend.config import CONFIG, IDS_CATEGORIAS
@@ -65,6 +65,9 @@ def un_reporte(reporte_id: Annotated[int, Path(ge=1, le=2147483647)], usuario=De
         fila = repositorio.obtener_reporte(con, reporte_id)
         if fila is not None and tiene(usuario, "ver_incidencias"):
             fila["historial"] = repositorio.historial(con, reporte_id)
+            atencion.detalle(con, fila)
+        elif fila is not None and tiene(usuario, "pedir_primero"):
+            fila["pedido"] = next((p for p in atencion.pedidos(con)["datos"] if p["id"] == (fila["principal_id"] or fila["id"])), None)
     if fila is None:
         raise HTTPException(status_code=404, detail="No existe ese reporte")
     return fila
@@ -103,7 +106,7 @@ def estadisticas(f: Filtros = Depends(filtros_de_consulta), usuario=Depends(requ
                        "minutos_duplicado": cal["minutos_duplicado"], "fuera_de_area": cal["fuera_de_area"],
                        "agrupar_distancia_m": CONFIG["incidencias"]["agrupar_distancia_m"],
                        "originales": {k: ajustes.valor_original(k) for k in CLAVES_CALIDAD}}
-    datos["metas"] = {k: CONFIG["metas"][k] for k in ("dias_para_resolver", "porcentaje_resueltos")}
+    datos["metas"] = {"porcentaje_resueltos": CONFIG["metas"]["porcentaje_resueltos"], "plazos": dict(CONFIG["plazos"])}
     cache.guardar(clave, datos, 20)           # 20 s: muchas personas mirando el tablero no repiten la consulta
     return datos
 
@@ -185,11 +188,12 @@ def exportar_csv(request: Request, f: Filtros = Depends(filtros_de_consulta), us
 def exportar_xlsx(request: Request, f: Filtros = Depends(filtros_de_consulta), usuario=Depends(requiere("exportar"))):
     """Excel legible (nombres en vez de codigos, hora de Loja), hasta 20 000 reportes con los filtros elegidos."""
     from backend.rutas_operador import COLUMNAS_INFORME, _legible
+    columnas = [c for c in COLUMNAS_INFORME if c[0] != "encargado"]            # a quien se mando es cosa del operador
     _registrar_descarga(request, usuario, "xlsx")
     with conexion() as con:
         filas, _ = repositorio.listar_reportes(con, f, None, 20000)
-    valores = [[paquete.neutralizar(v) if isinstance(v, str) else v for v in (_legible(c, r) for c, _ in COLUMNAS_INFORME)] for r in filas]
-    return Response(content=paquete.xlsx([t for _, t in COLUMNAS_INFORME], valores, "Reportes"),
+    valores = [[paquete.neutralizar(v) if isinstance(v, str) else v for v in (_legible(c, r) for c, _ in columnas)] for r in filas]
+    return Response(content=paquete.xlsx([t for _, t in columnas], valores, "Reportes"),
                     media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     headers={"Content-Disposition": "attachment; filename=reportes.xlsx"})
 

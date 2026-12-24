@@ -10,6 +10,7 @@ os.environ.setdefault("ADMIN_USUARIO", "admin-pruebas")
 os.environ.setdefault("ADMIN_CLAVE_INICIAL", "Clave-Inicial-Pruebas-2026")
 os.environ.setdefault("DIRECCIONES", "0")      # sin consultas a Nominatim en las pruebas
 os.environ.setdefault("RUTAS", "0")            # ni al servicio de rutas
+os.environ.setdefault("CLIMA", "0")            # ni al del clima
 
 import psycopg
 import pytest
@@ -83,7 +84,8 @@ def _preparar_cuentas(c):
         if existe:
             # de una corrida anterior: se deja la clave conocida
             con.execute("UPDATE usuarios SET clave_hash = %s, debe_cambiar_clave = false, activo = true, rol = 'administrador', "
-                        "intentos_fallidos = 0, bloqueado_hasta = NULL WHERE id = %s", (cuentas.hash_clave(CLAVES["administrador"]), existe[0]))
+                        "ultimo_acceso = now() WHERE id = %s", (cuentas.hash_clave(CLAVES["administrador"]), existe[0]))
+            con.execute("DELETE FROM intentos_acceso")
         for rol in ("visualizador", "operador"):
             con.execute("DELETE FROM usuarios WHERE usuario = %s", (USUARIOS[rol],))
     if not existe:

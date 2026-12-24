@@ -76,7 +76,8 @@ const vozGuardada = () => { try { return localStorage.getItem("mcs.voz") !== "no
 // un solo mapa para todas las rutas: se vuelve a usar en lugar de crear otro cada vez
 let mapaRuta = null, oyente = {};
 
-export function abrirRuta(r) {
+// opciones: { ruta: de dónde se pide (la cuadrilla solo pide las de sus lugares), alLlegar: texto del botón, hacer: lo que hace }
+export function abrirRuta(r, opciones = {}) {
   const destino = [r.lat, r.lon], nombre = nombreCategoria(estado.config, r.categoria);
   let modo = "auto", rutas = {}, tramos = [];
   let aqui = null, precision = null, rumbo = null, aMano = false, vigilancia = null, pantallaDespierta = null;
@@ -122,7 +123,7 @@ export function abrirRuta(r) {
   const viaje = el("div", { class: "ruta-viaje", hidden: true }, falta, hayVoz ? botonVoz : null, el("button", { type: "button", class: "boton boton-secundario", text: "Terminar", onclick: () => terminarViaje() }));
   const panel = el("div", { class: "ruta-panel" }, previa, viaje);
   const ventana = el("dialog", { class: "hoja hoja-ruta", "aria-labelledby": "titulo-ruta", "data-fija": "" }, el("div", { class: "hoja-caja" },
-    el("div", { class: "ruta-barra" }, el("button", { type: "button", class: "boton-icono", "aria-label": "Volver al reporte", onclick: () => ventana.close() }, icono("atras")),
+    el("div", { class: "ruta-barra" }, el("button", { type: "button", class: "boton-icono", "aria-label": "Volver", onclick: () => ventana.close() }, icono("atras")),
       el("div", {}, el("h2", { id: "titulo-ruta", text: "Cómo llegar" }), el("small", {}, nombre, " ", placa(r.id)))),
     el("div", { class: "ruta-mapa" }, mapa.elemento, letrero, recentrar), panel));
 
@@ -155,7 +156,7 @@ export function abrirRuta(r) {
 
   // ---------- cálculo ----------
   async function pedirRuta(clave) {
-    try { return await enviarJson("/reportes/" + r.id + "/ruta", "POST", { lat: aqui[0], lon: aqui[1], modo: clave }); }
+    try { return await enviarJson(opciones.ruta || "/reportes/" + r.id + "/ruta", "POST", { lat: aqui[0], lon: aqui[1], modo: clave }); }
     catch (e) {
       if (e.estado === 401) throw e;                                   // la sesión venció: el panel vuelve a la entrada
       return { ...lineaRecta(aqui, destino), fallo: e.estado === 429 ? "Pediste muchas rutas seguidas. Espera un momento y vuelve a intentarlo." : "" };
@@ -281,7 +282,7 @@ export function abrirRuta(r) {
     dejarDormir();
     letrero.className = "ruta-letrero llegaste";
     letrero.replaceChildren(icono("check"), el("div", {}, el("strong", { text: "Llegaste" }), el("small", { text: r.referencia ? "Busca: «" + r.referencia + "»" : "El problema está a unos pasos." })));
-    falta.replaceChildren(el("button", { type: "button", class: "boton boton-primario", onclick: () => ventana.close() }, estado.perfil && estado.perfil.permisos.includes("gestionar_incidencias") ? "Actualizar el reporte" : "Ver el reporte"));
+    falta.replaceChildren(el("button", { type: "button", class: "boton boton-primario", onclick: () => { ventana.close(); if (opciones.hacer) opciones.hacer(); } }, opciones.alLlegar || "Ver el reporte"));
   }
 
   // ---------- dónde está la persona ----------

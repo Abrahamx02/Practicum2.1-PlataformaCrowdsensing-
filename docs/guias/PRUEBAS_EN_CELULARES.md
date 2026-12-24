@@ -11,7 +11,7 @@ Dirección probada: https://____________  ·  Versión: ____  ·  Fecha: ____  �
 | 4 | Obtener ubicación al aire libre | Medidor en verde (±20 m o menos) | | | |
 | 5 | Obtener ubicación dentro de un edificio | Precisión baja avisada, se puede continuar | | | |
 | 6 | Abrir la app por primera vez | Bienvenida con «Acepto y empiezo»; al volver a abrirla ya no aparece | | | |
-| 7 | Envío completo sin foto | «Reporte enviado» con el número de reporte | | | |
+| 7 | Envío completo sin foto | «Listo, ya lo tiene el Municipio», con la placa y su número | | | |
 | 8 | Envío con 5 fotos (cámara y galería, con el botón «Agregar foto») | Miniaturas con peso en KB; la 6.ª no se permite; envío correcto | | | |
 | 9 | Descripción de 280 letras | Se envía completa; el contador no pasa de 280 | | | |
 | 10 | Modo avión: abrir la página, reportar y reconectar | La página abre; «Guardado en tu celular»; llega solo al volver internet | | | |
@@ -22,7 +22,7 @@ Dirección probada: https://____________  ·  Versión: ____  ·  Fecha: ____  �
 | 15 | Escribir la descripción con el teclado abierto | El botón «Continuar» sigue visible encima del teclado | | | |
 | 16 | Pantalla «Revisa y envía» en un celular pequeño | Aparece «Ver más» si hay contenido abajo; el botón «Enviar» siempre visible | | | |
 | 17 | App instalada (APK en Android / IPA en iPhone) | Abre, toma ubicación y envía al servidor público | | | |
-| 18 | «Mis reportes» después de que el operador cambie el estado | Muestra «En atención» o «Resuelto» | | | |
+| 18 | «Mis reportes» después de que el operador cambie el estado | Muestra «En camino» o «Resuelto»; en los resueltos pregunta si quedó bien | | | |
 | 19 | Entrar al panel con cada rol (visualizador, operador, administrador) | Cada uno ve solo sus vistas; el administrador no ve reportes | | | |
 | 20 | Elegir el tipo de problema, escribir unos segundos y pasar a «Dónde» (a cielo abierto) | La ubicación ya está lista y «Continuar» se puede tocar enseguida | | | |
 | 21 | Enviar un reporte, borrar los datos del sitio en el navegador y volver a abrir la app | «Mis reportes» muestra el mismo código y el reporte enviado | | | |
@@ -32,8 +32,8 @@ Dirección probada: https://____________  ·  Versión: ____  ·  Fecha: ____  �
 | 25 | Celular de gama baja (2 GB de RAM o menos) | Las pantallas cambian sin trabas; no hay animaciones | | | |
 | 26 | Abrir el enlace del QR del panel (instalación local con túnel) | Carga con HTTPS y la ubicación funciona | | | |
 | 27 | Tocar «Agregar foto» | iPhone: el menú del sistema (tomar foto o fototeca). Android: «Tomar foto» abre la cámara y «Elegir de la galería» las fotos | | | |
-| 28 | Seis reportes de tipos distintos a menos de 150 m (personas distintas) | En la bandeja, los problemas de esa zona suben a prioridad media (desde 3) y alta (desde 6) | | | |
-| 29 | Ubicación bajo techo (más de ±50 m) | Aviso arriba del mapa y botón «Buscar de nuevo»; con buena precisión el botón no aparece | | | |
+| 28 | Diez reportes de tipos distintos a menos de 150 m (personas y conexiones distintas) | En la bandeja, los problemas de esa zona suben a prioridad media (con 25, a alta) | | | |
+| 29 | Ubicación bajo techo (más de ±50 m) | Aviso sobre el mapa y botón «Buscar otra vez»; con buena precisión el botón no aparece | | | |
 | 30 | Abrir la pestaña «Ciudad» (o la página `/mapa/`) | Carga sin cuenta: cifras y mapa de problemas; al tocar un punto, su estado, sin descripción ni fotos | | | |
 | 31 | Comparar el logo y el nombre | Dice «Urbánica» con el logo nuevo; en modo oscuro el fondo es negro y se lee bien | | | |
 | 32 | Zona concurrida (piloto: 3 personas a 50 m) | Antes de enviar, aviso «Ya hay muchos reportes en esta zona»; se puede enviar igual | | | |

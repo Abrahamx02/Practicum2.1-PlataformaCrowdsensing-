@@ -13,7 +13,7 @@ const puede = (permiso) => estado.perfil && estado.perfil.permisos.includes(perm
 const LISTAS = {
   zona: ["Parroquia", () => [["", "Todas"], ...estado.zonas.map((z) => [String(z.id), z.nombre]), ["0", "Fuera de las parroquias"]]],
   categoria: ["Tipo de problema", () => [["", "Todos"], ...(estado.config ? estado.config.categorias : []).map((c) => [c.id, c.nombre])]],
-  atencion: ["Estado", () => [["", "Todos"], ["nuevo,en_atencion", "Abiertos (recibido o en atención)"], ...Object.entries(NOMBRE_ATENCION)]],
+  atencion: ["Estado", () => [["", "Todos"], ["nuevo,en_atencion", "Abiertos (recibidos o en camino)"], ...Object.entries(NOMBRE_ATENCION)]],
   prioridad: ["Prioridad", () => [["", "Todas"], ["alta", "Alta"], ["media", "Media"], ["baja", "Baja"]]],
   periodo: ["Periodo", () => PERIODOS],
   hora: ["Hora del día", () => HORAS],

@@ -49,8 +49,10 @@ test("una lista desplegable abierta no es un teclado: la barra de abajo se queda
   assert.equal(tecladoAbierto(false, 760, 420), false);
 });
 
-test("el panel del equipo se maneja con botones: no carga gestos", () => {
-  for (const f of ["panel.js", "reportes.js", "bandeja.js", "ui.js"]) {
+test("el panel del equipo se maneja con botones: el único gesto es subir y bajar la lista de la Bandeja, y también tiene botón", () => {
+  const mesa = readFileSync(new URL("../frontend/panel/mesa.js", import.meta.url), "utf8");
+  for (const t of ["Mapa grande", "Ver lista", "mesa-asa"]) assert.ok(mesa.includes(t), t);
+  for (const f of ["panel.js", "reportes.js", "caso.js", "cuadrillas.js", "miruta.js", "informe.js", "ui.js"]) {
     assert.doesNotMatch(readFileSync(new URL("../frontend/panel/" + f, import.meta.url), "utf8"), /gestos\.js/, f);
   }
   assert.doesNotMatch(readFileSync(new URL("../frontend/js/interfaz.js", import.meta.url), "utf8"), /gestos\.js/);

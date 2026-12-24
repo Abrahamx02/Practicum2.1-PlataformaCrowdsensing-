@@ -1,5 +1,5 @@
-"""Rutas del operador municipal: bandeja de incidencias, cambio de estado y prioridad (con historial), decision de calidad,
-fotos con caras o placas y el informe de incidencias por zona y periodo.
+"""Rutas del operador municipal: la Bandeja (lista y mapa juntos), cambio de estado y prioridad (con historial y deshacer), decision
+de calidad, fotos con caras o placas y el informe de incidencias por zona y periodo. Asignar a una cuadrilla: rutas_cuadrillas.py.
 """
 import csv
 import io
@@ -8,13 +8,13 @@ from datetime import datetime, timedelta, timezone
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 
-from backend import almacen, cache, caminos, mapa, paquete, repositorio
+from backend import almacen, atencion, cache, caminos, paquete, repositorio
 from backend.fotos import revisar_foto
 from backend.base import conexion
 from backend.config import CONFIG
-from backend.esquemas import CambioDeAtencion, Decision, PedidoRuta
+from backend.esquemas import CambioDeAtencion, Decision, PedidoRuta, VariosReportes
 from backend.filtros import filtros_de_consulta
 from backend.permisos import requiere, tiene
 from backend.repositorio import Filtros
@@ -33,6 +33,74 @@ def _periodo_por_defecto(f: Filtros):
     if not f.desde and not f.hasta and CONFIG["incidencias"]["dias_bandeja"]:            # 0 = todos
         f.desde = datetime.now(timezone.utc) - timedelta(days=CONFIG["incidencias"]["dias_bandeja"])
     return f
+
+
+Grupo = Literal["por_atender", "en_camino", "por_confirmar", "cerrados"]
+
+
+def _de_la_bandeja(f: Filtros, grupo=None):
+    """Lo abierto se ve siempre, tenga la fecha que tenga: un problema viejo sin resolver no puede desaparecer de la lista. Lo cerrado,
+    solo lo de los ultimos dias (Ajustes)."""
+    f.solo_principales = f.sin_descartados = True
+    f.grupo = grupo
+    if not f.desde and not f.hasta and CONFIG["incidencias"]["dias_bandeja"]:
+        f.cerrados_desde = datetime.now(timezone.utc) - timedelta(days=CONFIG["incidencias"]["dias_bandeja"])
+    return f
+
+
+def _al_dia():
+    """Lo que cambia solo con el tiempo (vencidos, asignaciones sin novedades). Una vez por minuto como mucho y sin frenar la Bandeja."""
+    if cache.leer("mantener"):
+        return
+    cache.guardar("mantener", True, 60)
+    try:
+        with conexion() as con:
+            atencion.mantener(con)
+    except Exception as error:
+        atencion.log.warning("El mantenimiento de la Bandeja queda para el siguiente minuto: %s", str(error).splitlines()[0][:150])
+
+
+@router.get("/incidencias")
+def bandeja(grupo: Grupo = "por_atender", orden: Literal["espera", "urgente", "nuevos"] = "espera", salto: int = Query(default=0, ge=0, le=100000),
+            limite: int = Query(default=50, ge=1, le=200), f: Filtros = Depends(filtros_de_consulta), usuario=Depends(requiere("ver_incidencias"))):
+    """Una pagina de la lista, cuantos hay en cada estado con esos filtros y lo que conviene mirar primero."""
+    _al_dia()
+    f = _de_la_bandeja(f, grupo)
+    with conexion() as con:
+        datos = atencion.bandeja(con, f, orden, salto, limite)
+        # los cuatro contadores son de toda la ciudad; «total», de lo que se ve en el mapa si la lista lo sigue
+        datos["grupos"] = atencion.contar_grupos(con, repositorio.replace(f, bbox=None))
+        datos["total"] = repositorio.contar_reportes(con, f) if f.bbox else datos["grupos"][grupo]
+        if not salto:
+            datos["avisos"] = atencion.avisos(con, grupo)
+    c = CONFIG["cuadrillas"]
+    datos["reglas"] = {"cuadrillas": c["activo"], "lugares_por_dia": c["lugares_por_dia"], "dias_cerrados": CONFIG["incidencias"]["dias_bandeja"], "nota_al_cerrar": CONFIG["incidencias"]["nota_al_cerrar"]}
+    return datos
+
+
+@router.get("/incidencias/mapa")
+def mapa_de_la_bandeja(grupo: Grupo = "por_atender", zoom: int = Query(default=15, ge=1, le=22), f: Filtros = Depends(filtros_de_consulta),
+                       usuario=Depends(requiere("ver_incidencias"))):
+    """Los mismos problemas de la lista, como puntos (o agrupados si son muchos)."""
+    with conexion() as con:
+        return repositorio.mapa(con, _de_la_bandeja(f, grupo), zoom)
+
+
+@router.post("/incidencias/deshacer")
+def deshacer(pedido: VariosReportes, request: Request, usuario=Depends(requiere("gestionar_incidencias"))):
+    """Vuelve atras el ultimo cambio de esos problemas, si lo hizo esta misma persona hace menos de 10 minutos. Todo o nada."""
+    claves = []
+    with conexion() as con:
+        for reporte_id in sorted(set(pedido.reportes)):
+            principal, clave = atencion.deshacer(con, reporte_id, usuario["id"])
+            if principal is None:
+                raise HTTPException(status_code=404, detail="No existe ese reporte")
+            claves.append(clave)
+        repositorio.registrar_evento(con, usuario["rol"], "deshacer", "reportes " + ", ".join(map(str, sorted(set(pedido.reportes)))),
+                                     huella(ip_del_cliente(request)), usuario["id"])
+    almacen.borrar_objetos(claves)
+    cache.olvidar("estadisticas")
+    return {"deshechos": sorted(set(pedido.reportes))}
 
 
 @router.get("/incidencias/resumen")
@@ -54,8 +122,10 @@ def atender(reporte_id: ID, cambio: CambioDeAtencion, request: Request, usuario=
                             (", o agrega la foto de la solución." if cambio.estado_atencion == "resuelto" else "."))
     clave_vieja = None
     with conexion() as con:
-        fila = repositorio.cambiar_atencion(con, reporte_id, usuario["id"], cambio.estado_atencion, cambio.prioridad, cambio.nota)
+        fila = atencion.cambiar_atencion(con, reporte_id, usuario["id"], cambio.estado_atencion, cambio.prioridad, cambio.nota)
         if fila is not None and foto is not None:
+            if not fila["foto_solucion"]:
+                atencion.anotar_foto_nueva(con, reporte_id)
             clave_vieja = almacen.guardar_solucion(con, fila.get("principal_id") or fila["id"], usuario["id"], foto)
             fila["foto_solucion"] = True
         if fila is not None:
@@ -63,6 +133,7 @@ def atender(reporte_id: ID, cambio: CambioDeAtencion, request: Request, usuario=
                                          "reporte " + str(reporte_id) + ": " + fila["estado_atencion"] + ", prioridad " + fila["prioridad"],
                                          huella(ip_del_cliente(request)), usuario["id"])
             fila["historial"] = repositorio.historial(con, reporte_id)
+            atencion.detalle(con, fila)
     if fila is None:
         raise HTTPException(status_code=404, detail="No existe ese reporte")
     almacen.borrar_objetos([clave_vieja])
@@ -122,11 +193,15 @@ def ruta_al_reporte(reporte_id: ID, pedido: PedidoRuta, usuario=Depends(requiere
         destino = con.execute("SELECT lat, lon FROM reportes WHERE id = %s", (reporte_id,)).fetchone()
     if destino is None:
         raise HTTPException(status_code=404, detail="No existe ese reporte")
-    desde, hasta = (pedido.lat, pedido.lon), (destino[0], destino[1])
-    if not all(mapa.area_permitida(lon, lat, lon, lat) for lat, lon in (desde, hasta)):
-        return {**caminos.recta(desde, hasta), "lejos": True}
     # la conexion a la base ya se devolvio: no queda tomada mientras responde el servicio de rutas
-    return caminos.calcular(pedido.modo, desde, hasta)
+    return caminos.hasta_el_reporte(pedido.modo, (pedido.lat, pedido.lon), (destino[0], destino[1]))
+
+
+def _con_encargado(con, filas):
+    nombres = atencion.encargados(con, [r["id"] for r in filas])
+    for r in filas:
+        r["encargado"] = nombres.get(r["id"], "")
+    return filas
 
 
 @router.get("/incidencias/informe")
@@ -135,16 +210,16 @@ def informe(f: Filtros = Depends(filtros_de_consulta), usuario=Depends(requiere(
     f = _periodo_por_defecto(f)
     with conexion() as con:
         datos = repositorio.resumen_incidencias(con, f)
-        filas, _ = repositorio.listar_reportes(con, f, None, 1000)
+        filas = _con_encargado(con, repositorio.listar_reportes(con, f, None, 1000)[0])
     datos.update({"generado_en": datetime.now(timezone.utc), "desde": f.desde, "hasta": f.hasta,
                   "lista": [{k: r[k] for k in ("id", "recibido_en", "categoria", "descripcion", "direccion", "referencia", "zona", "lat", "lon", "estado_atencion",
-                                               "prioridad", "estado_calidad", "num_fotos", "atencion_actualizada_en", "confirmaciones")} for r in filas]})
+                                               "prioridad", "estado_calidad", "num_fotos", "atencion_actualizada_en", "confirmaciones", "encargado")} for r in filas]})
     return datos
 
 
 COLUMNAS_INFORME = [("id", "Número"), ("recibido_en", "Llegó"), ("categoria", "Tipo"), ("direccion", "Dirección"),
                     ("referencia", "Referencia"), ("zona", "Parroquia"), ("descripcion", "Descripción"),
-                    ("atiende", "Área responsable"), ("estado_atencion", "Estado"), ("prioridad", "Prioridad"), ("confirmaciones", "Confirmado por (personas)"),
+                    ("atiende", "Área responsable"), ("encargado", "Quién fue"), ("estado_atencion", "Estado"), ("prioridad", "Prioridad"), ("confirmaciones", "Confirmado por (personas)"),
                     ("num_fotos", "Fotos"), ("atencion_actualizada_en", "Último cambio"), ("lat", "Latitud"), ("lon", "Longitud")]
 NOMBRES_ESTADO = {e["id"]: e["nombre"] for e in CONFIG["incidencias"]["estados"]}
 NOMBRES_PRIORIDAD = {p["id"]: p["nombre"] for p in CONFIG["incidencias"]["prioridades"]}
@@ -173,7 +248,7 @@ def informe_descarga(request: Request, formato: Literal["csv", "xlsx", "geojson"
     """La lista del informe en Excel, CSV o GeoJSON (para abrir en un SIG), con los mismos filtros."""
     f = _periodo_por_defecto(f)
     with conexion() as con:
-        filas, _ = repositorio.listar_reportes(con, f, None, 5000)
+        filas = _con_encargado(con, repositorio.listar_reportes(con, f, None, 5000)[0])
         repositorio.registrar_evento(con, usuario["rol"], "exportar", "informe de incidencias (" + formato + ")",
                                      huella(ip_del_cliente(request)), usuario["id"])
     claves = [c for c, _ in COLUMNAS_INFORME]

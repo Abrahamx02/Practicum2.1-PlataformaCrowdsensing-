@@ -26,6 +26,8 @@ services:
         sync: false
       - key: DIRECCIONES_CONTACTO
         sync: false
+      - key: CLIMA
+        sync: false
       - key: LIMITE_BYTES_BASE
         value: "32000000000"
       - key: POOL_MAX

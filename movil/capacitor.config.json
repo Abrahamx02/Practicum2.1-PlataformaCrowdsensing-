@@ -10,6 +10,19 @@
     "allowMixedContent": false,
     "webContentsDebuggingEnabled": false
   },
+  "plugins": {
+    "SystemBars": { "style": "DARK" },
+    "CapacitorUpdater": {
+      "autoUpdate": false,
+      "updateUrl": "",
+      "statsUrl": "",
+      "channelUrl": "",
+      "appReadyTimeout": 15000,
+      "autoDeletePrevious": true,
+      "autoDeleteFailed": true,
+      "resetWhenUpdate": true
+    }
+  },
   "ios": {
     "contentInset": "never",
     "limitsNavigationsToAppBoundDomains": false

@@ -1,15 +1,15 @@
 # Entregar el sistema al Municipio de Loja
 
-El piloto corre con servicios gratuitos a nombre del equipo (Render y Azure para Estudiantes). Eso sirve para la universidad, pero no para el Municipio: una cuenta estudiantil vence a los 12 meses, está a nombre de una persona y no tiene contrato ni garantías. Este documento explica cómo pasar el sistema a una instalación propia del Municipio, con sus cuentas, su dominio y sus datos.
+Hoy la plataforma corre con servicios gratuitos a nombre del equipo (Render y Azure para Estudiantes). Eso sirve para la universidad, pero no para el Municipio: una cuenta estudiantil vence a los 12 meses, está a nombre de una persona y no tiene contrato ni garantías. Este documento explica cómo pasar el sistema a una instalación propia del Municipio, con sus cuentas, su dominio y sus datos.
 
 El sistema ya está preparado para eso: es un solo contenedor Docker más una base PostgreSQL con PostGIS, y no depende de ningún servicio propietario. Lo único que cambia de una instalación a otra son las variables de entorno.
 
 ## 1. Qué cambia cuando el Municipio es el dueño
 
-| Tema | En el piloto | Con el Municipio |
+| Tema | Hoy | Con el Municipio |
 |---|---|---|
-| Responsable de los datos (LOPDP) | La UTPL, para fines académicos | El Municipio, para atender problemas de la ciudad |
-| Consentimiento | Versión `v4`, estudio académico | Nueva versión del texto (subir a `v5` en `configuracion.json`) que nombre al Municipio como responsable y diga para qué usa los datos |
+| Responsable de los datos (LOPDP) | El equipo del Prácticum de la UTPL | El Municipio, para atender problemas de la ciudad |
+| Aviso de privacidad | Versión `v6`, con el equipo como responsable y los servidores fuera del país | En `configuracion.json`, bloque `consentimiento`: cambiar `responsable` y `servidores` y subir la versión a `v7`. La app vuelve a pedir la aceptación. El contacto se pone en Ajustes |
 | Servidor y base | Render gratis + Azure para Estudiantes | Servidor del Municipio o nube pagada a nombre del Municipio |
 | Dirección | `https://mcs-loja.onrender.com` (o la que se use) | Un dominio institucional, por ejemplo `reportes.loja.gob.ec` |
 | Cuentas del panel | Equipo del prácticum | Personal del Municipio (operadores y visualizadores) y su área de tecnología (administrador) |
@@ -42,7 +42,7 @@ Eso levanta cinco contenedores:
 | `cache` | Redis: los límites de envío y la caché se comparten entre los procesos |
 | `respaldo` | Un volcado diario de la base en `./respaldos`, guardando los últimos 14 días |
 
-Después se entra a `https://<dominio>/panel/` con la primera cuenta, se cambia la clave y se crean las cuentas del personal. La carpeta `respaldos/` debe copiarse a otro lugar (otro disco o el sistema de respaldos del Municipio); el procedimiento de restauración está en `docs/guias/DESPLIEGUE_EN_LA_NUBE.md`.
+Después se entra a `https://<dominio>/panel/` con la primera cuenta, se cambia la clave y se crean las cuentas del personal. Los respaldos no protegen de nada si se quedan en el mismo equipo: en `.env`, `CARPETA_RESPALDOS` puede apuntar a otro disco o a una carpeta de red, y ese destino tiene que estar cifrado (LUKS, BitLocker o el del propio sistema de respaldos), porque ahí van las ubicaciones y las fotos; el procedimiento de restauración está en `docs/guias/DESPLIEGUE_EN_LA_NUBE.md`.
 
 ### Opción B: nube administrada, pagada a nombre del Municipio
 
@@ -57,9 +57,9 @@ Otras nubes sirven igual, porque el sistema solo necesita un PostgreSQL con Post
 1. **Repositorio.** Transferir el repositorio a una organización de GitHub del Municipio, o que el Municipio haga una copia (fork). Así los cambios futuros y las apps salen de su cuenta.
 2. **Secretos nuevos.** El Municipio genera su propio `SECRETO_APP`, la clave de la base y la llave del mapa. Ninguno de los secretos del piloto se reutiliza.
 3. **Datos.** Dos caminos: empezar con la base vacía (recomendado: los datos del piloto son de un estudio académico con otro consentimiento) o, si las partes lo acuerdan, pasar solo los datos anonimizados con el paquete «publicable».
-4. **Consentimiento.** Redactar con el área legal el texto nuevo (responsable, finalidad, plazo de conservación, delegado de protección de datos) y subir la versión en `configuracion.json`.
+4. **Consentimiento.** Redactar con el área legal el texto nuevo (responsable, finalidad, plazo de conservación, delegado de protección de datos). El aviso está en `frontend/js/privacidad.js`; el responsable, los servidores y la versión, en `configuracion.json`; el plazo sale de Ajustes, Datos antiguos.
 5. **Dominio y HTTPS.** Apuntar el dominio institucional al servidor (opción A) o al servicio en la nube (opción B).
-6. **Apps.** En GitHub del Municipio: variable `MCS_SERVIDOR` con el dominio nuevo, y los secretos `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_CLAVE` y `ANDROID_KEY_ALIAS` con una llave de firma del Municipio (guardarla en un lugar seguro: sin ella no se pueden publicar actualizaciones de la misma app). Publicar una versión genera el APK y el paquete de iOS (ver `docs/guias/APPS_MOVILES.md`). Para publicar en Google Play o App Store se necesitan las cuentas de desarrollador del Municipio.
+6. **Apps.** En GitHub del Municipio: variable `MCS_SERVIDOR` con el dominio nuevo (y en el servidor, `URL_PUBLICA` con el mismo), y los secretos `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_CLAVE` y `ANDROID_KEY_ALIAS` con una llave de firma del Municipio (guardarla en un lugar seguro: sin ella no se pueden publicar actualizaciones de la misma app). Publicar una versión genera el APK y el paquete de iOS (ver `docs/guias/APPS_MOVILES.md`). Para publicar en Google Play o App Store se necesitan las cuentas de desarrollador del Municipio.
 7. **Zonas.** Subir los polígonos de las parroquias o barrios oficiales (GeoJSON) en Zonas: los reportes se asignan solos.
 8. **Cuentas y capacitación.** Crear una cuenta por persona: operadores para quienes atienden los problemas, visualizadores para quienes analizan y un administrador del área de tecnología. El manual de usuario trae una sección por rol.
 9. **Reglas de uso.** Ajustar en `configuracion.json` lo que dependa del Municipio: categorías, días de la bandeja, distancia para agrupar reportes del mismo problema y política de conservación.

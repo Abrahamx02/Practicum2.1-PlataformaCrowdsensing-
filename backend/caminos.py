@@ -14,7 +14,7 @@ import threading
 import time
 import urllib.request
 
-from backend import calidad
+from backend import calidad, mapa
 from backend.config import CONFIG, RUTAS_ACTIVAS, RUTAS_URL_AUTO, RUTAS_URL_PIE
 
 log = logging.getLogger("urbanica.caminos")
@@ -108,11 +108,13 @@ def leer_respuesta(datos):
     return {"tipo": "calles", "puntos": puntos, "distancia_m": round(distancia), "duracion_s": round(duracion), "pasos": pasos, "credito": CREDITO}
 
 
-def _pedir(modo, desde, hasta):
+def _pedir(modo, *paradas):
+    """Dos paradas: la ruta con sus indicaciones. Mas de dos: el recorrido entero de una cuadrilla, solo para dibujarlo."""
     base = URLS[modo]
     if not base.startswith(("https://", "http://")):
         raise SinServicio("la direccion del servicio de rutas no es valida")
-    url = base + "/%.6f,%.6f;%.6f,%.6f?overview=full&geometries=geojson&steps=true&alternatives=false" % (desde[1], desde[0], hasta[1], hasta[0])
+    url = (base + "/" + ";".join("%.6f,%.6f" % (lon, lat) for lat, lon in paradas) + "?overview=" + ("full" if len(paradas) == 2 else "simplified") +
+           "&geometries=geojson&steps=" + ("true" if len(paradas) == 2 else "false") + "&alternatives=false")
     if not _turno.acquire(timeout=ESPERA_S):
         raise SinServicio("hay muchas consultas en fila")
     try:
@@ -129,28 +131,69 @@ def _pedir(modo, desde, hasta):
     return leer_respuesta(json.loads(crudo.decode("utf-8")))
 
 
-def recta(desde, hasta):
-    return {"tipo": "recta", "puntos": [list(desde), list(hasta)], "distancia_m": round(calidad.distancia_m(*desde, *hasta)), "duracion_s": None,
-            "pasos": [], "credito": ""}
+def calles_cerca(lat, lon, hasta_m=70):
+    """Los nombres de las calles a menos de hasta_m del punto, la mas cercana primero, para decir en que esquina queda. Lista vacia
+    si el servicio no responde: la direccion sale igual, solo que sin la esquina."""
+    if not RUTAS_ACTIVAS or time.monotonic() < _descansa_hasta[0] or "/route/v1/" not in URLS["auto"] or not URLS["auto"].startswith(("https://", "http://")):
+        return []
+    url = URLS["auto"].replace("/route/v1/", "/nearest/v1/") + "/%.6f,%.6f?number=12" % (lon, lat)
+    if not _turno.acquire(timeout=2):
+        return []                                    # hay quien espera una ruta: la esquina puede faltar
+    try:
+        espera = _ultima[0] + PAUSA_S - time.monotonic()
+        if espera > 0:
+            time.sleep(espera)
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": AGENTE, "Accept": "application/json"}), timeout=4) as r:   # nosec B310
+            datos = json.loads(r.read(100_000).decode("utf-8"))
+        nombres = []
+        for w in datos["waypoints"]:
+            nombre = " ".join(str(w.get("name") or "").split())[:80]
+            if nombre and float(w["distance"]) <= hasta_m and nombre not in nombres:
+                nombres.append(nombre)
+        return nombres
+    except Exception as error:
+        log.info("Calles cercanas: sin respuesta (%s)", type(error).__name__)
+        return []
+    finally:
+        _ultima[0] = time.monotonic()
+        _turno.release()
 
 
-def calcular(modo, desde, hasta):
-    """desde y hasta: (lat, lon). Nunca falla: si no hay servicio devuelve la linea recta."""
-    clave = (modo, round(desde[0], 4), round(desde[1], 4), round(hasta[0], 5), round(hasta[1], 5))      # ~11 m
+def recta(*paradas):
+    return {"tipo": "recta", "puntos": [list(p) for p in paradas], "distancia_m": round(sum(calidad.distancia_m(*a, *b) for a, b in zip(paradas, paradas[1:]))),
+            "duracion_s": None, "pasos": [], "credito": ""}
+
+
+def hasta_el_reporte(modo, desde, hasta):
+    """Si la persona esta lejos de Loja ("lejos": true) no se consulta el servicio, para no servir de proxy de rutas."""
+    if not all(mapa.area_permitida(lon, lat, lon, lat) for lat, lon in (desde, hasta)):
+        return {**recta(desde, hasta), "lejos": True}
+    return calcular(modo, desde, hasta)
+
+
+def recorrido(paradas):
+    """La linea que une las paradas de una cuadrilla en orden (hasta 25). Nunca falla: sin servicio, tramos rectos."""
+    paradas = paradas[:25]
+    return calcular("auto", *paradas) if len(paradas) >= 2 else None
+
+
+def calcular(modo, *paradas):
+    """paradas: (lat, lon), desde donde se sale hasta donde se llega. Nunca falla: si no hay servicio devuelve la linea recta."""
+    clave = (modo, round(paradas[0][0], 4), round(paradas[0][1], 4)) + tuple(round(x, 5) for p in paradas[1:] for x in p)      # ~11 m
     ahora = time.monotonic()
     with _candado:
         guardada = _memoria.get(clave)
         if guardada and guardada[0] > ahora:
             return guardada[1]
     if not RUTAS_ACTIVAS or ahora < _descansa_hasta[0]:
-        return recta(desde, hasta)
+        return recta(*paradas)
     try:
-        ruta = _pedir(modo, desde, hasta)
+        ruta = _pedir(modo, *paradas)
     except Exception as error:
         log.warning("Rutas: el servicio no respondio (%s)", type(error).__name__)       # sin las coordenadas: son de una persona
         if not isinstance(error, SinServicio):
             _descansa_hasta[0] = time.monotonic() + DESCANSO_S
-        return recta(desde, hasta)
+        return recta(*paradas)
     with _candado:
         for k in [k for k, (vence, _) in _memoria.items() if vence <= ahora]:
             del _memoria[k]

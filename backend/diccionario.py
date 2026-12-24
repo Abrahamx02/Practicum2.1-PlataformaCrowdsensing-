@@ -16,7 +16,7 @@ CAMPOS = [
     ("precision_m", "decimal", "no", "0 a 100 000", "Precisión del GPS en metros"),
     ("plataforma", "texto", "no", "ios, android, otro", "Sistema del celular"),
     ("consentimiento", "verdadero/falso", "sí", "debe ser verdadero", "Aceptó participar"),
-    ("consentimiento_version", "texto", "sí", "v + número", "Versión del texto de consentimiento aceptado"),
+    ("consentimiento_version", "texto", "sí", "v + número", "Versión del aviso de privacidad que leyó y aceptó la persona. v0: el celular no la informó"),
     ("num_fotos", "entero", "automático", "0 a 5", "Cuántas fotos tiene el reporte (JPEG sin datos EXIF, hasta 500 KB cada una)"),
     ("zona", "texto", "automático", "", "Zona (parroquia urbana) que contiene la ubicación; si queda fuera, la más cercana a menos de 300 m"),
     ("ubicacion_ajustada", "verdadero/falso", "no", "", "El participante movió el pin en el mapa"),

@@ -39,7 +39,7 @@ def test_la_cuenta_se_bloquea_tras_cinco_claves_malas(admin, anonimo):
     correcta = anonimo.post("/api/v1/auth/ingresar", json={"usuario": "temp-bloqueo", "clave": temporal})
     assert correcta.status_code == 401              # bloqueada aunque ahora la clave sea la correcta
     with psycopg.connect(URL) as con:
-        assert con.execute("SELECT bloqueado_hasta > now() FROM usuarios WHERE usuario = 'temp-bloqueo'").fetchone()[0]
+        assert con.execute("SELECT i.hasta > now() FROM intentos_acceso i JOIN usuarios u ON u.id = i.usuario_id WHERE u.usuario = 'temp-bloqueo'").fetchone()[0]
 
 
 def test_limite_de_ingresos_por_minuto(anonimo):

@@ -1,9 +1,12 @@
 // Pantallas "Mis reportes" y "Ayuda" de la app del participante: ver como le fue a cada reporte, tips de GPS, privacidad,
 // encuesta de experiencia y el derecho a retirarse (borra sus reportes sin pedirselo al equipo).
+import { filaDeVersion } from "./actualizar.js";
 import { BASE, pedir } from "./api.js";
 import { crearFondo } from "./geomapa.js";
-import { $, aviso, confirmar, el, icono, selectorLetra, selectorTema } from "./interfaz.js";
+import { $, aviso, confirmar, el, icono, selectorEfectos, selectorLetra, selectorTema } from "./interfaz.js";
 import { ampliarMapa } from "./mapa-grande.js";
+import { listaDelAviso } from "./privacidad.js";
+import { antesYAhora, diaDicho, enDias, fotoDeConstancia, listaDePasos, partirDireccion, textoDeTarda, tipoEnFrase, viaCorta } from "./seguimiento.js";
 import { detectarCanal, detectarPlataforma, leerJson } from "./utilidades.js";
 import { abrirVisor } from "./visor.js";
 
@@ -11,15 +14,18 @@ import { abrirVisor } from "./visor.js";
 const placa = (id) => el("span", { class: "placa", text: "#" + id, "aria-label": "Reporte número " + id });
 
 // Para la persona que reporta se muestra UN solo estado y con los mismos nombres que en el panel y en «Ciudad»: Recibido,
-// En atención, Resuelto o No procede. (El detalle de calidad es para el equipo.)
-const NOMBRES_ATENCION = { nuevo: "Recibido", en_atencion: "En atención", resuelto: "Resuelto", no_procede: "No procede" };
+// En camino, Resuelto o No procede. (El detalle de calidad es para el equipo.)
+const NOMBRES_ATENCION = { nuevo: "Recibido", en_atencion: "En camino", resuelto: "Resuelto", no_procede: "No procede" };
 function estadoParaPersona(f) {
   if (f.repetido) return { clase: "p-recibido", texto: "Repetido" };          // ni bueno ni malo: ya estaba contado
   if (f.estado === "descartado") return { clase: "a-no_procede", texto: "No procede" };
   const atencion = f.atencion || "nuevo";
   // para quien reporta, "recibido" es neutro (el amarillo de "nuevo" es para el operador: le dice que falta atenderlo)
+  if (f.reabierto && atencion === "nuevo") return { clase: "p-recibido", texto: "Se reabrió" };
   return { clase: atencion === "nuevo" ? "p-recibido" : "a-" + atencion, texto: NOMBRES_ATENCION[atencion] || "Recibido" };
 }
+// hasta dónde va, en tres tramos, y si se detuvo ahí
+const avanceDe = (f) => (f.repetido || f.estado === "descartado" || f.atencion === "no_procede" ? [1, true] : [f.atencion === "resuelto" ? 4 : f.atencion === "en_atencion" ? 2 : 1, false]);
 const textoDeRepetido = (f) => (f.problema && f.problema_propio ? "Lo contamos en tu reporte #" + f.problema : "Ya habías reportado este problema");
 // debajo del tipo, en la lista: si el reporte se sumó a otro, eso es lo primero que hay que saber
 function relacion(f) {
@@ -40,11 +46,6 @@ function hace(iso) {
   if (s < 3600) return "hace " + Math.round(s / 60) + " min";
   if (s < 86400) return "hace " + Math.round(s / 3600) + " h";
   return new Date(iso).toLocaleDateString("es-EC", { day: "numeric", month: "short" }).replace(".", "");
-}
-
-function fechaCompleta(iso) {
-  if (!iso) return "";
-  return new Date(iso).toLocaleString("es-EC", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).replace(/\./g, "");
 }
 
 // Mapa quieto con el punto del reporte: recuerda dónde fue sin estorbar al deslizar la hoja. Un toque lo abre en grande, y ahí
@@ -71,12 +72,24 @@ export function iniciarParticipante(ctx) {
   const conLlave = () => ({ headers: { "x-token-participante": ctx.token() } });
 
   // ---------- Mis reportes ----------
+  // Cada reporte es su foto a lo ancho, dónde es y hasta dónde va. Las fotos se piden cuando la fila se acerca a la pantalla.
+  const alAsomar = window.IntersectionObserver ? new IntersectionObserver((vistas) => { for (const v of vistas) if (v.isIntersecting) { alAsomar.unobserve(v.target); v.target.dispatchEvent(new Event("asoma")); } }, { rootMargin: "300px" }) : null;
+  function tira(f) {
+    const nombre = tipoEnFrase(ctx.config().categorias.find((x) => x.id === f.categoria)), e = estadoParaPersona(f), [calle] = partirDireccion(f.direccion), [hechos, detenida] = avanceDe(f);
+    const fondo = el("span", { class: "tira-foto" }, fotoDeConstancia(null, f.categoria));
+    const caja = el("button", { type: "button", class: "tira", "aria-haspopup": "dialog", onclick: () => abrirReporte(f) }, fondo,
+      el("span", { class: "tira-texto" }, el("span", { class: "tira-alto" }, placa(f.id), el("b", { text: e.texto }), f.puede_opinar ? el("em", { text: "¿Quedó bien?" }) : null),
+        el("strong", { text: nombre }), el("small", { text: relacion(f) || [calle, hace(f.recibido_en)].filter(Boolean).join(", ") }), viaCorta(hechos, detenida)));
+    const traer = () => (f.foto_solucion && f.atencion === "resuelto" ? urlDelArreglo(f.id) : urlDeFoto(f.fotos_ids[0])).then((url) => fondo.replaceChildren(fotoDeConstancia(url))).catch(() => { /* queda el dibujo */ });
+    if ((f.fotos_ids || []).length || (f.foto_solucion && f.atencion === "resuelto")) { if (alAsomar) { caja.addEventListener("asoma", traer, { once: true }); alAsomar.observe(caja); } else traer(); }
+    return caja;
+  }
   let filas = [];
   let pedidoLista = 0;
   // conservar: se está actualizando (el botón o el gesto): lo que ya se veía se queda hasta que llega lo nuevo
   async function cargarMisReportes(conservar = false) {
     const mio = ++pedidoLista;
-    const raiz = $("vista-mis"), lista = el("div", { class: "lista", id: "mis-lista" });
+    const raiz = $("vista-mis"), lista = el("div", { class: "tiras", id: "mis-lista" });
     const actualizar = el("button", { type: "button", class: "boton-icono", "aria-label": "Actualizar", title: "Actualizar", onclick: () => cargarMisReportes(true) }, icono("refrescar"));
     const cabecera = el("div", { class: "encabezado-vista" }, el("h2", { text: "Mis reportes" }), actualizar);
     // las primeras veces, en la app, se cuenta el atajo; quien ya lo usó no lo vuelve a leer
@@ -85,7 +98,7 @@ export function iniciarParticipante(ctx) {
     const sinReportes = () => lista.append(el("div", { class: "vacio-grande" }, icono("lista"), el("strong", { text: "Aún no tienes reportes en este celular" }), el("span", { text: "Cuando envíes uno, aquí ves cómo va." }),
       el("button", { type: "button", class: "boton boton-primario", text: "Reportar un problema", onclick: () => ctx.irA("reportar") })));
     if (conservar && raiz.querySelector(".encabezado-vista .boton-icono")) raiz.querySelector(".encabezado-vista .boton-icono").classList.add("girando");
-    else raiz.replaceChildren(cabecera, el("div", { class: "lista" }, ...[1, 2].map(() => el("div", { class: "esqueleto" }))));
+    else raiz.replaceChildren(cabecera, el("div", { class: "tiras" }, ...[1, 2].map(() => el("div", { class: "esqueleto" }))));
     const pendientes = ctx.pendientes();
     if (pendientes) lista.append(el("div", { class: "alerta aviso" }, icono("reloj"), el("p", { text: pendientes + (pendientes === 1 ? " reporte espera" : " reportes esperan") + " internet para enviarse. Se mandan solos." })));
     try {
@@ -93,14 +106,7 @@ export function iniciarParticipante(ctx) {
       if (mio !== pedidoLista) return;                       // se volvió a pedir la lista: esta respuesta ya no va
       poner();
       if (!filas.length) { sinReportes(); return; }
-      for (const f of filas) {
-        const c = ctx.config().categorias.find((x) => x.id === f.categoria);
-        const resumen = f.descripcion ? "«" + f.descripcion + "»" : hace(f.recibido_en) + (f.fotos ? ", " + f.fotos + (f.fotos === 1 ? " foto" : " fotos") : "");
-        lista.append(el("button", { type: "button", class: "fila-reporte abrible", "aria-haspopup": "dialog", onclick: () => abrirReporte(f) },
-          el("span", { class: "ico-cat c-" + f.categoria }, icono(f.categoria)),
-          el("span", { class: "fila-texto" }, el("strong", {}, c ? c.nombre : f.categoria, placa(f.id)), relacion(f) ? el("small", { class: "confirmado", text: relacion(f) }) : null, el("small", { text: resumen })),
-          (() => { const e = estadoParaPersona(f); return el("span", { class: "pildora " + e.clase }, el("i"), e.texto); })()));
-      }
+      for (const f of filas) lista.append(tira(f));
     } catch (e) {
       if (mio !== pedidoLista) return;
       poner();
@@ -111,48 +117,85 @@ export function iniciarParticipante(ctx) {
   }
 
   // ---------- detalle de un reporte propio: lo que envio y en que va ----------
-  const fotosCargadas = new Map();     // id de foto -> URL local (se piden una sola vez por sesion)
-  async function urlDeFoto(id) {
-    if (fotosCargadas.has(id)) return fotosCargadas.get(id);
-    const r = await fetch(BASE + "/mis-reportes/fotos/" + id + "?participante_id=" + encodeURIComponent(ctx.codigo()), conLlave());
-    if (!r.ok) throw new Error("foto " + r.status);
-    const url = URL.createObjectURL(await r.blob());
-    fotosCargadas.set(id, url);
-    return url;
+  // cada foto se pide una sola vez por sesión, aunque la necesiten la lista y el detalle a la vez; si falla, se puede volver a pedir
+  const pedidas = new Map();
+  function fotoPedida(ruta) {
+    if (!pedidas.has(ruta)) {
+      const pedido = fetch(BASE + "/mis-reportes/" + ruta + "?participante_id=" + encodeURIComponent(ctx.codigo()), conLlave())
+        .then((r) => { if (!r.ok) throw new Error("foto " + r.status); return r.blob(); }).then((b) => URL.createObjectURL(b));
+      pedido.catch(() => pedidas.delete(ruta));
+      pedidas.set(ruta, pedido);
+    }
+    return pedidas.get(ruta);
   }
-
-  // la foto que dejo el Municipio al resolverlo (si la dejo)
-  function fotoDeSolucion(f) {
-    const caja = el("figure", { class: "foto-resuelta", text: "Cargando la foto…" });
-    fetch(BASE + "/mis-reportes/" + f.id + "/foto-solucion?participante_id=" + encodeURIComponent(ctx.codigo()), conLlave())
-      .then((r) => { if (!r.ok) throw new Error("foto " + r.status); return r.blob(); })
-      .then((b) => { const url = URL.createObjectURL(b); const img = el("img", { src: url, alt: "Foto del arreglo que dejó el Municipio" });
-        img.onload = () => URL.revokeObjectURL(url); caja.replaceChildren(img, el("figcaption", { text: "Así quedó" })); })
-      .catch(() => { caja.textContent = "No se pudo ver la foto del arreglo."; });
+  const urlDeFoto = (id) => fotoPedida("fotos/" + id);
+  const urlDelArreglo = (id) => fotoPedida(id + "/foto-solucion");      // la que dejó el Municipio al resolverlo
+  // cómo estaba y cómo quedó; si la persona no mandó foto, solo cómo quedó
+  function fotoDelArreglo(f) {
+    const caja = el("div", { class: "foto-arreglo cargando-foto", text: "Cargando la foto…" });
+    (async () => {
+      const ahora = await urlDelArreglo(f.id), antes = (f.fotos_ids || []).length ? await urlDeFoto(f.fotos_ids[0]).catch(() => null) : null;
+      caja.classList.remove("cargando-foto");
+      const fotos = [antes ? { url: antes, texto: "Antes" } : null, { url: ahora, texto: "Ahora" }].filter(Boolean);
+      caja.replaceChildren(antes ? antesYAhora(antes, ahora, { alAbrir: () => abrirVisor(fotos, 1) })
+        : el("button", { type: "button", class: "mini foto-sola", "aria-label": "Ver en grande cómo quedó", onclick: () => abrirVisor(fotos, 0) }, el("img", { src: ahora, alt: "Cómo quedó" })));
+    })().catch(() => { caja.classList.remove("cargando-foto"); caja.textContent = "No se pudo ver la foto de cómo quedó."; });
     return caja;
   }
 
-  function lineaDeTiempo(f) {
-    const pasos = [];
-    pasos.push({ hecho: true, titulo: "Recibido", detalle: fechaCompleta(f.recibido_en) });
-    if (f.repetido) {
-      pasos.push({ hecho: true, titulo: "Repetido", detalle: textoDeRepetido(f) });
-      return pasos;
+  function pasosDe(f) {
+    const recibido = { estado: "hecho", titulo: "Lo recibió el Municipio", detalle: diaDicho(f.recibido_en, true) };
+    if (f.repetido) return [recibido, { estado: "hecho", titulo: "Ya lo teníamos", detalle: textoDeRepetido(f) }];
+    if (f.estado === "descartado" || f.atencion === "no_procede") {
+      return [recibido, { estado: "hecho", titulo: "No procede", detalle: f.fuera_de_area ? "Está fuera de las parroquias de Loja" : f.atencion === "no_procede" && f.atencion_actualizada_en ? diaDicho(f.atencion_actualizada_en) : "" }];
     }
-    if (f.estado === "descartado") {
-      pasos.push({ hecho: true, titulo: "No procede", detalle: "" });
-      return pasos;
+    if (f.atencion === "resuelto") {
+      const dias = Math.round((new Date(f.atencion_actualizada_en) - new Date(f.recibido_en)) / 86400000);
+      return [recibido, { estado: "hecho", titulo: "Fueron al lugar", detalle: f.en_camino_desde ? diaDicho(f.en_camino_desde) : "" },
+        { estado: "hecho", titulo: "Quedó listo", detalle: diaDicho(f.atencion_actualizada_en) + (dias >= 1 ? ", " + enDias(dias) + " después" : "") }];
     }
-    const a = f.atencion || "nuevo";
-    const cuando = f.atencion_actualizada_en ? fechaCompleta(f.atencion_actualizada_en) : "";
-    pasos.push({ hecho: a !== "nuevo", titulo: "En atención", detalle: a === "en_atencion" ? "El Municipio lo está atendiendo. " + cuando : "" });
-    if (a === "no_procede") pasos.push({ hecho: true, titulo: "No procede", detalle: cuando });
-    else pasos.push({ hecho: a === "resuelto", titulo: "Resuelto", detalle: a === "resuelto" ? cuando : "", foto: a === "resuelto" && f.foto_solucion });
-    return pasos;
+    const va = f.atencion === "en_atencion";
+    return [recibido, { estado: "ahora", titulo: f.reabierto ? "Van a volver al lugar" : va ? "Una cuadrilla ya va al lugar" : "Una cuadrilla va al lugar", detalle: f.reabierto ? (f.quedo_bien === false ? "Dijiste que sigue igual" : "Varios vecinos dijeron que sigue igual") : textoDeTarda(f.tarda) },
+      { estado: "falta", titulo: "Te mostramos cómo quedó", detalle: "" }];
+  }
+
+  // «¿Quedó bien?»: una vez por cada arreglo. Si dicen que sigue igual, el Municipio lo ve otra vez.
+  function preguntaDelArreglo(f, volverADibujar) {
+    if (f.quedo_bien != null) {
+      return f.atencion === "resuelto" ? el("p", { class: "arreglo-dicho", text: f.quedo_bien ? "Nos dijiste que quedó bien. Gracias." : "Nos dijiste que sigue igual. Si más vecinos lo dicen, se vuelve a abrir." }) : null;
+    }
+    if (!f.puede_opinar) return null;
+    const caja = el("div", { class: "arreglo-pregunta" });
+    const responder = async (bien) => {
+      caja.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+      try {
+        const r = await pedir("/mis-reportes/" + f.id + "/opinion", { method: "POST", headers: { "Content-Type": "application/json", ...conLlave().headers }, body: JSON.stringify({ participante_id: ctx.codigo(), quedo_bien: bien }) });
+        f.quedo_bien = bien; f.puede_opinar = false;
+        if (r.reabierto) { f.atencion = "nuevo"; f.reabierto = true; f.foto_solucion = false; }
+        aviso(bien ? "Gracias por contarnos." : r.reabierto ? "Se volvió a abrir. El Municipio lo verá otra vez." : "Gracias. Si más vecinos lo dicen, se vuelve a abrir.");
+        volverADibujar();
+      } catch (e) {
+        caja.querySelectorAll("button").forEach((b) => { b.disabled = false; });
+        aviso(e.estado ? e.message : "Sin conexión. Inténtalo cuando vuelva la señal.", "error");
+        if (e.estado === 409) cargarMisReportes(true);
+      }
+    };
+    caja.append(el("strong", { text: "¿Quedó bien?" }), el("div", {},
+      el("button", { type: "button", class: "boton boton-secundario", text: "Sí", onclick: () => responder(true) }),
+      el("button", { type: "button", class: "boton boton-secundario", text: "Sigue igual", onclick: () => responder(false) })));
+    return caja;
+  }
+
+  // en una frase, cómo va: lo primero que se lee
+  function titularDe(f, e) {
+    if (f.repetido) return "Ya lo teníamos";
+    if (f.estado === "descartado" || f.atencion === "no_procede") return "No se pudo atender";
+    if (f.atencion === "resuelto") { const dias = Math.round((new Date(f.atencion_actualizada_en) - new Date(f.recibido_en)) / 86400000); return dias >= 1 ? "Arreglado en " + enDias(dias) : "Ya está arreglado"; }
+    return f.atencion === "en_atencion" ? "Ya van al lugar" : f.reabierto ? "Se volvió a abrir" : "Ya lo tiene el Municipio";
   }
 
   function abrirReporte(f) {
-    const c = ctx.config().categorias.find((x) => x.id === f.categoria);
+    const tipo = tipoEnFrase(ctx.config().categorias.find((x) => x.id === f.categoria));
     const e = estadoParaPersona(f);
     let hoja = $("hoja-mi-reporte");
     if (!hoja) { hoja = el("dialog", { class: "hoja", id: "hoja-mi-reporte", "aria-labelledby": "titulo-mi-reporte" }); document.body.append(hoja); }
@@ -165,27 +208,25 @@ export function iniciarParticipante(ctx) {
       return caja;
     }));
     const tieneLugar = Number.isFinite(f.lat) && Number.isFinite(f.lon);
-    hoja.replaceChildren(el("div", { class: "hoja-caja" }, el("div", { class: "hoja-asa" }),
-      el("div", { class: "hoja-cabecera" },
-        el("span", { class: "ico-cat c-" + f.categoria }, icono(f.categoria)),
-        el("div", {}, el("strong", { id: "titulo-mi-reporte", text: c ? c.nombre : f.categoria }), placa(f.id)),
-        el("span", { class: "pildora " + e.clase }, el("i"), e.texto)),
-      el("div", { class: "hoja-cuerpo" },
-        el("h3", { text: "Cómo va" }),
-        el("ol", { class: "linea-tiempo" }, ...lineaDeTiempo(f).map((p) => el("li", { class: p.hecho ? "hecho" : "" },
-          el("div", {}, el("strong", { text: p.titulo }), p.detalle ? el("small", { text: p.detalle }) : null, p.foto ? fotoDeSolucion(f) : null)))),
+    const arreglado = f.atencion === "resuelto" && f.foto_solucion, conFoto = (f.fotos_ids || []).length > 0, [calle] = partirDireccion(f.direccion);
+    const portada = el("div", { class: "constancia-foto" + (arreglado ? " con-antes" : "") }, arreglado ? fotoDelArreglo(f) : fotoDeConstancia(null, f.categoria));
+    if (!arreglado && conFoto) urlDeFoto(f.fotos_ids[0]).then((url) => portada.replaceChildren(el("button", { type: "button", class: "constancia-abrir", "aria-label": "Ver la foto en grande", onclick: () => abrirVisor(vistas.filter(Boolean), 0) }, fotoDeConstancia(url, f.categoria, "La foto que enviaste")), f.atencion === "resuelto" ? el("span", { class: "constancia-cuando", text: "Antes" }) : "")).catch(() => { /* queda el dibujo */ });
+    hoja.replaceChildren(el("div", { class: "hoja-caja constancia" }, el("div", { class: "hoja-asa" }),
+      el("div", { class: "hoja-cuerpo" }, portada,
+        el("div", { class: "constancia-texto" }, placa(f.id), el("h2", { id: "titulo-mi-reporte", text: titularDe(f, e) }), el("p", { text: tipo + (calle ? " en " + calle : "") + "." })),
+        preguntaDelArreglo(f, () => { hoja.close(); abrirReporte(f); cargarMisReportes(true); }),
+        listaDePasos(pasosDe(f)),
         f.confirma && !f.repetido && f.estado !== "descartado" ? el("div", { class: "alerta ok" }, icono("check"), el("p", { text: "Sumaste tu apoyo al reporte #" + f.problema + "." +
           (f.otras_personas ? " Ya lo apoyan " + (f.otras_personas + 1) + " personas." : "") })) : null,
         f.otras_personas > 0 && !f.confirma ? el("div", { class: "alerta ok" }, icono("check"), el("p", { text: (f.otras_personas === 1 ? "Otra persona también lo reportó." : "Otras " + f.otras_personas + " personas también lo reportaron.") + " Eso ayuda a que se atienda antes." })) : null,
         consejos(f).length ? el("div", { class: "alerta" }, icono("info"), el("p", { text: consejos(f).join(" ") })) : null,
-        el("h3", { text: "Lo que reportaste" }),
-        f.descripcion ? el("p", { class: "mi-texto", text: f.descripcion }) : el("p", { class: "paso-ayuda", text: "No escribiste una descripción." }),
-        (f.fotos_ids || []).length ? fotos : null,
-        f.direccion || f.referencia ? el("p", { class: "direccion-cerca" }, icono("pin"), el("span", { text: [f.direccion ? "Cerca de " + f.direccion : "", f.referencia ? "«" + f.referencia + "»" : ""].filter(Boolean).join(". ") })) : null,
-        tieneLugar ? mapaFijo(ctx, f.lat, f.lon, f.precision_m, (c ? c.nombre : "Reporte") + " #" + f.id) : null,
-        tieneLugar ? el("p", { class: "paso-ayuda nota", text: "Precisión del GPS: ±" + Math.round(f.precision_m) + " m" + (f.ajustada ? ", corregiste el punto a mano" : "") }) : null),
+        f.descripcion || f.referencia || (f.fotos_ids || []).length > (arreglado ? 0 : 1) ? el("h3", { text: "Lo que reportaste" }) : null,
+        f.descripcion ? el("p", { class: "mi-texto", text: "«" + f.descripcion + "»" }) : null,
+        (f.fotos_ids || []).length > (arreglado ? 0 : 1) ? fotos : null,
+        f.direccion || f.referencia ? el("p", { class: "direccion-cerca" }, icono("pin"), el("span", { text: [partirDireccion(f.direccion).filter(Boolean).join(", "), f.referencia ? "«" + f.referencia + "»" : ""].filter(Boolean).join(". ") })) : null,
+        tieneLugar ? mapaFijo(ctx, f.lat, f.lon, f.precision_m || 0, tipo + " #" + f.id) : null),
       el("div", { class: "hoja-acciones" }, f.repetido && f.problema_propio && filas.some((x) => x.id === f.problema)
-        ? el("button", { type: "button", class: "boton boton-secundario boton-ancho", text: "Ver el #" + f.problema, onclick: () => { hoja.close(); abrirPorNumero(f.problema); } }) : null, el("button", { type: "button", class: "boton boton-primario", text: "Cerrar", onclick: () => hoja.close() }))));
+        ? el("button", { type: "button", class: "boton boton-secundario boton-ancho", text: "Ver el #" + f.problema, onclick: () => { hoja.close(); abrirPorNumero(f.problema); } }) : null, el("button", { type: "button", class: "boton boton-secundario boton-ancho", text: "Cerrar", onclick: () => hoja.close() }))));
     hoja.onclick = (ev) => { if (ev.target === hoja) hoja.close(); };
     hoja.showModal();
   }
@@ -236,13 +277,14 @@ export function iniciarParticipante(ctx) {
         m.contacto ? el("p", { class: "paso-ayuda nota", text: "Contacto del Municipio: " + m.contacto }) : null) : null,
       el("section", { class: "tarjeta ajustes-propios" },
         el("div", { class: "fila-ajuste" }, el("h2", {}, icono("apariencia"), "Apariencia"), selectorTema()),
-        el("div", { class: "fila-ajuste" }, el("h2", {}, icono("letra"), "Tamaño de letra"), selectorLetra())),
+        el("div", { class: "fila-ajuste" }, el("h2", {}, icono("letra"), "Tamaño de letra"), selectorLetra()),
+        el("div", { class: "fila-ajuste" }, el("h2", {}, icono("efectos"), "Movimiento y efectos"), selectorEfectos())),
       el("section", { class: "temas-ayuda" },
         tema("reportar", "Cómo se reporta", "ayuda-reportar",
           el("ol", { class: "pasos-ayuda" }, el("li", { text: "Elige qué problema ves. Si quieres, " + (fotos ? "agrega " + (fotos === 1 ? "una foto (tómala en el momento o elígela de tu galería)" : "hasta " + fotos + " fotos (tómalas en el momento o elígelas de tu galería)") + " o " : "") + "cuéntalo con tus palabras." }),
-            el("li", { text: "La app busca tu ubicación sola. Si el pin no queda en el lugar, mueve el mapa con el dedo; con dos dedos lo acercas, y el botón de la esquina lo abre en grande." }),
+            el("li", { text: "La app busca tu ubicación sola. Si el pin no queda en el lugar, mueve el mapa con el dedo; con dos dedos lo acercas. Si el GPS no responde, lleva el mapa hasta el lugar y listo." }),
             el("li", { text: "Revisa y envía. Si no hay internet, se guarda y se manda solo después." }),
-            el("li", { text: "En «Mis reportes» ves si lo recibieron, si lo están atendiendo o si ya se resolvió. " + (ctx.conGestos() ? "Desliza hacia abajo para actualizar la lista." : "La flecha circular de arriba actualiza la lista.") }))),
+            el("li", { text: "En «Mis reportes» ves si ya van al lugar y, cuando lo arreglan, cómo quedó. Si sigue igual, ahí mismo lo dices. " + (ctx.conGestos() ? "Desliza hacia abajo para actualizar la lista." : "La flecha circular de arriba actualiza la lista.") }))),
         instalada ? tema("mano", "Usar la app con el dedo", "ayuda-gestos",
           el("ul", { class: "lista-gestos" }, ...[
             ["gesto-abajo", "Hacia abajo", "Desde el inicio de «Mis reportes» o de «Ciudad», actualiza lo que ves."],
@@ -261,16 +303,13 @@ export function iniciarParticipante(ctx) {
           el("p", { class: "paso-ayuda", text: "Así abre como una app y guarda tus reportes aunque no haya internet." })),
         tema("refrescar", "Cambié de celular", "ayuda-recuperar", recuperacion()),
         tema("escudo", "Tu privacidad", "caja-privacidad",
-          lista("Para qué: para que el personal autorizado del Municipio ubique y atienda cada problema, y para estadísticas de la ciudad que no identifican a nadie.",
-            "Qué se guarda: tipo de problema, descripción, la referencia que escribas, ubicación y su precisión, la calle aproximada, fecha y hora, tipo de celular, cómo te movías (velocidad), si moviste el pin, cuánto tardaste en reportar, hasta 5 fotos (si las agregas) y un código al azar.",
-            "Qué NO se guarda: tu nombre, correo, teléfono ni cédula. La ubicación solo se toma mientras haces un reporte, nunca en segundo plano ni con la app cerrada. Una cookie técnica recuerda tu código en este navegador; no hay cookies de publicidad.",
-            "Quién lo ve: el personal autorizado del Municipio (para atender el problema) y el equipo técnico que mantiene la plataforma, cada uno con su propia cuenta. Nadie ve tu código. Pueden reportar personas de 18 años o más.",
-            "Cuando quieras, con «Borrar mis reportes y retirarme» se borran tus reportes, fotos y respuestas."),
+          listaDelAviso(ctx.config().consentimiento),
           el("p", { class: "paso-ayuda nota" }, "Tu código: ", el("span", { class: "codigo", text: ctx.codigo() })),
           el("button", { type: "button", class: "boton boton-peligro boton-ancho", text: "Borrar mis reportes y retirarme", onclick: retirarme })),
         tema("encuesta", "¿Cómo te fue con la app?", "caja-encuesta",
           el("p", { class: "paso-ayuda", text: "Son 5 preguntas rápidas (1 = nada de acuerdo, 5 = muy de acuerdo)." }),
           el("div", { class: "escala" }, ...preguntas, comentario, enviar))),
+      filaDeVersion(),
       el("p", { class: "paso-ayuda nota pie-ayuda", text: "Urbánica, desarrollada en la Universidad Técnica Particular de Loja" })].filter(Boolean));
   }
 

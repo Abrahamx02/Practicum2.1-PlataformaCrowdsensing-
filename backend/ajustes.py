@@ -34,6 +34,8 @@ def _a(clave, grupo, nombre, ayuda, tipo, minimo=None, maximo=None, unidad="", c
 
 
 _MUNICIPIO, _TIPOS, _EQUIPO = "Avisos y contacto", "Tipos de problema", "Qué puede hacer cada rol"
+_PLAZOS, _AVISOS, _CUADRILLAS = "Plazo para cada tipo", "Cuándo avisar en la Bandeja", "Cuadrillas"
+_GENTE, _CONFIANZA = "Lo que ve la gente", "Confianza en los reportes"
 _BANDEJA, _CONCURRIDA = "Bandeja y problemas repetidos", "Prioridad automática"
 _CALIDAD, _PESOS = "Calidad de los datos", "Peso de cada dimensión"
 _APP, _MAPA, _CUENTAS = "Al reportar (la app)", "Mapa público", "Cuentas y sesiones"
@@ -44,8 +46,34 @@ CATALOGO = [
     _a("municipio.aviso", _MUNICIPIO, "Aviso para la ciudadanía", "Se muestra arriba en la app, por ejemplo por un feriado o un mantenimiento. Vacío = sin aviso.", "texto", None, 200),
     _a("municipio.telefono_emergencias", _MUNICIPIO, "Teléfono de emergencias", "La app recuerda llamar a este número si hay peligro inmediato.", "texto", TELEFONO, 20),
     _a("municipio.contacto", _MUNICIPIO, "Contacto del Municipio", "Correo, teléfono u oficina que aparece en Ayuda. Vacío = no se muestra.", "texto", None, 120),
-    _a("metas.dias_para_resolver", _MUNICIPIO, "Meta: días para resolver", "El Resumen cuenta cuántos problemas se resolvieron dentro de este plazo.", "entero", 1, 180, "días"),
     _a("metas.porcentaje_resueltos", _MUNICIPIO, "Meta: problemas resueltos", "Porcentaje que el Municipio se propone resolver.", "entero", 10, 100, "%"),
+]
+for _c in config.ORIGINAL["categorias"]:
+    CATALOGO.append(_a("plazos." + _c["id"], _PLAZOS, _c["nombre"], "", "entero", 1, 180, "días"))
+CATALOGO += [
+    _a("avisos.dias_antes", _AVISOS, "Avisar antes de que venza", "Aparece «vence en 2 días» en la fila.", "entero", 1, 15, "días", cero="No avisar"),
+    _a("avisos.vencido_sube_alta", _AVISOS, "Al vencer, sube a prioridad alta", "Una sola vez: si después alguien la baja, se queda así.", "si_no"),
+    _a("avisos.sin_tocar_dias", _AVISOS, "Nadie lo ha tocado en", "Lo avisa aunque todavía no haya vencido.", "entero", 1, 90, "días", cero="No avisar"),
+    _a("avisos.juntos_minimo", _AVISOS, "Muchos avisos juntos", "Del mismo tipo y en la misma parroquia. Sirve en lluvias fuertes o apagones.", "entero", 3, 200, "avisos", cero="No avisar"),
+    _a("avisos.juntos_horas", _AVISOS, "Muchos avisos juntos: tiempo", "…en estas últimas horas.", "entero", 1, 48, "horas"),
+
+    _a("cuadrillas.activo", _CUADRILLAS, "Usar cuadrillas", "Apagado: la Bandeja funciona sin asignar a nadie, como antes.", "si_no"),
+    _a("cuadrillas.lugares_por_dia", _CUADRILLAS, "Lugares por cuadrilla al día", "Al pasarse avisa, pero deja asignar.", "entero", 1, 40, "lugares"),
+    _a("cuadrillas.sin_novedades_dias", _CUADRILLAS, "Sin novedades, vuelve a la Bandeja en", "Se cuentan desde el día en que tenía que ir.", "entero", 1, 30, "días", cero="Nunca"),
+    _a("cuadrillas.foto_al_terminar", _CUADRILLAS, "Foto al terminar", "«Exigir» no deja marcarlo como terminado sin una foto de cómo quedó.", "opcion", ["pedir", "exigir"]),
+    _a("cuadrillas.quien_cierra", _CUADRILLAS, "Quién cierra el caso", "Si cierra el operador, lo terminado pasa primero a «Por confirmar».", "opcion", ["operador", "cuadrilla"]),
+    _a("cuadrillas.pedidos_primero", _CUADRILLAS, "Pedidos del visualizador", "Cuántos casos puede poner primero a la vez.", "entero", 1, 50, "casos", cero="Ninguno"),
+
+    _a("gente.decir_tiempo", _GENTE, "Decir cuánto suele tardar", "Solo cuando ya hay 10 casos resueltos o más de ese tipo.", "si_no"),
+    _a("gente.reabrir_personas", _GENTE, "«Sigue igual» reabre el caso con", "Si lo reportaron menos personas, basta con que lo digan todas ellas.", "entero", 1, 20, "personas", cero="Nunca"),
+    _a("gente.reabrir_dias", _GENTE, "Se puede reabrir durante", "Desde que se marcó como resuelto.", "entero", 1, 90, "días"),
+
+    _a("confianza.vecinos_aceptan", _CONFIANZA, "Un dudoso se acepta solo con", "Vecinos distintos que confirman lo mismo.", "entero", 1, 20, "vecinos", cero="Nunca"),
+    _a("confianza.descartes_para_revisar", _CONFIANZA, "Revisar a quien ya tuvo", "Reportes que el equipo descartó a mano; los que envíe después los mira una persona.", "entero", 1, 50, "descartes", cero="No revisar"),
+    _a("confianza.descartes_dias", _CONFIANZA, "Revisar a quien ya tuvo: tiempo", "…en estos últimos días.", "entero", 1, 365, "días"),
+    _a("confianza.por_red", _CONFIANZA, "Vecinos que cuentan por conexión", "Para subir la prioridad o aceptar un dudoso. Evita que una sola persona se haga pasar por muchas.", "entero", 1, 50, "vecinos", cero="Sin tope"),
+    _a("confianza.nuevos_por_red", _CONFIANZA, "Revisar si llegan juntos más de", "Celulares nuevos en una hora desde la misma conexión. No se rechaza nada: lo mira una persona.", "entero", 3, 200, "celulares", cero="No revisar"),
+    _a("confianza.foto_obligatoria", _CONFIANZA, "Foto obligatoria para baches y basura", "La app no deja enviarlos sin foto. En «Otro» siguen valiendo la foto o el texto.", "si_no"),
 ]
 for _c in config.ORIGINAL["categorias"]:
     if _c["id"] != "otro":              # «Otro» queda siempre: asi la app nunca se queda sin un tipo que elegir
@@ -60,7 +88,7 @@ CATALOGO += [
     _a("equipo.visualizador_ve_fotos", _EQUIPO, "El visualizador ve las fotos", "Apagado: solo las ve el operador municipal.", "si_no"),
     _a("equipo.operador_decide_calidad", _EQUIPO, "El operador también revisa la calidad del dato", "Apagado (recomendado): se ocupa solo de atender los problemas y no ve puntajes.", "si_no"),
 
-    _a("incidencias.dias_bandeja", _BANDEJA, "Problemas que muestra la bandeja", "Los de estos últimos días, si no se elige otro periodo.", "entero", 7, 730, "días", cero="Todos"),
+    _a("incidencias.dias_bandeja", _BANDEJA, "Cerrados que muestra la Bandeja", "Los de estos últimos días; también es el período inicial del Informe. Lo que sigue abierto se ve siempre.", "entero", 7, 730, "días", cero="Todos"),
     _a("incidencias.agrupar_distancia_m", _BANDEJA, "Mismo problema: distancia", "Un reporte del mismo tipo así de cerca de un problema abierto se suma como apoyo.", "entero", 5, 100, "m"),
     _a("incidencias.agrupar_dias", _BANDEJA, "Mismo problema: tiempo", "Se suma a problemas abiertos de estos últimos días.", "entero", 1, 730, "días", cero="Siempre, mientras siga abierto"),
     _a("incidencias.nota_al_cerrar", _BANDEJA, "Al cerrar un problema sin foto ni nota", "«Exigir» no deja marcarlo como resuelto o «no procede» sin explicar qué se hizo.", "opcion", ["recordar", "exigir"]),
@@ -111,6 +139,7 @@ CATALOGO += [
 
     _a("limites.reportes_por_minuto_por_participante", _LIMITES, "Reportes por minuto por persona", "", "entero", 3, 30, "reportes"),
     _a("limites.reportes_por_minuto_por_ip", _LIMITES, "Reportes por minuto por red", "Amplio: en la universidad o con datos móviles mucha gente comparte la misma red.", "entero", 20, 600, "reportes"),
+    _a("limites.celulares_nuevos_por_hora_por_ip", _LIMITES, "Celulares nuevos por hora por red", "Los que reportan por primera vez. A los que pasan de aquí, su app les guarda el reporte y lo reintenta sola.", "entero", 20, 5000, "celulares"),
     _a("limites.consultas_por_minuto_por_ip", _LIMITES, "Consultas por minuto por red", "", "entero", 60, 1200, "consultas"),
     _a("limites.logins_por_minuto_por_ip", _LIMITES, "Ingresos al panel por minuto por red", "", "entero", 5, 60, "intentos"),
 
@@ -208,6 +237,7 @@ def _aplicar(guardados):
     for limitador, clave, variable in ((seguridad.limite_reportes, "reportes_por_minuto_por_ip", "LIMITE_REPORTES_POR_MINUTO"),
                                        (seguridad.limite_por_codigo, "reportes_por_minuto_por_participante", "LIMITE_REPORTES_POR_CODIGO"),
                                        (seguridad.limite_consultas, "consultas_por_minuto_por_ip", "LIMITE_CONSULTAS_POR_MINUTO"),
+                                       (seguridad.limite_altas, "celulares_nuevos_por_hora_por_ip", "LIMITE_ALTAS_POR_HORA"),
                                        (seguridad.limite_logins, "logins_por_minuto_por_ip", None)):
         if not (variable and os.getenv(variable)):
             limitador.maximo = int(config.CONFIG["limites"][clave])
@@ -317,6 +347,8 @@ def _revisar_juntos(c):
         raise AjusteInvalido("La precisión que busca el GPS no puede ser peor que la precisión para poder seguir.")
     if v("capacidad.aviso_porcentaje") >= v("capacidad.alerta_porcentaje"):
         raise AjusteInvalido("El aviso de espacio tiene que llegar antes que la alerta.")
+    if v("confianza.foto_obligatoria") and v("captura.max_fotos") == 0:
+        raise AjusteInvalido("La foto no puede ser obligatoria si la app no pide fotos («Fotos por reporte» está en 0).")
     if v("cuentas.inactividad_minutos") > v("cuentas.sesion_horas") * 60:
         raise AjusteInvalido("El cierre por inactividad no puede durar más que la sesión.")
     if v("calidad.distancia_duplicado_m") > v("incidencias.agrupar_distancia_m"):
@@ -340,14 +372,19 @@ def _guardados_en_base(con):
     return _sanear(con.execute("SELECT clave, valor FROM ajustes_sistema").fetchall())
 
 
+def revisar(cambios):
+    """Los cambios con su tipo y su rango comprobados, uno por uno."""
+    desconocidas = [str(k)[:40] for k in cambios if k not in POR_CLAVE]
+    if desconocidas:
+        raise AjusteInvalido("Ajuste desconocido: " + ", ".join(desconocidas[:3]))
+    return {k: _normalizar(k, v) for k, v in cambios.items()}
+
+
 def guardar(con, cambios, usuario_id):
     """Valida, guarda y aplica. cambios: {clave: valor}. Devuelve el detalle para la auditoria ("" si nada cambio)."""
     if not isinstance(cambios, dict) or not cambios:
         raise AjusteInvalido("No hay cambios.")
-    desconocidas = [str(k)[:40] for k in cambios if k not in POR_CLAVE]
-    if desconocidas:
-        raise AjusteInvalido("Ajuste desconocido: " + ", ".join(desconocidas[:3]))
-    limpios = {k: _normalizar(k, v) for k, v in cambios.items()}
+    limpios = revisar(cambios)
     guardados = _guardados_en_base(con)
     antes = _con(guardados)
     _revisar_juntos(_con({**guardados, **limpios}))

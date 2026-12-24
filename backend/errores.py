@@ -9,10 +9,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as ErrorHTTP
 
+from backend.atencion import Conflicto
+
 registro = logging.getLogger("mcs")
 
 CODIGOS = {400: "solicitud_incorrecta", 401: "no_autorizado", 403: "prohibido", 404: "no_encontrado",
-           405: "metodo_no_permitido", 413: "demasiado_grande", 422: "datos_invalidos",
+           405: "metodo_no_permitido", 409: "conflicto", 413: "demasiado_grande", 422: "datos_invalidos",
            429: "demasiadas_solicitudes", 503: "servicio_no_disponible"}
 
 
@@ -53,6 +55,11 @@ def instalar_errores(app):
         if error.status_code == 405:
             mensaje = "Método no permitido para esta ruta"
         return respuesta_error(error.status_code, codigo, mensaje, id_solicitud=getattr(request.state, "id_solicitud", ""))
+
+    @app.exception_handler(Conflicto)
+    async def error_conflicto(request: Request, error: Conflicto):
+        """El problema cambio mientras la persona lo miraba: se le explica y su pantalla se actualiza."""
+        return respuesta_error(409, "conflicto", str(error), id_solicitud=getattr(request.state, "id_solicitud", ""))
 
     @app.exception_handler(RequestValidationError)
     async def error_validacion(request: Request, error: RequestValidationError):

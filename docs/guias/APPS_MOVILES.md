@@ -9,7 +9,7 @@ El flujo `.github/workflows/apps.yml` compila en los servidores de GitHub:
 
 | Plataforma | Archivo | Cómo |
 |---|---|---|
-| Android | `Urbanica-android.apk` | `assembleRelease` firmado (instalable en cualquier Android 7 o superior) |
+| Android | `Urbanica-android.apk` | `assembleRelease` firmado (instalable en Android 8 o superior) |
 | iOS | `Urbanica-ios-sin-firmar.ipa` y `Urbanica-ios-proyecto-xcode.zip` | `xcodebuild` en macOS, sin firma (Apple exige firmar con una cuenta de Apple) |
 
 Se ejecuta solo al publicar una versión (etiqueta `v*`) y deja los archivos en la página de la versión (**Releases**). También se puede
@@ -26,6 +26,33 @@ El servidor solo responde a esas direcciones en las rutas del participante (envi
 La variable `ORIGENES_APP` del servidor trae esas tres por defecto (`capacitor://localhost,https://localhost,http://localhost`):
 en Render **no hace falta definirla**. Solo se cambia si se cambia `server.androidScheme` o `server.iosScheme` en
 `movil/capacitor.config.json`.
+
+## Cómo se actualiza una app ya instalada
+
+Desde la 6.9 no hay que volver a instalar el APK en cada versión:
+
+1. Al abrir la app, y como mucho cada 6 horas, pregunta al servidor qué versión tiene (`/api/v1/app/version`).
+2. Si es más nueva, baja en silencio un paquete con los archivos de la página (menos de 1 MB) y comprueba su huella.
+3. Lo estrena **la próxima vez que se abre**, o al volver después de 20 minutos si no hay nada a medias. Nunca en medio de un reporte. Los
+   reportes, «Mis reportes» y los que esperan internet siguen ahí.
+4. Si la versión nueva no arranca en 15 segundos, el celular vuelve solo a la anterior y no la vuelve a intentar.
+
+En **Ayuda**, abajo, se ve la versión y un botón para buscar otra. Sirve igual en Android y en iPhone.
+
+El paquete lo arma el propio servidor con los archivos que ya publica la web, así la app y el servidor siempre quedan en la misma
+versión. Solo hace falta que el servidor sepa su dirección pública: Render la pone sola; en un servidor propio se define
+`URL_PUBLICA=https://…`. El complemento es [capacitor-updater](https://github.com/Cap-go/capacitor-updater), de código abierto, con su
+servicio en la nube y sus estadísticas apagados (`movil/capacitor.config.json`).
+
+**Cuándo sí hay que instalar de nuevo:** si cambia algo que va dentro del instalador (un permiso, un complemento). Entonces se sube
+`app.instalador_minimo` en `configuracion.json` y la app ofrece el APK en Ayuda. Quien tiene una app anterior a la 6.9 también instala una
+vez más.
+
+### Un requisito de Google que viene
+
+Google anunció que, desde 2027, Android pedirá en todo el mundo que las apps instaladas fuera de una tienda sean de un
+[desarrollador verificado](https://developer.android.com/developer-verification). No obliga a publicar en Play Store, pero quien firme la
+app (el Municipio) debe registrarse. Conviene hacerlo antes de repartirla.
 
 ## Paso a paso: compilar e instalar en Android desde Windows
 

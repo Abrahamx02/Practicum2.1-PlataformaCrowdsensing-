@@ -10,7 +10,9 @@ from backend.config import CONFIG, IDS_CATEGORIAS
 ZONA = CONFIG["zona"]
 CAL = CONFIG["calidad"]
 PESOS = CAL["pesos"]
+CONFIANZA = CONFIG["confianza"]
 
+AVALANCHA = "muchos celulares nuevos en la misma conexión"
 DIMENSIONES = ("completitud", "validez", "exactitud", "consistencia", "unicidad", "oportunidad")
 
 
@@ -26,10 +28,17 @@ def dentro_de_zona(lat, lon):
     return ZONA["lat_min"] <= lat <= ZONA["lat_max"] and ZONA["lon_min"] <= lon <= ZONA["lon_max"]
 
 
-def senales(r, anterior=None, recientes=0):
+def senales(r, anterior=None, recientes=0, descartes=0):
     """Avisos de confianza (no cambian el puntaje; impiden aceptar solos y piden que una persona lo mire).
-    anterior: el reporte previo del mismo participante; recientes: cuantos envio en los ultimos minutos."""
+    anterior: el reporte previo del mismo participante; recientes: cuantos envio en los ultimos minutos;
+    descartes: cuantos reportes suyos descarto el equipo a mano en los ultimos dias."""
     avisos = []
+    if CONFIANZA["descartes_para_revisar"] and descartes >= CONFIANZA["descartes_para_revisar"]:
+        avisos.append("varios reportes suyos descartados")
+    if r.get("red_dudosa"):
+        avisos.append(AVALANCHA)
+    if CONFIANZA["foto_obligatoria"] and r["categoria"] in CONFIANZA["foto_tipos"] and not r["tiene_foto"]:
+        avisos.append("falta la foto")
     if r.get("ubicacion_ajustada"):
         avisos.append("ubicación puesta a mano")
     if (r.get("velocidad_ms") or 0) > CAL["velocidad_reporte_ms"]:
@@ -48,7 +57,7 @@ def senales(r, anterior=None, recientes=0):
     return avisos
 
 
-def evaluar(r, duplicado=False, anterior=None, recientes=0, confirma=None):
+def evaluar(r, duplicado=False, anterior=None, recientes=0, confirma=None, descartes=0):
     """R: dict con categoria, lat, lon, precision_m, fecha_dispositivo, recibido_en, descripcion, tiene_foto
     (y, si los hay, ubicacion_ajustada, velocidad_ms y en_zona: si cae en una parroquia o a menos de 300 m de una).
     duplicado: la misma persona ya mando este reporte hace pocos minutos (doble envio): se descarta.
@@ -107,7 +116,7 @@ def evaluar(r, duplicado=False, anterior=None, recientes=0, confirma=None):
     if duplicado or fuera_descarta or fecha_mala or faltan or not valida:     # problemas graves
         estado = "descartar"
 
-    avisos = senales(r, anterior, recientes)
+    avisos = senales(r, anterior, recientes, descartes)
     if avisos and estado == "aceptar":
         estado = "revisar"            # con un aviso de confianza, una persona del equipo debe mirarlo
 

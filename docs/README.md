@@ -24,6 +24,7 @@
 | [APPS_MOVILES.md](guias/APPS_MOVILES.md) | Cómo se generan e instalan las apps de Android e iOS |
 | [MAPA_DE_FONDO.md](guias/MAPA_DE_FONDO.md) | Mapa de fondo gratis y sin tarjeta: CARTO, OpenStreetMap de respaldo y qué pasa si todo falla |
 | [DIRECCIONES.md](guias/DIRECCIONES.md) | Calle y barrio de cada reporte (OpenStreetMap) y la referencia que escribe el ciudadano |
+| [CLIMA.md](guias/CLIMA.md) | El cielo de la pantalla de entrada según el tiempo que hace en Loja, y cómo encenderlo |
 | [COMO_LLEGAR.md](guias/COMO_LLEGAR.md) | La ruta hasta un reporte dentro del panel (OSRM), sus límites y cómo usar un servidor propio |
 | [RECUPERAR_ADMIN.md](guias/RECUPERAR_ADMIN.md) | Recuperar el acceso del administrador desde la base de datos |
 | [AJUSTES_DEL_SISTEMA.md](guias/AJUSTES_DEL_SISTEMA.md) | Mover umbrales y opciones desde el panel, sin reiniciar |

@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Urbánica · API",
-    "description": "\nAPI de **Urbánica**, la plataforma de reportes urbanos de Loja (Mobile Crowdsensing).\n\n- **Participante** (app): sin cuenta; se identifica con la llave secreta de su celular (`token_participante` / `X-Token-Participante`).\n- **Equipo**: cuenta con usuario y contraseña (`POST /api/v1/auth/ingresar`). La sesión viaja en una cookie HttpOnly;\n  los cambios piden además la cabecera `X-MCS: 1`. Roles: **visualizador**, **operador** (municipio) y **administrador**.\n",
-    "version": "6.8.0"
+    "description": "\nAPI de **Urbánica**, la plataforma de reportes urbanos de Loja (Mobile Crowdsensing).\n\n- **Participante** (app): sin cuenta; se identifica con la llave secreta de su celular (`token_participante` / `X-Token-Participante`).\n- **Equipo**: cuenta con usuario y contraseña (`POST /api/v1/auth/ingresar`). La sesión viaja en una cookie HttpOnly;\n  los cambios piden además la cabecera `X-MCS: 1`. Roles: **visualizador**, **operador** (municipio), **cuadrilla** y **administrador**.\n",
+    "version": "6.9.0"
   },
   "paths": {
     "/api/v1/salud": {
@@ -23,6 +23,88 @@
               "type": "boolean",
               "default": false,
               "title": "Base"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clima": {
+      "get": {
+        "tags": [
+          "Estado"
+        ],
+        "summary": "Clima De Loja",
+        "description": "Como esta el cielo de Loja (nubes, lluvia, temperatura) para dibujar la entrada del panel. Vacio si esta apagado o no se sabe.",
+        "operationId": "clima_de_loja_api_v1_clima_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/app/version": {
+      "get": {
+        "tags": [
+          "App instalada"
+        ],
+        "summary": "Version De La App",
+        "description": "Que version tiene este servidor y de donde baja la app instalada sus archivos nuevos (con su huella para comprobarlos).",
+        "operationId": "version_de_la_app_api_v1_app_version_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/app/paquete/{huella}.zip": {
+      "get": {
+        "tags": [
+          "App instalada"
+        ],
+        "summary": "Paquete De La App",
+        "description": "Los archivos de la app del ciudadano, los mismos que publica la web. Solo existe el de la version actual.",
+        "operationId": "paquete_de_la_app_api_v1_app_paquete__huella__zip_get",
+        "parameters": [
+          {
+            "name": "huella",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Huella"
             }
           }
         ],
@@ -411,6 +493,27 @@
             "description": "deja fuera los datos descartados (si no se pide un estado)"
           },
           {
+            "name": "aviso",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "vencidos",
+                    "por_vencer",
+                    "sin_tocar"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Aviso"
+            }
+          },
+          {
             "name": "principales",
             "in": "query",
             "required": false,
@@ -483,7 +586,7 @@
           "Participante"
         ],
         "summary": "Direccion Aproximada",
-        "description": "Calle y barrio aproximados de un punto de Loja, para mostrar \"Cerca de ...\" antes de enviar.\nSolo dentro del area del mapa; si Nominatim esta ocupado o no responde, devuelve null (el formulario sigue igual).",
+        "description": "La esquina y la parroquia de un punto de Loja, para que la persona compruebe el lugar antes de enviar. Solo dentro del area\ndel mapa; si Nominatim esta ocupado o no responde, la direccion va en null (la parroquia sale de la base) y se puede seguir.",
         "operationId": "direccion_aproximada_api_v1_direccion_get",
         "parameters": [
           {
@@ -826,6 +929,76 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mis-reportes/{reporte_id}/opinion": {
+      "post": {
+        "tags": [
+          "Participante"
+        ],
+        "summary": "Opinar",
+        "description": "«¿Quedó bien?»: lo responde quien lo reportó cuando el Municipio dice que ya está. Si varias personas dicen que sigue igual,\nel problema se vuelve a abrir.",
+        "operationId": "opinar_api_v1_mis_reportes__reporte_id__opinion_post",
+        "parameters": [
+          {
+            "name": "reporte_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Reporte Id"
+            }
+          },
+          {
+            "name": "x-token-participante",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{16,128}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Token-Participante"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Opinion"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -2228,6 +2401,27 @@
             "description": "deja fuera los datos descartados (si no se pide un estado)"
           },
           {
+            "name": "aviso",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "vencidos",
+                    "por_vencer",
+                    "sin_tocar"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Aviso"
+            }
+          },
+          {
             "name": "principales",
             "in": "query",
             "required": false,
@@ -2557,6 +2751,27 @@
               "title": "Sin Descartados"
             },
             "description": "deja fuera los datos descartados (si no se pide un estado)"
+          },
+          {
+            "name": "aviso",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "vencidos",
+                    "por_vencer",
+                    "sin_tocar"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Aviso"
+            }
           },
           {
             "name": "principales",
@@ -3028,6 +3243,27 @@
             "description": "deja fuera los datos descartados (si no se pide un estado)"
           },
           {
+            "name": "aviso",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "vencidos",
+                    "por_vencer",
+                    "sin_tocar"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Aviso"
+            }
+          },
+          {
             "name": "principales",
             "in": "query",
             "required": false,
@@ -3437,6 +3673,27 @@
             "description": "deja fuera los datos descartados (si no se pide un estado)"
           },
           {
+            "name": "aviso",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "vencidos",
+                    "por_vencer",
+                    "sin_tocar"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Aviso"
+            }
+          },
+          {
             "name": "principales",
             "in": "query",
             "required": false,
@@ -3769,6 +4026,27 @@
             "description": "deja fuera los datos descartados (si no se pide un estado)"
           },
           {
+            "name": "aviso",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "vencidos",
+                    "por_vencer",
+                    "sin_tocar"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Aviso"
+            }
+          },
+          {
             "name": "principales",
             "in": "query",
             "required": false,
@@ -4098,6 +4376,27 @@
               "title": "Sin Descartados"
             },
             "description": "deja fuera los datos descartados (si no se pide un estado)"
+          },
+          {
+            "name": "aviso",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "vencidos",
+                    "por_vencer",
+                    "sin_tocar"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Aviso"
+            }
           },
           {
             "name": "principales",
@@ -4442,6 +4741,27 @@
             "description": "deja fuera los datos descartados (si no se pide un estado)"
           },
           {
+            "name": "aviso",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "vencidos",
+                    "por_vencer",
+                    "sin_tocar"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Aviso"
+            }
+          },
+          {
             "name": "principales",
             "in": "query",
             "required": false,
@@ -4550,6 +4870,869 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/incidencias": {
+      "get": {
+        "tags": [
+          "Operador municipal"
+        ],
+        "summary": "Bandeja",
+        "description": "Una pagina de la lista, cuantos hay en cada estado con esos filtros y lo que conviene mirar primero.",
+        "operationId": "bandeja_api_v1_incidencias_get",
+        "parameters": [
+          {
+            "name": "grupo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "por_atender",
+                "en_camino",
+                "por_confirmar",
+                "cerrados"
+              ],
+              "type": "string",
+              "default": "por_atender",
+              "title": "Grupo"
+            }
+          },
+          {
+            "name": "orden",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "espera",
+                "urgente",
+                "nuevos"
+              ],
+              "type": "string",
+              "default": "espera",
+              "title": "Orden"
+            }
+          },
+          {
+            "name": "salto",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Salto"
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limite"
+            }
+          },
+          {
+            "name": "categoria",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "una o varias, separadas por coma",
+              "title": "Categoria"
+            },
+            "description": "una o varias, separadas por coma"
+          },
+          {
+            "name": "estado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "aceptar",
+                    "revisar",
+                    "descartar",
+                    "sin_calcular"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Estado"
+            }
+          },
+          {
+            "name": "atencion",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "nuevo, en_atencion, resuelto, no_procede (coma)",
+              "title": "Atencion"
+            },
+            "description": "nuevo, en_atencion, resuelto, no_procede (coma)"
+          },
+          {
+            "name": "prioridad",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "baja",
+                    "media",
+                    "alta"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Prioridad"
+            }
+          },
+          {
+            "name": "zona",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2147483647,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "id de la zona; 0 = fuera de todas",
+              "title": "Zona"
+            },
+            "description": "id de la zona; 0 = fuera de todas"
+          },
+          {
+            "name": "desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Desde"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hasta"
+            }
+          },
+          {
+            "name": "hora_desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 23,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hora Desde"
+            }
+          },
+          {
+            "name": "hora_hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 23,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hora Hasta"
+            }
+          },
+          {
+            "name": "plataforma",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ios",
+                    "android",
+                    "otro"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Plataforma"
+            }
+          },
+          {
+            "name": "con_fotos",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Con Fotos"
+            }
+          },
+          {
+            "name": "texto",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Texto"
+            }
+          },
+          {
+            "name": "bbox",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "oeste,sur,este,norte",
+              "title": "Bbox"
+            },
+            "description": "oeste,sur,este,norte"
+          },
+          {
+            "name": "sin_descartados",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "deja fuera los datos descartados (si no se pide un estado)",
+              "default": false,
+              "title": "Sin Descartados"
+            },
+            "description": "deja fuera los datos descartados (si no se pide un estado)"
+          },
+          {
+            "name": "aviso",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "vencidos",
+                    "por_vencer",
+                    "sin_tocar"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Aviso"
+            }
+          },
+          {
+            "name": "principales",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "solo un reporte por problema (sin las confirmaciones)",
+              "default": false,
+              "title": "Principales"
+            },
+            "description": "solo un reporte por problema (sin las confirmaciones)"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/incidencias/mapa": {
+      "get": {
+        "tags": [
+          "Operador municipal"
+        ],
+        "summary": "Mapa De La Bandeja",
+        "description": "Los mismos problemas de la lista, como puntos (o agrupados si son muchos).",
+        "operationId": "mapa_de_la_bandeja_api_v1_incidencias_mapa_get",
+        "parameters": [
+          {
+            "name": "grupo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "por_atender",
+                "en_camino",
+                "por_confirmar",
+                "cerrados"
+              ],
+              "type": "string",
+              "default": "por_atender",
+              "title": "Grupo"
+            }
+          },
+          {
+            "name": "zoom",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 22,
+              "minimum": 1,
+              "default": 15,
+              "title": "Zoom"
+            }
+          },
+          {
+            "name": "categoria",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "una o varias, separadas por coma",
+              "title": "Categoria"
+            },
+            "description": "una o varias, separadas por coma"
+          },
+          {
+            "name": "estado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "aceptar",
+                    "revisar",
+                    "descartar",
+                    "sin_calcular"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Estado"
+            }
+          },
+          {
+            "name": "atencion",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "nuevo, en_atencion, resuelto, no_procede (coma)",
+              "title": "Atencion"
+            },
+            "description": "nuevo, en_atencion, resuelto, no_procede (coma)"
+          },
+          {
+            "name": "prioridad",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "baja",
+                    "media",
+                    "alta"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Prioridad"
+            }
+          },
+          {
+            "name": "zona",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2147483647,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "id de la zona; 0 = fuera de todas",
+              "title": "Zona"
+            },
+            "description": "id de la zona; 0 = fuera de todas"
+          },
+          {
+            "name": "desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Desde"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hasta"
+            }
+          },
+          {
+            "name": "hora_desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 23,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hora Desde"
+            }
+          },
+          {
+            "name": "hora_hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 23,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hora Hasta"
+            }
+          },
+          {
+            "name": "plataforma",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ios",
+                    "android",
+                    "otro"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Plataforma"
+            }
+          },
+          {
+            "name": "con_fotos",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Con Fotos"
+            }
+          },
+          {
+            "name": "texto",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Texto"
+            }
+          },
+          {
+            "name": "bbox",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "oeste,sur,este,norte",
+              "title": "Bbox"
+            },
+            "description": "oeste,sur,este,norte"
+          },
+          {
+            "name": "sin_descartados",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "deja fuera los datos descartados (si no se pide un estado)",
+              "default": false,
+              "title": "Sin Descartados"
+            },
+            "description": "deja fuera los datos descartados (si no se pide un estado)"
+          },
+          {
+            "name": "aviso",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "vencidos",
+                    "por_vencer",
+                    "sin_tocar"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Aviso"
+            }
+          },
+          {
+            "name": "principales",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "solo un reporte por problema (sin las confirmaciones)",
+              "default": false,
+              "title": "Principales"
+            },
+            "description": "solo un reporte por problema (sin las confirmaciones)"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/incidencias/deshacer": {
+      "post": {
+        "tags": [
+          "Operador municipal"
+        ],
+        "summary": "Deshacer",
+        "description": "Vuelve atras el ultimo cambio de esos problemas, si lo hizo esta misma persona hace menos de 10 minutos. Todo o nada.",
+        "operationId": "deshacer_api_v1_incidencias_deshacer_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VariosReportes"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -4835,6 +6018,27 @@
               "title": "Sin Descartados"
             },
             "description": "deja fuera los datos descartados (si no se pide un estado)"
+          },
+          {
+            "name": "aviso",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "vencidos",
+                    "por_vencer",
+                    "sin_tocar"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Aviso"
+            }
           },
           {
             "name": "principales",
@@ -5499,6 +6703,27 @@
             "description": "deja fuera los datos descartados (si no se pide un estado)"
           },
           {
+            "name": "aviso",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "vencidos",
+                    "por_vencer",
+                    "sin_tocar"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Aviso"
+            }
+          },
+          {
             "name": "principales",
             "in": "query",
             "required": false,
@@ -5845,6 +7070,27 @@
             "description": "deja fuera los datos descartados (si no se pide un estado)"
           },
           {
+            "name": "aviso",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "vencidos",
+                    "por_vencer",
+                    "sin_tocar"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Aviso"
+            }
+          },
+          {
             "name": "principales",
             "in": "query",
             "required": false,
@@ -5855,6 +7101,1146 @@
               "title": "Principales"
             },
             "description": "solo un reporte por problema (sin las confirmaciones)"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/asignaciones": {
+      "post": {
+        "tags": [
+          "Operador municipal"
+        ],
+        "summary": "Asignar",
+        "description": "Asigna uno o varios problemas a una cuadrilla o a una persona sin cuenta. Lo que otra persona asigno mientras tanto no se\ntoca: vuelve en «ya_asignados» para que quien asigna decida.",
+        "operationId": "asignar_api_v1_asignaciones_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Asignacion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/incidencias/{reporte_id}/falta-algo": {
+      "post": {
+        "tags": [
+          "Operador municipal"
+        ],
+        "summary": "Falta Algo",
+        "description": "La cuadrilla dijo que termino, pero al mirarlo falta algo: el lugar vuelve a su lista con la indicacion.",
+        "operationId": "falta_algo_api_v1_incidencias__reporte_id__falta_algo_post",
+        "parameters": [
+          {
+            "name": "reporte_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Reporte Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FaltaAlgo"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cuadrillas": {
+      "get": {
+        "tags": [
+          "Operador municipal"
+        ],
+        "summary": "Cuadrillas",
+        "description": "El dia de cada cuadrilla: que lugares tiene, en que orden y como va. No hay seguimiento de donde estan las personas.",
+        "operationId": "cuadrillas_api_v1_cuadrillas_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cuadrillas/sugeridas": {
+      "get": {
+        "tags": [
+          "Operador municipal"
+        ],
+        "summary": "Cuadrillas Sugeridas",
+        "description": "A quien conviene asignar esos problemas ese dia, y los nombres de personas sin cuenta que ya se usaron.",
+        "operationId": "cuadrillas_sugeridas_api_v1_cuadrillas_sugeridas_get",
+        "parameters": [
+          {
+            "name": "reportes",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{1,10}(,[0-9]{1,10}){0,49}$",
+              "title": "Reportes"
+            }
+          },
+          {
+            "name": "para",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Para"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cuadrillas/{cuadrilla_id}/recorrido": {
+      "get": {
+        "tags": [
+          "Operador municipal"
+        ],
+        "summary": "Recorrido De Una Cuadrilla",
+        "operationId": "recorrido_de_una_cuadrilla_api_v1_cuadrillas__cuadrilla_id__recorrido_get",
+        "parameters": [
+          {
+            "name": "cuadrilla_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Cuadrilla Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cuadrilla/lugares": {
+      "get": {
+        "tags": [
+          "Cuadrilla"
+        ],
+        "summary": "Mis Lugares",
+        "operationId": "mis_lugares_api_v1_cuadrilla_lugares_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cuadrilla/recorrido": {
+      "get": {
+        "tags": [
+          "Cuadrilla"
+        ],
+        "summary": "Mi Recorrido",
+        "operationId": "mi_recorrido_api_v1_cuadrilla_recorrido_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cuadrilla/lugares/{asignacion_id}/fotos/{foto_id}": {
+      "get": {
+        "tags": [
+          "Cuadrilla"
+        ],
+        "summary": "Foto Del Lugar",
+        "operationId": "foto_del_lugar_api_v1_cuadrilla_lugares__asignacion_id__fotos__foto_id__get",
+        "parameters": [
+          {
+            "name": "asignacion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Asignacion Id"
+            }
+          },
+          {
+            "name": "foto_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Foto Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cuadrilla/lugares/{asignacion_id}/terminado": {
+      "post": {
+        "tags": [
+          "Cuadrilla"
+        ],
+        "summary": "Terminado",
+        "description": "La cuadrilla termino. Se puede mandar dos veces sin problema (el celular sin señal reintenta).",
+        "operationId": "terminado_api_v1_cuadrilla_lugares__asignacion_id__terminado_post",
+        "parameters": [
+          {
+            "name": "asignacion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Asignacion Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrabajoTerminado"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cuadrilla/lugares/{asignacion_id}/no-se-pudo": {
+      "post": {
+        "tags": [
+          "Cuadrilla"
+        ],
+        "summary": "No Se Pudo",
+        "operationId": "no_se_pudo_api_v1_cuadrilla_lugares__asignacion_id__no_se_pudo_post",
+        "parameters": [
+          {
+            "name": "asignacion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Asignacion Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoSePudo"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cuadrilla/lugares/{asignacion_id}/deshacer": {
+      "post": {
+        "tags": [
+          "Cuadrilla"
+        ],
+        "summary": "Deshacer Lo Mio",
+        "description": "Para un toque sin querer: el lugar vuelve a la lista como estaba.",
+        "operationId": "deshacer_lo_mio_api_v1_cuadrilla_lugares__asignacion_id__deshacer_post",
+        "parameters": [
+          {
+            "name": "asignacion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Asignacion Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cuadrilla/lugares/{asignacion_id}/ruta": {
+      "post": {
+        "tags": [
+          "Cuadrilla"
+        ],
+        "summary": "Ruta Al Lugar",
+        "description": "Como llegar a uno de sus lugares. La ubicacion de la persona se usa para calcular y no se guarda.",
+        "operationId": "ruta_al_lugar_api_v1_cuadrilla_lugares__asignacion_id__ruta_post",
+        "parameters": [
+          {
+            "name": "asignacion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Asignacion Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoRuta"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/primero": {
+      "get": {
+        "tags": [
+          "Visualizador"
+        ],
+        "summary": "Lista De Primeros",
+        "operationId": "lista_de_primeros_api_v1_primero_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/primero/{reporte_id}": {
+      "put": {
+        "tags": [
+          "Visualizador"
+        ],
+        "summary": "Poner Primero",
+        "operationId": "poner_primero_api_v1_primero__reporte_id__put",
+        "parameters": [
+          {
+            "name": "reporte_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Reporte Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoPrimero"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Visualizador"
+        ],
+        "summary": "Quitar Primero",
+        "operationId": "quitar_primero_api_v1_primero__reporte_id__delete",
+        "parameters": [
+          {
+            "name": "reporte_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Reporte Id"
+            }
           },
           {
             "name": "authorization",
@@ -7160,6 +9546,82 @@
         }
       }
     },
+    "/api/v1/ajustes/efecto": {
+      "post": {
+        "tags": [
+          "Administrador"
+        ],
+        "summary": "Efecto De Los Plazos",
+        "description": "Antes de guardar: cuantos problemas abiertos quedarian fuera de plazo con esos plazos. Solo la cuenta, ningun dato.",
+        "operationId": "efecto_de_los_plazos_api_v1_ajustes_efecto_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mcs",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mcs"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true,
+                "title": "Cambios"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/ajustes/restablecer": {
       "post": {
         "tags": [
@@ -7600,7 +10062,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PedidoArchivo"
+                "$ref": "#/components/schemas/PedidoDescargaArchivo"
               }
             }
           }
@@ -7702,13 +10164,13 @@
       }
     },
     "/api/v1/respaldo.zip": {
-      "get": {
+      "post": {
         "tags": [
           "Administrador"
         ],
         "summary": "Respaldo",
-        "description": "Respaldo completo (reportes con seudonimo, fotos, diccionario y manifiesto) para guardar fuera de la plataforma.",
-        "operationId": "respaldo_api_v1_respaldo_zip_get",
+        "description": "Respaldo completo (reportes con seudonimo, fotos, diccionario y manifiesto) para guardar fuera de la plataforma. Es la unica forma en\nque el administrador llega a los reportes: por eso pide su clave otra vez y cada descarga queda en la auditoria.",
+        "operationId": "respaldo_api_v1_respaldo_zip_post",
         "parameters": [
           {
             "name": "authorization",
@@ -7743,6 +10205,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConClave"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -7768,6 +10240,68 @@
   },
   "components": {
     "schemas": {
+      "Asignacion": {
+        "properties": {
+          "reportes": {
+            "items": {
+              "type": "integer",
+              "maximum": 2147483647.0,
+              "minimum": 1.0
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Reportes"
+          },
+          "cuadrilla_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cuadrilla Id"
+          },
+          "encargado": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Encargado",
+            "default": ""
+          },
+          "para": {
+            "type": "string",
+            "format": "date",
+            "title": "Para"
+          },
+          "indicacion": {
+            "type": "string",
+            "maxLength": 280,
+            "title": "Indicacion",
+            "default": ""
+          },
+          "vistas": {
+            "items": {
+              "type": "integer",
+              "maximum": 2147483647.0,
+              "minimum": 1.0
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Vistas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reportes",
+          "para"
+        ],
+        "title": "Asignacion",
+        "description": "Uno o varios problemas para una cuadrilla (cuenta) o para una persona sin cuenta (solo el nombre)."
+      },
       "CambioDeAtencion": {
         "properties": {
           "estado_atencion": {
@@ -7868,6 +10402,7 @@
                 "enum": [
                   "visualizador",
                   "operador",
+                  "cuadrilla",
                   "administrador"
                 ]
               },
@@ -7876,6 +10411,18 @@
               }
             ],
             "title": "Rol"
+          },
+          "area": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area"
           },
           "activo": {
             "anyOf": [
@@ -7891,6 +10438,22 @@
         },
         "type": "object",
         "title": "CambioDeUsuario"
+      },
+      "ConClave": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Clave"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave"
+        ],
+        "title": "ConClave",
+        "description": "Lo que saca todos los datos de la plataforma pide la clave otra vez."
       },
       "Decision": {
         "properties": {
@@ -7953,6 +10516,21 @@
         ],
         "title": "Encuesta"
       },
+      "FaltaAlgo": {
+        "properties": {
+          "nota": {
+            "type": "string",
+            "maxLength": 280,
+            "minLength": 1,
+            "title": "Nota"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nota"
+        ],
+        "title": "FaltaAlgo"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -7988,8 +10566,58 @@
         ],
         "title": "Ingreso"
       },
-      "PedidoArchivo": {
+      "NoSePudo": {
         "properties": {
+          "motivo": {
+            "type": "string",
+            "enum": [
+              "falta_material",
+              "no_encontrado",
+              "otra_area",
+              "volver"
+            ],
+            "title": "Motivo"
+          },
+          "nota": {
+            "type": "string",
+            "maxLength": 280,
+            "title": "Nota",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "motivo"
+        ],
+        "title": "NoSePudo"
+      },
+      "Opinion": {
+        "properties": {
+          "participante_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{3,40}$",
+            "title": "Participante Id"
+          },
+          "quedo_bien": {
+            "type": "boolean",
+            "title": "Quedo Bien"
+          }
+        },
+        "type": "object",
+        "required": [
+          "participante_id",
+          "quedo_bien"
+        ],
+        "title": "Opinion"
+      },
+      "PedidoDescargaArchivo": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Clave"
+          },
           "antes_de": {
             "type": "string",
             "format": "date-time",
@@ -7998,9 +10626,28 @@
         },
         "type": "object",
         "required": [
+          "clave",
           "antes_de"
         ],
-        "title": "PedidoArchivo"
+        "title": "PedidoDescargaArchivo"
+      },
+      "PedidoPrimero": {
+        "properties": {
+          "motivo": {
+            "type": "string",
+            "enum": [
+              "peligroso",
+              "vecinos",
+              "plazo"
+            ],
+            "title": "Motivo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "motivo"
+        ],
+        "title": "PedidoPrimero"
       },
       "PedidoPurga": {
         "properties": {
@@ -8178,10 +10825,16 @@
             "title": "Consentimiento"
           },
           "consentimiento_version": {
-            "type": "string",
-            "pattern": "^v[0-9]{1,3}$",
-            "title": "Consentimiento Version",
-            "default": "v5"
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^v[0-9]{1,3}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consentimiento Version"
           },
           "fotos_base64": {
             "items": {
@@ -8312,6 +10965,30 @@
         ],
         "title": "ReporteNuevo"
       },
+      "TrabajoTerminado": {
+        "properties": {
+          "nota": {
+            "type": "string",
+            "maxLength": 280,
+            "title": "Nota",
+            "default": ""
+          },
+          "foto_base64": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 666766
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Foto Base64"
+          }
+        },
+        "type": "object",
+        "title": "TrabajoTerminado"
+      },
       "UsuarioNuevo": {
         "properties": {
           "usuario": {
@@ -8330,9 +11007,16 @@
             "enum": [
               "visualizador",
               "operador",
+              "cuadrilla",
               "administrador"
             ],
             "title": "Rol"
+          },
+          "area": {
+            "type": "string",
+            "maxLength": 60,
+            "title": "Area",
+            "default": ""
           }
         },
         "type": "object",
@@ -8381,6 +11065,26 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VariosReportes": {
+        "properties": {
+          "reportes": {
+            "items": {
+              "type": "integer",
+              "maximum": 2147483647.0,
+              "minimum": 1.0
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Reportes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reportes"
+        ],
+        "title": "VariosReportes"
       },
       "ZonaNueva": {
         "properties": {

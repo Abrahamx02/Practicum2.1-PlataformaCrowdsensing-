@@ -15,14 +15,17 @@ export function iniciarTeclado() {
   const raiz = document.documentElement, vv = window.visualViewport;
   const tactil = () => !window.matchMedia || window.matchMedia("(pointer: coarse)").matches;
   const altura = () => Math.round(vv ? vv.height * vv.scale : window.innerHeight);      // × escala: acercar la página con los dedos no es un teclado
-  let ancho = window.innerWidth, libre = altura(), escribiendo = false;
+  let ancho = window.innerWidth, libre = altura(), escribiendo = false, apretando = false;
 
   function medir() {
+    if (apretando) return;            // con el dedo sobre un botón nada se mueve de lugar: el toque llega a donde apuntó
     if (window.innerWidth !== ancho) { ancho = window.innerWidth; libre = altura(); }   // giró el celular
     libre = Math.max(libre, altura());
     const abierto = tecladoAbierto(escribiendo, libre, altura());
     const tapado = vv && abierto ? Math.max(0, Math.round(window.innerHeight - vv.height * vv.scale - vv.offsetTop)) : 0;
     raiz.style.setProperty("--teclado", tapado + "px");
+    // en iPhone, al abrir el teclado la página se corre hacia arriba: lo que está fijo arriba baja esa misma distancia
+    raiz.style.setProperty("--vista-arriba", (vv && abierto ? Math.max(0, Math.round(vv.offsetTop)) : 0) + "px");
     document.body.classList.toggle("teclado-abierto", abierto);
   }
 
@@ -33,6 +36,8 @@ export function iniciarTeclado() {
     // espera a que el teclado termine de abrir y centra el campo
     setTimeout(() => { medir(); if (document.activeElement === e.target) e.target.scrollIntoView({ block: "center", behavior: "smooth" }); }, 320);
   });
+  document.addEventListener("pointerdown", () => { apretando = true; }, true);
+  for (const t of ["pointerup", "pointercancel"]) document.addEventListener(t, () => { apretando = false; setTimeout(medir, 60); }, true);
   document.addEventListener("focusout", () => { escribiendo = false; setTimeout(medir, 60); });
   // después de elegir en una lista o una fecha, el campo suelta el foco: nada queda «abierto» esperando un toque en otro lado
   document.addEventListener("change", (e) => {

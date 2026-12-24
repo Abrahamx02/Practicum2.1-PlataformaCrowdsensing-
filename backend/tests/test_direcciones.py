@@ -18,6 +18,27 @@ def test_formato_de_la_direccion():
     assert direcciones.formatear(None) is None
 
 
+def test_la_esquina_sale_de_la_calle_que_cruza():
+    assert direcciones.formatear(RESPUESTA, ["Av. Universitaria", "Colón", "Imbabura"]) == "Avenida Universitaria 10-25 y Colón, barrio El Sagrario"
+    assert direcciones.formatear(RESPUESTA, ["Avenida Universitaria"]) == "Avenida Universitaria 10-25, barrio El Sagrario"
+
+
+def test_calles_cercanas_nunca_falla(monkeypatch):
+    from backend import caminos
+    monkeypatch.setattr(caminos, "RUTAS_ACTIVAS", True)
+    monkeypatch.setattr(caminos, "PAUSA_S", 0)
+    respuestas = [b'{"waypoints": [{"name": "Azuay", "distance": 3}, {"name": "", "distance": 4}, {"name": "Azuay", "distance": 9}, {"name": "Olmedo", "distance": 40}, {"name": "Lejos", "distance": 90}]}',
+                  b"no es json", b'{"waypoints": [{}]}']
+    monkeypatch.setattr(caminos.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(respuestas.pop(0)))
+    assert caminos.calles_cerca(-3.99, -79.2) == ["Azuay", "Olmedo"]
+    assert caminos.calles_cerca(-3.99, -79.2) == [] and caminos.calles_cerca(-3.99, -79.2) == []
+
+
+def test_la_parroquia_sale_aunque_no_haya_direccion(anonimo):
+    r = anonimo.get("/api/v1/direccion", params={"lat": -3.9931, "lon": -79.2042}).json()
+    assert r["direccion"] is None and r["parroquia"]
+
+
 def test_referencia_se_guarda_limpia_y_la_direccion_se_completa_una_sola_vez(anonimo, operador, monkeypatch):
     with psycopg.connect(URL) as con:
         con.execute("DELETE FROM direcciones_cache WHERE clave = %s", (direcciones.clave(-3.99531, -79.20172),))
@@ -48,7 +69,7 @@ def test_referencia_se_guarda_limpia_y_la_direccion_se_completa_una_sola_vez(ano
 def test_direccion_fuera_de_loja_no_consulta(anonimo, monkeypatch):
     monkeypatch.setattr(direcciones, "ACTIVO", True)
     monkeypatch.setattr(direcciones, "_consultar", lambda lat, lon: (_ for _ in ()).throw(AssertionError("no debia consultar")))
-    assert anonimo.get("/api/v1/direccion", params={"lat": 40.4, "lon": -3.7}).json() == {"direccion": None}
+    assert anonimo.get("/api/v1/direccion", params={"lat": 40.4, "lon": -3.7}).json() == {"direccion": None, "parroquia": None}
 
 
 def test_referencia_demasiado_larga_se_rechaza(anonimo):

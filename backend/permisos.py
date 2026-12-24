@@ -4,8 +4,11 @@
                    ajusta los umbrales, si el administrador lo permite. No cambia el estado de atencion de ningun problema.
   operador      -> los problemas: bandeja, mapa e informe; cambia su estado y prioridad y quita fotos con caras o placas. No ve
                    puntajes ni umbrales: al atender un problema confirma que es real, y con eso basta (6.8).
+  cuadrilla     -> sus lugares (6.9): ve solo lo que tiene asignado, como llegar, y marca si termino o si no se pudo. No ve la
+                   Bandeja, ni otros lugares, ni nada de quien reporto.
   administrador -> plataforma: cuentas, zonas, participantes, sistema, seguridad, auditoria, datos antiguos y respaldos.
-                   A proposito NO ve el tablero ni el mapa de datos (separacion de funciones).
+                   A proposito no tiene tablero ni mapa de datos (separacion de funciones). El respaldo si trae todo: por eso
+                   pide la clave otra vez y queda en la auditoria (rutas_admin.respaldo).
   participante  -> la app: no tiene cuenta; se identifica con la llave secreta de su celular (ver rutas_publicas.py)
 """
 from typing import Optional
@@ -18,8 +21,9 @@ from backend.config import CONFIG
 from backend.seguridad import ip_del_cliente, limite_fallos
 
 PERMISOS = {
-    "visualizador": {"ver_datos", "ver_fotos", "exportar", "ajustar_calidad", "decidir_calidad"},
-    "operador": {"ver_incidencias", "gestionar_incidencias", "decidir_calidad", "ver_fotos", "moderar_fotos"},
+    "visualizador": {"ver_datos", "ver_fotos", "exportar", "ajustar_calidad", "decidir_calidad", "pedir_primero"},
+    "operador": {"ver_incidencias", "gestionar_incidencias", "asignar_cuadrillas", "decidir_calidad", "ver_fotos", "moderar_fotos"},
+    "cuadrilla": {"ver_mi_ruta"},
     "administrador": {"gestionar_usuarios", "gestionar_zonas", "gestionar_participantes", "gestionar_sistema", "ver_auditoria",
                       "importar", "recalcular_calidad", "gestionar_retencion", "respaldo"},
 }
@@ -32,7 +36,12 @@ METODOS_SEGUROS = ("GET", "HEAD", "OPTIONS")
 
 
 def _vigentes(rol):
-    return {p for p in PERMISOS.get(rol, set()) if CONFIG["equipo"].get(APAGABLES.get((rol, p)), True)}
+    vigentes = {p for p in PERMISOS.get(rol, set()) if CONFIG["equipo"].get(APAGABLES.get((rol, p)), True)}
+    if not CONFIG["cuadrillas"]["pedidos_primero"]:           # 0 pedidos = el visualizador no puede poner nada primero
+        vigentes.discard("pedir_primero")
+    if not CONFIG["cuadrillas"]["activo"]:                    # apagadas: la Bandeja funciona sin ellas
+        vigentes.discard("asignar_cuadrillas")
+    return vigentes
 
 
 def permisos_de(rol):
@@ -73,7 +82,7 @@ def requiere(*necesarios):
         if usuario["debe_cambiar_clave"]:
             raise HTTPException(status_code=403, detail="Primero cambia tu contraseña temporal")
         if not any(p in _vigentes(usuario["rol"]) for p in necesarios):
-            if any((usuario["rol"], p) in APAGABLES for p in necesarios):
+            if any((usuario["rol"], p) in APAGABLES or p == "pedir_primero" and p in PERMISOS.get(usuario["rol"], ()) for p in necesarios):
                 raise HTTPException(status_code=403, detail="El administrador desactivó esta opción para tu rol")
             raise HTTPException(status_code=403, detail="Tu rol no tiene permiso para esto")
         return usuario

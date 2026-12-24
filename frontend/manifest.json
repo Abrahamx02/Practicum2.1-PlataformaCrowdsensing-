@@ -4,7 +4,7 @@
   "description": "Reporta problemas de la ciudad de Loja desde tu celular.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f2f2f5",
+  "background_color": "#1a2229",
   "theme_color": "#1a2229",
   "icons": [
     {

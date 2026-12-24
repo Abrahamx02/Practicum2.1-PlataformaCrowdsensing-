@@ -33,6 +33,7 @@
 .marcador.elegido .gota { width: 40px; height: 40px; border-width: 3px; box-shadow: -2px 2px 7px rgba(10, 16, 20, .55); }
 .marcador.elegido .icono-marca { width: 23px; height: 23px; }
 .m-nuevo { --c: var(--senal); --tinta-marca: #1a2229; } .m-en_atencion { --c: var(--azul); } .m-resuelto { --c: var(--verde); } .m-no_procede { --c: var(--cerrado); --tinta-marca: #1a2229; }
+.m-por_confirmar { --c: #fff; --tinta-marca: #007968; } .m-por_confirmar .gota { border-color: #007968; }
 .m-aceptar { --c: var(--verde); } .m-revisar { --c: var(--naranja); --tinta-marca: #1a2229; } .m-descartar { --c: var(--rojo); } .m-sin_calcular { --c: var(--gris); }
 [data-tema="oscuro"] .m-resuelto, [data-tema="oscuro"] .m-aceptar { --tinta-marca: #1a2229; }
 .marcador.alta .gota { border-color: var(--rojo); box-shadow: 0 0 0 1.5px #fff, -1px 1px 4px rgba(10, 16, 20, .5); }
@@ -52,7 +53,7 @@
   font: inherit; font-weight: 600; font-size: .9rem; cursor: pointer; pointer-events: auto; box-shadow: 0 0 0 1px var(--borde), 0 2px 7px rgba(10, 16, 20, .22); }
 .boton-mapa .icono { width: 21px; height: 21px; }
 .boton-mapa.con-texto { padding: 0 14px 0 11px; }
-.boton-mapa:active { background: var(--superficie-2); } .boton-mapa:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
+.boton-mapa:active { background: var(--superficie-2); } .boton-mapa:disabled { color: color-mix(in srgb, var(--texto) 34%, var(--superficie)); cursor: default; } .boton-mapa:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
 .boton-mapa[aria-expanded="true"], .boton-mapa.resaltado { background: var(--texto); color: var(--superficie); }
 @media (hover: hover) { .boton-mapa:hover:not([aria-expanded="true"]):not(.resaltado) { background: var(--superficie-2); } }
 .buscando-persona .mapa-controles > .boton-mapa:first-child .icono { animation: pulso 1s ease-in-out infinite; }
@@ -61,7 +62,7 @@
 .mapa-cuenta { max-width: 100%; padding: 9px 13px; border-radius: 12px; background: var(--superficie); box-shadow: 0 0 0 1px var(--borde), 0 2px 7px rgba(10, 16, 20, .18); font-size: .85rem; font-weight: 600; line-height: 1.25; font-variant-numeric: tabular-nums; }
 .mapa-cuenta:empty { display: none; }
 .cargando-puntos .mapa-cuenta { opacity: .65; }
-.mapa-abajo { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; display: grid; gap: 0; padding: 0 12px 26px; pointer-events: none; }
+.mapa-abajo { position: absolute; z-index: 3; left: 0; right: 0; bottom: var(--tapado, 0px); display: grid; gap: 0; padding: 0 12px 26px; pointer-events: none; }
 .mapa-flotantes { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
 .mapa-izquierda { min-width: 0; } .mapa-izquierda > * { pointer-events: auto; }
 .mapa-controles { display: grid; gap: 8px; justify-items: end; flex: none; margin-left: auto; }
@@ -69,7 +70,7 @@
 .mapa-zoom .boton-mapa { height: 40px; border-radius: 0; box-shadow: none; } .mapa-zoom .boton-mapa + .boton-mapa { border-top: 1px solid var(--borde); }
 .mapa-zoom .boton-mapa:focus-visible { outline-offset: -3px; }
 /* el crédito es obligatorio y se lee, pero no compite */
-.atribucion { position: absolute; z-index: 3; right: 0; bottom: 0; max-width: 100%; padding: 3px 8px 2px; border-radius: 8px 0 0; background: rgba(255, 255, 255, .8); color: #46525c; font-size: 10.5px; line-height: 1.35; pointer-events: none; }
+.atribucion { position: absolute; z-index: 3; right: 0; bottom: var(--tapado, 0px); max-width: 100%; padding: 3px 8px 2px; border-radius: 8px 0 0; background: rgba(255, 255, 255, .8); color: #46525c; font-size: 10.5px; line-height: 1.35; pointer-events: none; }
 [data-tema="oscuro"] .atribucion { background: rgba(23, 30, 35, .82); color: #b9c4cc; }
 
 /* capas: qué se ve en el mapa */
@@ -103,6 +104,13 @@
 .ficha-cerrar { position: absolute; top: 6px; right: 6px; } .ficha .acciones-ficha { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .ficha .acciones-ficha .boton { min-height: 46px; padding: 0 12px; font-size: .95rem; }
 @media (min-width: 720px) { .mapa-ficha { width: 370px; } .con-ficha .mapa-abajo { grid-template-columns: 370px 1fr; align-items: end; } .con-ficha .mapa-ficha { grid-column: 1; grid-row: 1; } .con-ficha .mapa-flotantes { grid-column: 2; grid-row: 1; } .con-ficha .mapa-controles { grid-auto-flow: row; } .con-ficha .mapa-zoom { display: grid; } }
 
+/* los lugares de un recorrido, numerados: amarillo el que sigue, asfalto los demás, gris con visto los que ya están */
+.parada { position: absolute; left: 0; top: 0; z-index: 20000; display: grid; place-items: center; width: 44px; height: 44px; margin: -22px 0 0 -22px; padding: 0; border: 0; background: none; cursor: pointer; }
+.parada span { box-sizing: border-box; display: grid; place-items: center; min-width: 30px; height: 30px; padding: 0 5px; border: 2.5px solid #fff; border-radius: 15px; background: #1a2229; color: #fff; font-size: .92rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; box-shadow: 0 1px 5px rgba(10, 16, 20, .45); }
+.parada .icono { width: 15px; height: 15px; stroke-width: 3; } .parada.sigue { z-index: 20002; } .parada.sigue span { min-width: 38px; height: 38px; border-radius: 19px; background: #f2b705; color: #1a2229; font-size: 1.08rem; }
+.parada.lista { z-index: 19999; } .parada.lista span { min-width: 24px; height: 24px; padding: 0; background: #7d8790; } .parada.no span { min-width: 26px; height: 26px; padding: 0; background: #fff; color: #1a2229; border-color: #1a2229; }
+.parada:focus-visible span { outline: 3px solid var(--foco); outline-offset: 2px; }
+
 /* sin conexión: cada mapa lo dice arriba; el resto del mapa sigue funcionando */
 .mapa-sin-red-aviso { display: none; position: absolute; z-index: 4; left: 12px; right: 12px; top: 64px; margin: 0; padding: 9px 12px; border-radius: 12px; background: var(--tinta); color: var(--papel); font-size: .82rem; line-height: 1.35; pointer-events: none; }
 .mapa-sin-red .mapa-sin-red-aviso { display: block; }
@@ -122,21 +130,13 @@
 .mapa-grande-pie { flex: none; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--superficie); }
 @media (min-width: 900px) { .mapa-grande-pie { display: grid; justify-content: center; } .mapa-grande-pie .boton { min-width: 320px; } }
 
-/* ---- el paso «Dónde»: el mapa llega hasta el borde de la tarjeta y ocupa casi media pantalla ---- */
-.minimapa { margin: 14px 0 0; }
-.mapa-donde { height: clamp(270px, 44dvh, 460px); min-height: 0; border-radius: 0; box-shadow: none; }
+/* ---- el paso «Dónde» y los mapas quietos ---- */
 .mini-circulo { position: absolute; left: 0; top: 0; border-radius: 50%; background: rgba(43, 79, 196, .16); border: 1.5px solid rgba(43, 79, 196, .75); }
 [data-tema="oscuro"] .mini-circulo { background: rgba(127, 162, 255, .18); border-color: rgba(127, 162, 255, .85); }
 .mini-pin { position: absolute; z-index: 2; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
-.mini-pin .gota { left: 0; bottom: 8px; width: 38px; height: 38px; background: var(--teja); border-width: 3px; transition: bottom .16s var(--suave); }
+.mini-pin .gota { left: 0; bottom: 8px; width: 38px; height: 38px; background: var(--teja); border-width: 3px; }
 .mini-pin .gota::after { content: ""; width: 11px; height: 11px; border-radius: 50%; background: #fff; }
-.mini-pin b { position: absolute; left: -4px; top: -2px; width: 8px; height: 4px; border-radius: 50%; background: rgba(10, 16, 20, .5); transition: transform .16s var(--suave); }
-.moviendo .mini-pin .gota { bottom: 20px; } .moviendo .mini-pin b { transform: scale(1.5); }
-.mini-aviso { margin: 0; max-width: 250px; padding: 8px 12px; border-radius: 12px; background: var(--superficie); box-shadow: 0 0 0 1px var(--borde), 0 2px 7px rgba(10, 16, 20, .18); font-size: .82rem; line-height: 1.35; }
-.moviendo .mini-aviso { opacity: .0; transition: opacity .12s; }
-.mini-precision { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 13px; border-radius: 12px; background: var(--superficie); box-shadow: 0 0 0 1px var(--borde), 0 2px 7px rgba(10, 16, 20, .18); font-size: .86rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-.mini-precision i { width: 10px; height: 10px; border-radius: 50%; background: var(--gris); }
-.mini-precision.excelente i { background: var(--verde); } .mini-precision.aceptable i { background: var(--naranja); } .mini-precision.baja i { background: var(--rojo); }
+.mini-pin b { position: absolute; left: -4px; top: -2px; width: 8px; height: 4px; border-radius: 50%; background: rgba(10, 16, 20, .5); }
 
 /* mapa quieto en el detalle de un reporte: un toque lo abre en grande */
 .mapa-fijo { position: relative; display: block; width: 100%; height: 190px; padding: 0; border: 0; border-radius: 14px; overflow: hidden; background: #eceff1; box-shadow: 0 0 0 1px var(--borde); cursor: pointer; font: inherit; }

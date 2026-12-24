@@ -1,0 +1,136 @@
+/* La app del ciudadano (6.9). Un solo lenguaje en todas las pantallas: arriba, asfalto con el titular grande; la foto a lo ancho que se
+   funde con él; la vía amarilla que dice hasta dónde se va; la placa con el número. Sin tarjetas: las cosas se separan con aire y líneas.
+   El panel no usa este archivo. */
+
+/* ---------- asfalto: los mismos colores del modo oscuro, en las partes que siempre van oscuras ---------- */
+.app-ciudad .barra, .app-ciudad .encabezado-vista, .app-ciudad .progreso, #paso-1 > .paso-titulo, #paso-3 > .paso-titulo, .constancia, .tira, .en-asfalto, .en-asfalto .pestanas {
+  color-scheme: dark; --fondo: #1a2229; --superficie: #242e36; --superficie-2: #2d3841; --texto: #fff; --texto-suave: #b7c2c9; --borde: rgba(255, 255, 255, .15); --foco: rgba(255, 201, 51, .75); --boton: #f2b705; --sobre-boton: #1a2229; --sobre-acento: #1a2229;
+  --acento: #ffc933; --acento-oscuro: #ffd866; --ok: #47d6cf; --ok-fondo: #244649; --aviso: #fca676; --aviso-fondo: #483c37; --error: #ff9db2; --error-fondo: #4a2a35; --info-fondo: #2a3a48; --azul-texto: #a9c0ee; --paso-falta: #5b6771; --tinta: #eef1f3; --papel: #12171b;
+  background-color: var(--fondo); color: var(--texto); }
+.app-ciudad { --g: 20px; --boton: #f2b705; } @media (max-width: 340px) { .app-ciudad { --g: 15px; } }
+.app-ciudad .barra { border-bottom: 0; } .app-ciudad .barra .palabra-marca { font-size: 1.24rem; } .app-ciudad .barra-interior { min-height: 50px; }
+.app-ciudad .titulos > span { display: none; }
+[data-tema="oscuro"] .app-ciudad:not(.en-asfalto) { --fondo: #10151a; }
+.app-ciudad { overflow-x: clip; }
+
+/* el asfalto llega de lado a lado aunque el contenido vaya al centro */
+.app-ciudad .encabezado-vista, .app-ciudad .progreso, #paso-1 > .paso-titulo, #paso-3 > .paso-titulo { box-shadow: 0 0 0 100vmax var(--fondo); clip-path: inset(0 -100vmax); }
+.app-ciudad .encabezado-vista { align-items: center; margin: -18px 0 18px; padding: 10px 0 20px; } .app-ciudad .encabezado-vista :is(h1, h2) { margin: 0; font-weight: 700; font-size: clamp(1.9rem, 8.4vw, 2.3rem); line-height: 1.05; letter-spacing: -.025em; }
+.app-ciudad .encabezado-vista .boton-icono { color: var(--texto); }
+
+/* ---------- la vía: hecha en amarillo, la que sigue en rayas ---------- */
+.app-ciudad .progreso { gap: 7px; margin: -18px 0 -1px; padding: 12px 0 1px; } .app-ciudad .progreso li { font-size: .8rem; }
+.progreso .barrita, .lugar-progreso i, .via-corta i { --raya: #5b6771; height: 5px; border-radius: 3px; background: repeating-linear-gradient(90deg, var(--raya) 0 13px, transparent 13px 20px); }
+.app-ciudad .progreso li.hecho .barrita, .lugar-progreso .hecho, .via-corta .hecho { background: var(--senal); } .app-ciudad .progreso li.actual .barrita, .lugar-progreso .actual, .via-corta .ahora { --raya: var(--senal); background: repeating-linear-gradient(90deg, var(--raya) 0 13px, transparent 13px 20px); }
+.lugar-progreso i { --raya: color-mix(in srgb, var(--texto) 24%, var(--superficie)); }
+.via-corta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; } .via-corta.detenida .ahora { --raya: #8b959e; }
+
+.app-ciudad .pasos-caso li:not(:last-child)::before { left: 11px; top: 30px; bottom: 4px; width: 5px; border-radius: 3px; background: repeating-linear-gradient(var(--paso-falta) 0 11px, transparent 11px 18px); }
+.app-ciudad .pasos-caso .hecho:not(:last-child)::before { background: repeating-linear-gradient(var(--senal) 0 11px, transparent 11px 18px); }
+.app-ciudad .pasos-caso i { width: 27px; height: 27px; border-width: 4px; } .app-ciudad .pasos-caso li { gap: 18px; padding-bottom: 24px; } .app-ciudad .pasos-caso li:last-child { padding-bottom: 0; } .app-ciudad .pasos-caso strong { font-size: 1.14rem; } .app-ciudad .pasos-caso .falta strong { font-weight: 700; }
+.app-ciudad .pasos-caso .ahora i { border-color: var(--senal); } .app-ciudad .pasos-caso .ahora i::after { width: 9px; height: 9px; background: var(--senal); animation: late 1.8s ease-in-out infinite; }
+@keyframes late { 50% { transform: scale(.5); opacity: .55; } }
+
+/* ---------- paso 1: qué ---------- */
+.app-ciudad #paso-1, .app-ciudad #paso-3 { padding: 0; margin: 0; border-radius: 0; background: none; box-shadow: none; }
+#paso-1 > .paso-titulo, #paso-3 > .paso-titulo { margin: 0; padding: 16px 0 20px; font-size: clamp(2rem, 9.4vw, 2.5rem); line-height: 1.03; letter-spacing: -.028em; text-wrap: balance; }
+.app-ciudad .categorias { gap: 1px; margin: 0 calc(-1 * var(--g)); background: color-mix(in srgb, var(--texto) 13%, var(--fondo)); border-bottom: 1px solid color-mix(in srgb, var(--texto) 13%, var(--fondo)); }
+.app-ciudad .categoria .contenido, .app-ciudad .categoria.ancha .contenido { position: relative; height: 100%; min-height: 112px; min-height: clamp(104px, 15.2dvh, 136px); align-content: space-between; gap: 12px; padding: 16px var(--g) 14px; border-radius: 0; background: var(--fondo); box-shadow: none; transition: background .15s, color .15s; scale: 1; }
+.app-ciudad .categoria:active .contenido { scale: 1; background: color-mix(in srgb, var(--senal) 30%, var(--fondo)); }
+.app-ciudad .categoria .icono { width: 42px; height: 42px; margin: 0; padding: 0; border-radius: 0; background: none; stroke-width: 1.55; color: color-mix(in srgb, var(--c) 72%, var(--texto)); }
+.app-ciudad .categoria strong { max-width: 9.5em; font-size: 1.12rem; line-height: 1.16; letter-spacing: -.012em; } .app-ciudad .categoria:not(.ancha) small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.app-ciudad .categoria.ancha .contenido { grid-template-columns: 42px minmax(0, 1fr); align-content: center; gap: 0 16px; min-height: 78px; padding-block: 12px; } .app-ciudad .categoria.ancha strong { max-width: none; align-self: end; } .app-ciudad .categoria.ancha small { font-size: .92rem; align-self: start; }
+.app-ciudad .categoria input:checked + .contenido, .app-ciudad .categoria:hover input:checked + .contenido { background: var(--senal); color: #1a2229; box-shadow: none; } .app-ciudad .categoria input:checked + .contenido .icono { color: #1a2229; } .app-ciudad .categoria input:checked + .contenido small { color: #3d3410; }
+.app-ciudad .categoria input:checked + .contenido::after, :root[data-tema="oscuro"] .app-ciudad .categoria input:checked + .contenido::after { display: none; }
+.app-ciudad .categoria input:focus-visible + .contenido { outline-offset: -4px; }
+@media (hover: hover) { .app-ciudad .categoria:hover .contenido { background: color-mix(in srgb, var(--texto) 5%, var(--fondo)); } }
+@media (max-width: 359px) { .app-ciudad .categorias { grid-template-columns: repeat(2, minmax(0, 1fr)); } .app-ciudad .categoria.ancha { grid-column: 1 / -1; } .app-ciudad .categoria strong { font-size: 1rem; } }
+/* elegido: queda solo ese, en una franja, con «Cambiar» */
+#paso-1 fieldset { position: relative; }
+.cambiar-tipo { position: absolute; right: calc(-1 * var(--g)); top: 0; bottom: 1px; min-width: 104px; padding: 0 var(--g) 0 14px; border: 0; background: none; color: #1a2229; font: inherit; font-size: 1rem; font-weight: 700; text-align: right; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; } .cambiar-tipo:focus-visible { outline: 3px solid #1a2229; outline-offset: -6px; }
+@media (max-width: 899px) {
+  #paso-1.elegido .categoria:not(.elegida) { display: none; } #paso-1.elegido .categoria { grid-column: 1 / -1; }
+  #paso-1.elegido .categoria .contenido, #paso-1.elegido .categoria.ancha .contenido { display: flex; align-items: center; justify-content: flex-start; gap: 14px; min-height: 68px; padding: 10px 112px 10px var(--g); animation: franja .26s var(--suave) both; }
+  #paso-1.elegido .categoria strong { max-width: none; align-self: center; } #paso-1.elegido .categoria small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } #paso-1.elegido .categoria .icono { width: 36px; height: 36px; }
+  #paso-1.elegido #detalles { animation: entra .3s .05s var(--suave) both; }
+}
+@keyframes franja { from { clip-path: inset(0 0 40% 0); opacity: .5; } }
+.app-ciudad .etiqueta { font-size: 1.12rem; font-weight: 700; margin: 22px 0 10px; } .app-ciudad .etiqueta small { font-size: .95rem; }
+/* la foto: un visor grande, como abrir la cámara */
+.app-ciudad .fotos:not(.con-fotos) .foto-agregar { grid-column: 1 / -1; aspect-ratio: auto; min-height: 176px; gap: 8px; border: 0; border-radius: 18px; color: #fff; font-size: 1.14rem; font-weight: 700;
+  --e: #fff; --l: 24px; --t: 3px; background: linear-gradient(var(--e), var(--e)) 14px 14px / var(--l) var(--t), linear-gradient(var(--e), var(--e)) 14px 14px / var(--t) var(--l), linear-gradient(var(--e), var(--e)) calc(100% - 14px) 14px / var(--l) var(--t), linear-gradient(var(--e), var(--e)) calc(100% - 14px) 14px / var(--t) var(--l), linear-gradient(var(--e), var(--e)) 14px calc(100% - 14px) / var(--l) var(--t), linear-gradient(var(--e), var(--e)) 14px calc(100% - 14px) / var(--t) var(--l), linear-gradient(var(--e), var(--e)) calc(100% - 14px) calc(100% - 14px) / var(--l) var(--t), linear-gradient(var(--e), var(--e)) calc(100% - 14px) calc(100% - 14px) / var(--t) var(--l), #1a2229; background-repeat: no-repeat; }
+[data-tema="oscuro"] .app-ciudad .fotos:not(.con-fotos) .foto-agregar { background-color: #1f2930; }
+.foto-agregar b { display: contents; } .app-ciudad .fotos:not(.con-fotos) .foto-agregar b { display: grid; place-items: center; width: 66px; height: 66px; border-radius: 50%; background: var(--senal); color: #1a2229; box-shadow: 0 0 0 4px #1a2229, 0 0 0 6.5px #fff; margin-bottom: 8px; } .app-ciudad .fotos:not(.con-fotos) .foto-agregar b .icono { width: 30px; height: 30px; } .app-ciudad .fotos:not(.con-fotos) .foto-agregar small { display: none; }
+.app-ciudad .fotos.con-fotos { grid-template-columns: repeat(3, minmax(0, 1fr)); } .app-ciudad .foto-mini { border-radius: 14px; } .app-ciudad .foto-mini:first-child { grid-column: 1 / -1; aspect-ratio: 16 / 10; border-radius: 18px; } .app-ciudad .foto-mini .peso { display: none; } .app-ciudad .foto-mini .quitar { width: 42px; height: 42px; }
+.app-ciudad .foto-agregar { border-radius: 14px; }
+.app-ciudad .acciones.fija { margin: 22px calc(-1 * var(--g)) 0; padding: 12px var(--g) 14px; border-radius: 0; background: var(--fondo); }
+.app-ciudad .acciones.fija .boton, .app-ciudad .enviado-pie .boton-primario, .app-ciudad .lugar-botones .boton { min-height: 58px; border-radius: 15px; font-size: 1.14rem; }
+
+/* ---------- la constancia: foto, placa, titular y vía ---------- */
+.constancia-foto { position: relative; margin: 0 calc(-1 * var(--g)); height: 280px; height: clamp(210px, 38dvh, 380px); overflow: hidden; background: #1a2229; }
+.constancia-foto > img, .constancia-abrir, .constancia-abrir img { display: block; width: 100%; height: 100%; padding: 0; border: 0; object-fit: cover; background: none; animation: revela .5s var(--suave) both; } .constancia-abrir { cursor: zoom-in; } .constancia-abrir:focus-visible { outline: 3px solid var(--senal); outline-offset: -5px; }
+@keyframes revela { from { opacity: 0; transform: scale(1.05); } }
+.constancia-foto::after { content: ""; position: absolute; inset: 40% 0 -1px; background: linear-gradient(transparent, var(--fondo) 96%); pointer-events: none; }
+.constancia-cuando { position: absolute; z-index: 1; top: 22px; left: 18px; padding: 5px 12px 3px; border-radius: 8px; background: rgba(26, 34, 41, .82); color: #fff; font-weight: 700; }
+.constancia-dibujo { display: grid; place-items: center; width: 100%; height: 100%; color: var(--senal); background: radial-gradient(circle at 50% 42%, #2c3841, #1a2229 70%); } .constancia-dibujo .icono { width: 40%; height: 46%; max-width: 170px; stroke-width: 1.1; }
+.constancia-texto { position: relative; z-index: 1; display: grid; justify-items: start; gap: 10px; margin-top: -74px; } .constancia-texto :is(h1, h2) { font-size: clamp(2.05rem, 9.8vw, 2.7rem); line-height: 1.02; letter-spacing: -.03em; font-weight: 800; text-wrap: balance; overflow-wrap: anywhere; } .constancia-texto h1:focus { outline: none; }
+.constancia-texto p { color: var(--texto-suave); font-size: 1.1rem; line-height: 1.42; } .constancia-texto .placa { padding: 5px 10px 2px; border-radius: 6px; background: var(--senal); color: #1a2229; font-size: 1.04rem; font-weight: 800; box-shadow: none; }
+
+.en-asfalto { background: #1a2229; } .en-asfalto .barra { position: absolute; left: 0; right: 0; background: none; } .en-asfalto .pestanas { border-top-color: transparent; } .en-asfalto main { padding-top: 0; }
+.app-ciudad .enviado { gap: 24px; padding: 0; } .app-ciudad .enviado .constancia-foto { height: 260px; height: clamp(150px, 34dvh, 380px); } .app-ciudad .enviado .constancia-foto { padding-top: 0; } .app-ciudad .enviado .constancia-foto::before { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: 110px; background: linear-gradient(rgba(20, 26, 31, .72), transparent); }
+.enviado-pie { display: contents; } .app-ciudad .enviado-pie .boton-primario { position: sticky; z-index: 5; bottom: calc(var(--alto-pestanas, 66px) + 10px); order: 2; box-shadow: 0 0 0 10px var(--fondo), 0 12px 0 14px var(--fondo); } .app-ciudad .enviado-pie .boton-texto { justify-self: start; order: 1; min-height: 44px; margin-top: -12px; padding: 0; color: #fff; font-size: 1.05rem; font-weight: 700; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1.5px; }
+.enviado .pasos-caso li:first-child i { animation: pop .45s .15s var(--salto) both; } .enviado .pasos-caso li:not(:last-child)::before { animation: baja-via .6s .4s var(--suave) both; transform-origin: top; } @keyframes baja-via { from { clip-path: inset(0 0 100% 0); } }
+
+/* paso 3: lo mismo antes de enviar */
+#paso-3 .resumen { display: grid; gap: 8px; padding: 0; border-radius: 0; background: none; } #paso-3 .constancia-foto { height: 220px; height: clamp(170px, 30dvh, 280px); margin-bottom: 4px; } #paso-3 .constancia-foto::after { display: none; } #paso-3 .constancia-foto:has(.constancia-dibujo) { height: 130px; } #paso-3 .constancia-dibujo .icono { height: 72%; }
+#paso-3 .resumen-problema { display: block; font-size: 1.5rem; line-height: 1.15; letter-spacing: -.015em; } #paso-3 .resumen-texto { font-style: normal; font-size: 1.06rem; line-height: 1.42; } #paso-3 .resumen-lugar { font-size: 1.06rem; color: var(--texto); align-items: flex-start; } #paso-3 .resumen-lugar .icono { margin-top: 2px; color: var(--texto-suave); } #paso-3 .resumen-fotos img { width: 72px; height: 72px; }
+#paso-3 .alerta { margin-top: 14px; } #paso-3 #atras-3 { min-width: 62px; padding: 0; }
+
+/* bienvenida */
+.app-ciudad .bienvenida { margin: 0; padding: calc(66px + env(safe-area-inset-top)) 0 0; border-radius: 0; background: none; box-shadow: none; } .app-ciudad .bienvenida .paso-titulo { font-size: clamp(2.35rem, 11.4vw, 3.1rem); line-height: 1; letter-spacing: -.032em; font-weight: 800; text-wrap: balance; margin-bottom: 14px; }
+.app-ciudad .bienvenida > .paso-ayuda:not(.nota) { font-size: 1.12rem; line-height: 1.42; margin-bottom: 26px; } .app-ciudad .bienvenida .pasos-caso { margin-bottom: 20px; } .app-ciudad .bienvenida .acciones.fija { display: grid; gap: 10px; margin-top: 10px; background: #1a2229; box-shadow: none; } .app-ciudad .bienvenida .acciones.fija .nota { margin: 0; font-size: .86rem; } .bienvenida .privacidad-plegable { background: none; border-block: 1px solid var(--borde); border-radius: 0; } .bienvenida .privacidad-plegable > summary { padding: 13px 4px 13px 0; } .bienvenida .privacidad-plegable > .nota { margin-inline: 0; }
+.app-ciudad .bienvenida .pasos-caso .hecho i::after { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #1a2229; }
+
+/* ---------- paso 2: la hoja del mapa ---------- */
+.app-ciudad .lugar-hoja { background: var(--fondo); border-radius: 24px 24px 0 0; } .app-ciudad .lugar { background: var(--fondo); } .app-ciudad .lugar-donde h1 { font-size: clamp(1.6rem, 7.6vw, 2.05rem); line-height: 1.06; letter-spacing: -.022em; font-weight: 800; }
+@media (max-width: 899px) and (max-height: 700px) { .app-ciudad .lugar-donde h1 { font-size: 1.44rem; } .app-ciudad .lugar-botones .boton { min-height: 52px; } }
+
+/* ---------- Mis reportes: cada uno es su foto y hasta dónde va ---------- */
+.tiras { display: grid; gap: 4px; margin: -18px calc(-1 * var(--g)) 0; } .tiras:empty { display: none; } .tiras > .esqueleto { height: 184px; margin: 0; border-radius: 0; } .tiras > .alerta { margin: 14px var(--g) 10px; } .tiras > .boton { margin: 0 var(--g); } .tiras > .vacio-grande { padding: 64px 26px; }
+.tira { position: relative; display: grid; align-items: end; width: 100%; min-height: 188px; padding: 0; border: 0; overflow: hidden; font: inherit; text-align: left; cursor: pointer; }
+.tira-foto { position: absolute; inset: 0; } .tira-foto img { width: 100%; height: 100%; object-fit: cover; display: block; animation: revela .5s var(--suave) both; } .tira-foto::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(26, 34, 41, .1), rgba(26, 34, 41, .62) 33%, rgba(26, 34, 41, .82) 56%, rgba(26, 34, 41, .96) 90%); }
+.tira-foto .constancia-dibujo { place-items: start end; padding: 8px 10px 0 0; background: #1f2930; color: #4d5a65; } .tira-foto .constancia-dibujo .icono { width: 128px; height: 128px; }
+.tira-texto { position: relative; display: grid; gap: 3px; padding: 14px var(--g) 16px; } .tira-alto { display: flex; align-items: center; gap: 9px; margin-bottom: 3px; font-size: .98rem; } .tira-alto .placa { padding: 3px 7px 1px; background: var(--senal); color: #1a2229; font-size: .88rem; box-shadow: none; } .tira-alto b { font-weight: 700; } .tira-alto em { margin-left: auto; padding: 5px 11px 3px; border-radius: 999px; background: #fff; color: #1a2229; font-style: normal; font-size: .92rem; font-weight: 700; }
+.tira-texto > strong { font-size: 1.42rem; line-height: 1.12; letter-spacing: -.018em; } .tira-texto > small { color: #d5dde2; font-size: 1rem; line-height: 1.35; overflow-wrap: anywhere; } .tira .via-corta { margin-top: 11px; }
+.tira:focus-visible { outline: 3px solid var(--senal); outline-offset: -4px; } .tira { transition: scale .3s cubic-bezier(.2, 1.5, .4, 1); } .tira:active { scale: .985; transition-duration: .07s; }
+.app-ciudad .pista-gesto { margin: 0 0 30px; }
+
+/* el detalle */
+.constancia.hoja-caja { overflow: hidden; border-radius: 22px 22px 0 0; } .constancia .hoja-asa { position: absolute; z-index: 3; left: 50%; margin-left: -20px; background: rgba(255, 255, 255, .7); } .constancia .hoja-cuerpo { --g: 20px; gap: 18px; padding: 0 20px 24px; } .constancia .cerrar-dialogo { width: 44px; height: 44px; border-radius: 50%; background: rgba(26, 34, 41, .78); color: #fff; }
+.constancia .constancia-foto { height: 270px; height: clamp(210px, 36dvh, 330px); flex: none; } .constancia .con-antes { height: auto; overflow: visible; } .constancia .con-antes::after { display: none; } .constancia .con-antes + .constancia-texto { margin-top: 0; }
+.constancia .con-antes :is(.antes-ahora, .foto-sola, .foto-arreglo) { height: 300px; height: clamp(230px, 40dvh, 360px); border-radius: 0; } .constancia .con-antes .antes-abrir { top: 64px; } .constancia .con-antes .foto-arreglo { display: grid; } .constancia .foto-arreglo:not(:has(*)) { border-radius: 0; place-items: center; }
+.constancia .hoja-cuerpo h3 { margin-top: 10px; padding-top: 18px; border-top: 1px solid var(--borde); font-size: 1.12rem; color: var(--texto); } .constancia .mi-texto { padding: 0; background: none; font-size: 1.06rem; line-height: 1.45; } .constancia .hoja-acciones { border-top: 0; padding-top: 6px; } .constancia .hoja-acciones .boton { min-height: 54px; border-radius: 14px; background: var(--superficie-2); color: #fff; grid-column: 1 / -1; }
+.constancia .direccion-cerca { margin: 0; font-size: 1.02rem; } .constancia .direccion-cerca .icono { color: var(--senal); } .constancia .mapa-fijo { border-radius: 16px; }
+.constancia .arreglo-pregunta { background: none; padding: 0; box-shadow: none; } .constancia .arreglo-pregunta .boton { min-height: 56px; border-radius: 14px; font-size: 1.08rem; background: #fff; color: #1a2229; } .constancia .arreglo-pregunta .boton + .boton { background: var(--superficie-2); color: #fff; }
+
+/* ---------- Ciudad y Ayuda ---------- */
+.app-ciudad :is(#vista-ciudad, #vista-ayuda, main) > .tarjeta, .app-ciudad .transparencia > .tarjeta { border-radius: 16px; box-shadow: none; }
+.app-ciudad .temas-ayuda { border-radius: 16px; box-shadow: none; } .app-ciudad .cifras { border-radius: 16px; box-shadow: none; background: var(--superficie); } .app-ciudad .cifra { padding: 10px 4px; box-shadow: none; } .app-ciudad .cifra strong { font-size: 2.1rem; letter-spacing: -.03em; font-weight: 800; }
+@media (max-width: 640px) { .app-ciudad .item-leyenda { gap: 5px; padding: 0 1px; font-size: min(.82rem, 3.15vw); } }
+.app-ciudad.pagina-publica .barra-interior { padding-inline: var(--g); }
+.app-ciudad .tema-ayuda > summary { min-height: 62px; font-size: 1.06rem; }
+
+/* ---------- pantallas bajas, tabletas y computador ---------- */
+@media (max-width: 899px) and (max-height: 660px) { .constancia-foto { height: clamp(150px, 30dvh, 210px); } .constancia-texto { margin-top: -62px; } .constancia-texto :is(h1, h2) { font-size: 1.8rem; } .app-ciudad .enviado { gap: 18px; } .app-ciudad .pasos-caso li { padding-bottom: 15px; } .app-ciudad .categoria .contenido { min-height: 92px; gap: 6px; padding-block: 12px 11px; } .app-ciudad .categoria .icono { width: 34px; height: 34px; } .app-ciudad .categoria strong { font-size: 1.02rem; } #paso-1 > .paso-titulo, #paso-3 > .paso-titulo { padding: 10px 0 14px; font-size: 1.75rem; } .app-ciudad .bienvenida { padding-top: 64px; } .app-ciudad .bienvenida .paso-titulo { font-size: 2.1rem; } .app-ciudad .bienvenida .acciones.fija .nota { font-size: .78rem; } }
+@media (max-width: 899px) { .en-el-mapa .pestanas { visibility: hidden; } .app-ciudad .pestanas button { padding-inline: 0; font-size: min(.74rem, 3.4vw); white-space: nowrap; } }
+@media (max-width: 340px) { .app-ciudad .pestanas { padding-inline: 4px; } .app-ciudad .pestanas > div { gap: 0; } }
+@media (min-width: 640px) { .app-ciudad .categorias, .constancia-foto, .tiras, .app-ciudad .acciones.fija { margin-inline: 0; } .app-ciudad .categorias { border: 1px solid color-mix(in srgb, var(--texto) 13%, var(--fondo)); border-top: 0; } .app-ciudad .categoria .contenido, .app-ciudad .categoria.ancha .contenido { padding-inline: 20px; } .cambiar-tipo { right: 0; padding-right: 20px; } .tira-texto { padding-inline: 20px; } .tira { border-radius: 16px; } .tiras { gap: 12px; margin-top: 0; } .constancia-foto { border-radius: 0 0 20px 20px; } .app-ciudad .acciones.fija { padding-inline: 0; } .constancia .constancia-foto { margin: 0 -20px; border-radius: 0; }
+  .app-ciudad .enviado .constancia-foto { margin-inline: calc(50% - 50vw); border-radius: 0; } }
+@media (min-width: 720px) { .constancia.hoja-caja { border-radius: 22px; } }
+@media (min-width: 900px) {
+  .app-ciudad .barra .palabra-marca { font-size: 1.5rem; } .app-ciudad .barra-interior { min-height: 64px; } .app-ciudad:not(.pagina-publica) .pestanas { background: none; } .app-ciudad:not(.pagina-publica) .pestanas button { color: #b7c2c9; } .app-ciudad:not(.pagina-publica) .pestanas button:is(:hover, [aria-current="page"]) { color: #fff; }
+  .app-ciudad .encabezado-vista, .app-ciudad .progreso { margin-top: -30px; } .app-ciudad .encabezado-vista { padding: 18px 0 26px; } .app-ciudad .progreso { padding-top: 24px; } #paso-1 .categorias { grid-template-columns: repeat(3, minmax(0, 1fr)); } .cambiar-tipo { display: none; } .en-asfalto main { padding-top: 0 !important; } .app-ciudad .bienvenida { padding-top: 120px; } .constancia-foto { height: 420px; } .en-asfalto .pestanas { background: none; }
+  .app-ciudad .tiras { grid-template-columns: 1fr 1fr; } .app-ciudad .tiras > :is(.alerta, .vacio-grande, .boton) { grid-column: 1 / -1; }
+}
+@media (max-height: 480px) and (max-width: 1100px) { .constancia-foto { height: 62dvh; } .en-asfalto .barra { position: absolute; } .app-ciudad .categorias { grid-template-columns: repeat(4, minmax(0, 1fr)); } .app-ciudad .categoria.ancha { grid-column: span 2; } .app-ciudad .enviado-pie .boton-primario { position: static; box-shadow: none; } }
+@supports not (background: color-mix(in srgb, red 10%, blue)) { .app-ciudad .categorias { background: #c4cbd0; } .app-ciudad .categoria .icono { color: var(--texto); } }

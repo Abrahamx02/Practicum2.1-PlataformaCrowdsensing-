@@ -1,6 +1,11 @@
 # Matriz de permisos: cada rol ve y hace solo lo suyo. El administrador NO ve el tablero ni el mapa de datos.
-import pytest
+import uuid
 
+import pytest
+from fastapi.testclient import TestClient
+
+from backend import atencion
+from backend.main import app
 from backend.permisos import PERMISOS
 from backend.tests.conftest import enviar
 
@@ -20,6 +25,15 @@ RUTAS = [
     ("get", "/api/v1/reportes/cercanos?lat=-3.99&lon=-79.2", None, {"visualizador", "operador"}),
     ("get", "/api/v1/zonas", None, {"visualizador", "operador", "administrador"}),
     ("get", "/api/v1/diccionario", None, {"visualizador", "operador", "administrador"}),
+    ("get", "/api/v1/reportes/{id}", None, {"visualizador", "operador"}),
+    ("get", "/api/v1/incidencias", None, {"operador"}),
+    ("get", "/api/v1/incidencias/mapa", None, {"operador"}),
+    ("get", "/api/v1/cuadrillas", None, {"operador"}),
+    ("get", "/api/v1/cuadrillas/sugeridas?reportes={id}&para={hoy}", None, {"operador"}),
+    ("get", "/api/v1/cuadrilla/lugares", None, {"cuadrilla"}),
+    ("get", "/api/v1/cuadrilla/recorrido", None, {"cuadrilla"}),
+    ("get", "/api/v1/primero", None, {"visualizador"}),
+    ("post", "/api/v1/ajustes/efecto", {}, {"administrador"}),
     ("get", "/api/v1/incidencias/resumen", None, {"operador"}),
     ("get", "/api/v1/incidencias/informe", None, {"operador"}),
     ("get", "/api/v1/incidencias/informe.csv", None, {"operador"}),
@@ -39,11 +53,22 @@ RUTAS = [
 ]
 
 
+@pytest.fixture
+def cuadrilla(admin, ordenar):
+    usuario, clave = "temp-" + uuid.uuid4().hex[:8], "Pala-Carretilla-Loja-2026"
+    temporal = admin.post("/api/v1/usuarios", json={"usuario": usuario, "nombre": "Cuadrilla de la matriz", "rol": "cuadrilla"}).json()["clave_temporal"]
+    c = TestClient(app)
+    c.headers.update({"x-mcs": "1"})
+    assert c.post("/api/v1/auth/ingresar", json={"usuario": usuario, "clave": temporal}).status_code == 200
+    assert c.post("/api/v1/auth/clave", json={"actual": temporal, "nueva": clave}).status_code == 200
+    return c
+
+
 @pytest.mark.parametrize("metodo,ruta,cuerpo,permitidos", RUTAS)
-def test_matriz_de_permisos(metodo, ruta, cuerpo, permitidos, anonimo, admin, visual, operador):
+def test_matriz_de_permisos(metodo, ruta, cuerpo, permitidos, anonimo, admin, visual, operador, cuadrilla):
     reporte_id = enviar(anonimo)
-    ruta = ruta.replace("{id}", str(reporte_id))
-    clientes = {"administrador": admin, "visualizador": visual, "operador": operador}
+    ruta = ruta.replace("{id}", str(reporte_id)).replace("{hoy}", atencion.hoy().isoformat())
+    clientes = {"administrador": admin, "visualizador": visual, "operador": operador, "cuadrilla": cuadrilla}
     sin_sesion = getattr(anonimo, metodo)(ruta, **({"json": cuerpo} if cuerpo is not None else {}))
     assert sin_sesion.status_code == 401, (ruta, "sin sesión")
     for rol, c in clientes.items():

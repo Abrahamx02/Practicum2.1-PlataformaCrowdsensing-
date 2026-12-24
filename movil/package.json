@@ -1,6 +1,6 @@
 {
   "name": "urbanica-movil",
-  "version": "6.8.0",
+  "version": "6.9.0",
   "private": true,
   "description": "Apps de Android e iOS del Observatorio urbano (Capacitor): envuelven la app del participante y hablan con el servidor publico",
   "type": "module",
@@ -13,7 +13,8 @@
     "@capacitor/android": "9.1.1",
     "@capacitor/app": "9.0.3",
     "@capacitor/core": "9.1.1",
-    "@capacitor/ios": "9.1.1"
+    "@capacitor/ios": "9.1.1",
+    "@capgo/capacitor-updater": "9.1.9"
   },
   "devDependencies": {
     "@capacitor/cli": "9.1.1",

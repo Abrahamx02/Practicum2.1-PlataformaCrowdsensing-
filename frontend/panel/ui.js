@@ -1,6 +1,6 @@
 // Piezas del panel. Lo general (el, icono, aviso, confirmar, contar) viene de ../js/interfaz.js y se comparte con el formulario.
 import { el, icono } from "../js/interfaz.js";
-export { $, aviso, confirmar, contar, el, icono } from "../js/interfaz.js";
+export { $, aviso, confirmar, contar, el, icono, pedirClave, preguntar } from "../js/interfaz.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 export const num = (n) => Number(n).toLocaleString("es-EC");
@@ -68,11 +68,9 @@ export function tarjeta(titulo, ...contenido) {
 }
 export { icono as iconoPanel };
 
-export const NOMBRE_ATENCION = { nuevo: "Recibido", en_atencion: "En atención", resuelto: "Resuelto", no_procede: "No procede" };
+export const NOMBRE_ATENCION = { nuevo: "Recibido", en_atencion: "En camino", resuelto: "Resuelto", no_procede: "No procede" };
 export const NOMBRE_PRIORIDAD = { alta: "Alta", media: "Media", baja: "Baja" };
-// la prioridad importa mientras el problema sigue abierto; en uno resuelto solo distrae
-export const corre = (r) => r.prioridad === "alta" && (r.estado_atencion === "nuevo" || r.estado_atencion === "en_atencion");
-export const NOMBRE_ROL = { visualizador: "Visualizador de datos", operador: "Operador municipal", administrador: "Administrador" };
+export const NOMBRE_ROL = { visualizador: "Visualizador de datos", operador: "Operador municipal", cuadrilla: "Cuadrilla", administrador: "Administrador" };
 
 // Numero de reporte como una placa de calle: asfalto y amarillo de senal. Es la marca propia de Urbanica y se usa igual
 // en todas partes donde aparece un numero de reporte.

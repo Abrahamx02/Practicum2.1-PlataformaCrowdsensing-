@@ -24,6 +24,8 @@ export function enMundo(lon, lat) {
 //   nombres: { estado: texto }           nombreCategoria(id)                datos: false (solo fondo y ruta)
 //   ficha(punto, cerrar): la tarjeta que se abre sobre el mapa con lo principal del punto
 //   alTocar(lat, lon): toque en un lugar vacío   interruptores: { calor, zonas }   colorPorTipo   unidad: ["problema", "problemas"]
+//   alElegir(punto | null): se eligió o se soltó un punto     tapado(): píxeles de abajo que tapa otra cosa (la lista del celular)
+//   cabecera: lo que va arriba a la izquierda en lugar de la cuenta      leyenda: false      alTocarParada(id): un lugar numerado
 //   titulo: el del mapa a pantalla completa      ubicarme: false (sin el botón «Mi ubicación»)   ampliar: false
 export function crearMapaBase(opciones = {}) {
   const modo = opciones.modo || "calidad", conDatos = opciones.datos !== false;
@@ -34,6 +36,7 @@ export function crearMapaBase(opciones = {}) {
   const puedeCalor = conDatos && (!opciones.interruptores || opciones.interruptores.calor !== false);
   const puedeZonas = !opciones.interruptores || opciones.interruptores.zonas !== false;
   const puedeTipo = conDatos && opciones.colorPorTipo === true;
+  const tapado = () => (opciones.tapado ? opciones.tapado() : 0);
   const marcas = new Map();
   let activo = false, ajustado = false, calor = false, verZonas = puedeZonas, colorPor = "estado", elegido = null, enPantallaCompleta = false;
   let buscado = null, datos = { tipo: "puntos", puntos: [], total: 0 }, trazo = null, persona = null, reloj = null, pedido = 0, llegaron = !conDatos;
@@ -65,18 +68,18 @@ export function crearMapaBase(opciones = {}) {
 
   const caja = el("div", { class: "mapa", role: "region", tabindex: "0", "aria-label": opciones.titulo || "Mapa", "aria-description": "Flechas para moverte, más y menos para el zoom" },
     capaMosaicos, capaZonas, lienzo, capaRuta, capaMarcas, avisoSinRed(),
-    el("div", { class: "mapa-arriba" }, conDatos ? cuenta : el("span"), el("div", { class: "mapa-arriba-botones" }, botonCapas, botonGrande)),
+    el("div", { class: "mapa-arriba" }, opciones.cabecera || (conDatos ? cuenta : el("span")), el("div", { class: "mapa-arriba-botones" }, botonCapas, botonGrande)),
     panelCapas,
     el("div", { class: "mapa-abajo" },
       el("div", { class: "mapa-flotantes" }, el("div", { class: "mapa-izquierda" }, escala),
         el("div", { class: "mapa-controles" },
           opciones.ubicarme === false ? null : boton("", "centrar", "Ir a mi ubicación", ubicarme),
-          boton("", "ciudad", trazoOZona(), () => { if (trazo && !conDatos) encuadrarTrazo(true); else ajustar(true); }),
+          boton("", "ciudad", trazoOZona(), () => { if ((trazo || paradas.length) && !conDatos) encuadrarTrazo(true); else ajustar(true); }),
           el("div", { class: "mapa-zoom" }, boton("", "mas", "Acercar", () => camara.acercar(1)), boton("", "menos", "Alejar", () => camara.acercar(-1))))),
       lugarFicha),
     el("span", { class: "atribucion", text: "© OpenStreetMap · © CARTO" }));
   const leyenda = el("div", { class: "mapa-leyenda", role: "group", "aria-label": "Qué significa cada color. Toca uno para mostrarlo u ocultarlo" });
-  const bloque = el("div", { class: "mapa-bloque" }, caja, conDatos ? leyenda : null);
+  const bloque = el("div", { class: "mapa-bloque" }, caja, conDatos && opciones.leyenda !== false ? leyenda : null);
 
   function trazoOZona() { return conDatos ? "Ver toda la ciudad" : "Ver toda la ruta"; }
 
@@ -100,7 +103,7 @@ export function crearMapaBase(opciones = {}) {
     zMin: ZMIN, zMax: ZMAX, limitar: dentroDeLaRegion,
     alDibujar: dibujar,
     alEmpezar: () => { verCapas(false); if (persona) persona.seguir = false; if (opciones.alMover) opciones.alMover(); },
-    alQuedarQuieta: () => cambio(),
+    alQuedarQuieta: (v, porGesto) => cambio(porGesto),
     alTocar: (lugar) => { if (conDatos && trazo) { trazo = null; buscado = null; camara.dibujar(); } if (elegido !== null) { soltarPunto(); return; } if (opciones.alTocar) opciones.alTocar(lugar.lat, lugar.lon); },
   });
   const vista = camara.vista;
@@ -114,6 +117,8 @@ export function crearMapaBase(opciones = {}) {
   }
 
   capaMarcas.addEventListener("click", (e) => {
+    const parada = e.target.closest(".parada");
+    if (parada) { if (opciones.alTocarParada) opciones.alTocarParada(Number(parada.dataset.id)); return; }
     const marca = e.target.closest(".marcador, .grupo");
     if (!marca) return;
     if (marca.classList.contains("grupo")) { camara.ir({ lat: Number(marca.dataset.lat), lon: Number(marca.dataset.lon), z: Math.min(ZMAX, vista.z + 2) }); return; }
@@ -121,7 +126,7 @@ export function crearMapaBase(opciones = {}) {
     if (!punto) return;
     // muchos amontonados vistos de lejos: primero se acerca, como con un grupo
     if (vista.z < 17 && juntosCon(punto).length > 7) { soltarPunto(); camara.ir({ lat: punto.lat, lon: punto.lon, z: vista.z + 2 }); return; }
-    if (opciones.ficha) elegir(punto);
+    if (opciones.ficha || opciones.alElegir) elegir(punto);
   });
   new ResizeObserver(() => { camara.medir(); if (activo) { camara.dibujar(); cambio(); } }).observe(caja);
   document.addEventListener("mcs-tema", () => { escalaCalor = null; if (activo) camara.dibujar(); });
@@ -146,9 +151,12 @@ export function crearMapaBase(opciones = {}) {
     const juntos = lista || [punto, ...juntosCon(punto)];
     elegido = punto.id;
     for (const [id, m] of marcas) m.nodo.classList.toggle("elegido", id === elegido);
-    lugarFicha.replaceChildren(...[pasarEntre(juntos, juntos.indexOf(punto)), opciones.ficha(punto, soltarPunto)].filter(Boolean));
-    lugarFicha.hidden = false;
-    caja.classList.add("con-ficha");
+    if (opciones.alElegir) opciones.alElegir(punto);
+    const ficha = opciones.ficha ? opciones.ficha(punto, soltarPunto) : null;
+    lugarFicha.replaceChildren(...(ficha ? [pasarEntre(juntos, juntos.indexOf(punto)), ficha].filter(Boolean) : []));
+    lugarFicha.hidden = !ficha;
+    caja.classList.toggle("con-ficha", Boolean(ficha));
+    if (opciones.alElegir) { requestAnimationFrame(() => traerALaVista(punto)); return; }
     // la tarjeta se ve entera aunque el mapa esté a medias en la pantalla, y no tapa el punto que explica
     if (!enPantallaCompleta) caja.scrollIntoView({ block: "nearest", behavior: "smooth" });
     requestAnimationFrame(() => {
@@ -160,7 +168,19 @@ export function crearMapaBase(opciones = {}) {
     const px = 40075016.686 * Math.cos(punto.lat * Math.PI / 180) / (256 * 2 ** vista.z);       // metros por píxel
     return { lat: punto.lat - (vista.h / 2 - Math.max(100, libre * .55)) * px / 110574, lon: punto.lon };
   }
+  // el punto elegido queda en la parte del mapa que se ve: ni debajo de la lista ni de su tarjeta
+  function traerALaVista(punto, siempre = false, z = vista.z) {
+    camara.medir();
+    if (!vista.w) return;
+    const [x, y] = camara.pixelDe(punto.lat, punto.lon), libre = vista.h - tapado() - (lugarFicha.hidden || lugarFicha.offsetWidth < vista.w * .7 ? 0 : lugarFicha.offsetHeight + 20);
+    const izquierda = !lugarFicha.hidden && lugarFicha.offsetWidth < vista.w * .7 && y > vista.h - lugarFicha.offsetHeight - 40 ? lugarFicha.offsetWidth + 40 : 36;
+    if (!siempre && z === vista.z && y > 84 && y < libre - 14 && x > izquierda && x < vista.w - 72) return;
+    const px = 40075016.686 * Math.cos(punto.lat * Math.PI / 180) / (256 * 2 ** z), alto = Math.max(70, (70 + libre) / 2 + 16);      // metros por píxel; a qué altura queda
+    camara.ir({ lat: punto.lat - (vista.h / 2 - alto) * px / 110574, lon: punto.lon, z });
+  }
   function soltarPunto() {
+    const habia = elegido !== null;
+    if (habia && opciones.alElegir) setTimeout(() => { if (elegido === null) opciones.alElegir(null); }, 0);
     elegido = null;
     for (const m of marcas.values()) m.nodo.classList.remove("elegido");
     lugarFicha.hidden = true;
@@ -202,25 +222,28 @@ export function crearMapaBase(opciones = {}) {
   // ---------- lo que se ve ----------
   function ajustar(suave = false) {
     const z = ctx().config.zona;
-    camara.encuadrar([[z.lat_min, z.lon_min], [z.lat_max, z.lon_max]], { arriba: 20, abajo: 20, lados: 10 }, suave, 16);
+    camara.encuadrar([[z.lat_min, z.lon_min], [z.lat_max, z.lon_max]], { arriba: 20, abajo: 20 + tapado(), lados: 10 }, suave, 16);
   }
 
   function areaVisible() {
     const n = 256 * 2 ** vista.z, [cx, cy] = enMundo(vista.lon, vista.lat);
     const lonDe = (x) => x * 360 - 180, latDe = (y) => 180 / Math.PI * Math.atan(Math.sinh(Math.PI - 2 * Math.PI * y));
-    return [lonDe(cx - vista.w / 2 / n), latDe(cy + vista.h / 2 / n), lonDe(cx + vista.w / 2 / n), latDe(cy - vista.h / 2 / n)]
+    return [lonDe(cx - vista.w / 2 / n), latDe(cy + (vista.h / 2 - tapado()) / n), lonDe(cx + vista.w / 2 / n), latDe(cy - vista.h / 2 / n)]
       .map((v, i) => (i % 2 ? Math.max(-90, Math.min(90, v)) : Math.max(-180, Math.min(180, v))).toFixed(6)).join(",");
   }
 
   // pide los datos del área visible (espera a que el mapa se quede quieto)
-  function cambio() {
+  let gestoPendiente = false;
+  function cambio(porGesto = false) {
+    gestoPendiente = gestoPendiente || porGesto;
     if (!activo || !conDatos || !vista.w || !vista.h) return;
     clearTimeout(reloj);
     reloj = setTimeout(async () => {
-      const mio = ++pedido;
+      const mio = ++pedido, gesto = gestoPendiente;
+      gestoPendiente = false;
       caja.classList.add("cargando-puntos");
       try {
-        const r = await opciones.pedir(areaVisible(), Math.round(vista.z));
+        const r = await opciones.pedir(areaVisible(), Math.round(vista.z), gesto);
         if (mio !== pedido) return;                 // llego una respuesta vieja: se ignora
         datos = r; llegaron = true;
         actualizarMarcas();
@@ -248,15 +271,15 @@ export function crearMapaBase(opciones = {}) {
       }
     } else {
       for (const r of datos.puntos) {
-        const estado = modo === "atencion" ? r.estado_atencion : (r.estado_calidad || "sin_calcular"), firma = estado + r.prioridad;
+        const estado = modo === "atencion" ? r.estado_atencion : (r.estado_calidad || "sin_calcular"), firma = estado + r.prioridad + (r.vencido ? "v" : "") + (r.por_confirmar ? "c" : "");
         vigentes.add(r.id);
         const previa = marcas.get(r.id);
         if (previa && previa.firma === firma) continue;
         if (previa) previa.nodo.remove();
         const [nx, ny] = enMundo(r.lon, r.lat);
-        const nodo = el("button", { type: "button", "data-arrastra": "", "data-id": r.id, class: "marcador " + (colorPor === "tipo" ? "por-tipo c-" + r.categoria : "m-" + estado) +
+        const nodo = el("button", { type: "button", "data-arrastra": "", "data-id": r.id, class: "marcador " + (colorPor === "tipo" ? "por-tipo c-" + r.categoria : "m-" + (r.por_confirmar && modo === "atencion" ? "por_confirmar" : estado)) +
             (r.prioridad === "alta" && modo === "atencion" && (estado === "nuevo" || estado === "en_atencion") ? " alta" : "") + (r.id === elegido ? " elegido" : ""),
-          "aria-label": mayuscula(uno) + " " + r.id + ", " + nombreCategoria(r.categoria) + ", " + (nombres[estado] || estado) }, el("span", { class: "gota" }, icono(r.categoria, "icono icono-marca")));
+          "aria-label": mayuscula(uno) + " " + r.id + ", " + nombreCategoria(r.categoria) + ", " + (nombres[estado] || estado) + (r.vencido && modo === "atencion" ? ", fuera de plazo" : "") }, el("span", { class: "gota" }, icono(r.categoria, "icono icono-marca")));
         nodo.style.zIndex = String(Math.max(1, Math.round((ny - 0.5) * 1e6) % 20000));       // el de más al sur va delante, como en un plano
         marcas.set(r.id, { nodo, nx, ny, n: 1, firma, tipo: colorPor === "tipo" ? r.categoria : estado });
         capaMarcas.append(nodo);
@@ -264,7 +287,7 @@ export function crearMapaBase(opciones = {}) {
     }
     for (const [clave, m] of marcas) if (!vigentes.has(clave)) { m.nodo.remove(); marcas.delete(clave); }
     // «Ver en el mapa»: el punto llega con los datos; si los filtros lo dejan fuera, queda señalado con un pin
-    if (buscado !== null && marcas.has(buscado)) { const id = buscado; buscado = null; trazo = null; if (opciones.ficha) elegir(datos.puntos.find((p) => p.id === id)); }
+    if (buscado !== null && marcas.has(buscado)) { const id = buscado; buscado = null; trazo = null; if (opciones.ficha || opciones.alElegir) elegir(datos.puntos.find((p) => p.id === id)); }
     if (elegido !== null && !marcas.has(elegido)) soltarPunto();
     contar();
   }
@@ -336,8 +359,15 @@ export function crearMapaBase(opciones = {}) {
     lineaRuta.append(svg("path", { d, class: "ruta-borde" + recta, "vector-effect": "non-scaling-stroke" }), svg("path", { d, class: "ruta-linea" + recta, "vector-effect": "non-scaling-stroke" }));
     if (trazo.hecho && trazo.hecho.length > 1) lineaRuta.append(svg("path", { d: caminoDe(trazo.hecho), class: "ruta-hecha", "vector-effect": "non-scaling-stroke" }));
   }
+  // Lugares numerados (el recorrido de una cuadrilla): { id, lat, lon, texto, clase, nombre }. El que sigue va resaltado.
+  let paradas = [];
+  function ponerParadas(lista) {
+    for (const p of paradas) p.nodo.remove();
+    paradas = lista.map((p) => ({ lat: p.lat, lon: p.lon, nodo: el("button", { type: "button", "data-arrastra": "", "data-id": p.id, class: "parada " + (p.clase || ""), "aria-label": p.nombre }, el("span", {}, p.icono ? icono(p.icono) : p.texto)) }));
+  }
   function encuadrarTrazo(suave) {
-    if (!trazo) return;
+    if (!trazo && !paradas.length) return;
+    if (!trazo || paradas.length) { camara.encuadrar([...paradas.map((p) => [p.lat, p.lon])], { arriba: 44, abajo: 34 + tapado(), lados: 70 }, suave, 16.5); return; }
     const puntos = [...(trazo.puntos || []), ...(trazo.aqui ? [trazo.aqui] : []), ...(trazo.destino ? [trazo.destino] : [])];
     if (puntos.length) camara.encuadrar(puntos, trazo.borde || { arriba: 70, abajo: 50, lados: 50 }, suave, puntos.length > 1 ? 17 : 16.5);
   }
@@ -413,6 +443,7 @@ export function crearMapaBase(opciones = {}) {
       }
     }
     if (lineaRuta.firstChild) lineaRuta.setAttribute("transform", "translate(" + (origen[0] * e - ox) + " " + (origen[1] * e - oy) + ") scale(" + e + ")");
+    for (const p of paradas) { const [x, y] = enMundo(p.lon, p.lat); mover(p.nodo, x * n - ox, y * n - oy); if (!p.nodo.isConnected) capaMarcas.append(p.nodo); }
     const quien = trazo && trazo.aqui ? { lat: trazo.aqui[0], lon: trazo.aqui[1], precision: trazo.precision, rumbo: trazo.rumbo } : persona && persona.lat !== undefined ? persona : null;
     for (const [marca, punto] of [[marcaAqui, quien], [marcaDestino, trazo && trazo.destino ? { lat: trazo.destino[0], lon: trazo.destino[1] } : null]]) {
       if (!punto) { marca.remove(); continue; }
@@ -451,6 +482,19 @@ export function crearMapaBase(opciones = {}) {
     recargar() { cambio(); },
     redibujar() { camara.dibujar(); },
     soltar: soltarPunto,
+    // elige un punto por su número aunque todavía no esté dibujado (la fila que se tocó en la lista trae el lugar)
+    elegir(punto) {
+      if (!activo) return;
+      const este = (datos.puntos || []).find((p) => p.id === punto.id && marcas.has(p.id));
+      ajustado = true;
+      if (este) { elegir(este, [este]); return; }
+      buscado = punto.id; soltarPunto();
+      traerALaVista(punto, true, Math.max(vista.z, Z_PIN + 1));
+    },
+    paradas(lista) { ponerParadas(lista); camara.dibujar(); },
+    area: areaVisible,
+    acomodar(punto) { if (punto) traerALaVista(punto); else { camara.medir(); camara.dibujar(); } },
+    verTodo: (suave = true) => ajustar(suave),
     // ruta: { puntos, recta, hecho, aqui, precision, rumbo, destino, borde }
     trazar(nuevo) { const otra = !trazo || !nuevo || trazo.puntos !== nuevo.puntos || trazo.hecho !== nuevo.hecho; trazo = nuevo; if (otra) prepararTrazo(); camara.dibujar(); },
     encuadrarRuta(suave = true) { camara.medir(); ajustado = true; encuadrarTrazo(suave); },

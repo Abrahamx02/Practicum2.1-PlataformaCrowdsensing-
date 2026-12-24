@@ -18,6 +18,10 @@ erDiagram
   usuarios |o--o{ historial_atencion : "registra"
   usuarios |o--o{ eventos : "auditoría"
   usuarios |o--o{ archivos_retencion : "archiva"
+  reportes ||--o{ asignaciones : "alguien va"
+  usuarios |o--o{ asignaciones : "cuadrilla"
+  reportes ||--o| pedidos_primero : "va primero"
+  reportes ||--o{ opiniones_arreglo : "¿quedó bien?"
 
   participantes { text id PK "código al azar" text token_hash "huella de la llave del celular" }
   reportes { int id PK uuid id_cliente UK text participante_id FK text categoria geography ubicacion "Point 4326" int zona_id FK int principal_id FK "reporte principal del problema" smallint num_fotos real puntaje_calidad text estado_calidad text estado_atencion text prioridad }
@@ -26,6 +30,9 @@ erDiagram
   historial_atencion { bigint id PK int reporte_id FK int usuario_id FK text estado_nuevo text nota }
   usuarios { int id PK text usuario UK text rol text clave_hash "scrypt" int clave_version bool debe_cambiar_clave }
   sesiones { text jti PK int usuario_id FK timestamptz vence_en bool revocada }
+  asignaciones { int id PK int reporte_id FK int cuadrilla_id FK "vacío: una persona sin cuenta" text encargado date para text estado text motivo text nota }
+  pedidos_primero { int reporte_id PK int usuario_id FK text motivo }
+  opiniones_arreglo { int reporte_id PK text participante_id PK bool quedo_bien }
 ```
 
 ## Decisiones
@@ -38,6 +45,10 @@ erDiagram
 | Zonas como polígonos PostGIS y un disparador que asigna `zona_id` | Filtrar por zona es un índice, no un cálculo en cada consulta; al cambiar las zonas se reasignan todos los reportes |
 | `geography(Point)` para la ubicación | Distancias en metros reales (`ST_DWithin`) con índice GiST |
 | Estados con `CHECK` (calidad, atención, prioridad, rol) | La base rechaza valores inventados aunque falle la validación de la API |
+| Claves malas por cuenta y conexión (migración 019) | La tabla `intentos_acceso` frena a quien falla sin tocar a los demás. Se limpia sola al día |
+| Huella de la conexión en `reportes.red` (migración 019) | Para que varios avisos de una misma conexión no cuenten como muchos vecinos. Va con índice parcial y queda vacía a los 30 días |
+| Una asignación viva por problema (migración 018) | Un índice único parcial lo garantiza aunque dos operadores asignen a la vez. Las terminadas se conservan: son la historia de quién fue |
+| `historial_atencion.antes` | Lo que había antes de cada cambio, para que «Deshacer» devuelva el caso exactamente como estaba |
 | Sesiones en la base | Cierre inmediato de sesión con varios servidores |
 | `archivos_retencion` | Nada se borra sin que exista antes un archivo descargado con su huella SHA-256 |
 | `reportes.principal_id` (migración 010) | Varios reportes del mismo problema quedan unidos al primero sin borrar ninguno. El número de confirmaciones se calcula al consultar (personas distintas con reporte válido), así nunca queda desactualizado |

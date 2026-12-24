@@ -18,7 +18,7 @@ if (typeof document !== "undefined" && typeof ResizeObserver !== "undefined") {
   };
   // y la barra de abajo: con letra grande o en un celular angosto sus nombres pasan a dos renglones y crece
   const medirPestanas = () => {
-    const p = document.querySelector("nav.pestanas"), alto = p && getComputedStyle(p).position === "fixed" ? Math.floor(p.getBoundingClientRect().height) : 0;   // hacia abajo: que no quede una rendija
+    const p = document.querySelector("nav.pestanas"), alto = p && window.innerWidth < 900 && getComputedStyle(p).position === "fixed" ? Math.floor(p.getBoundingClientRect().height) : 0;   // hacia abajo: que no quede una rendija
     if (alto) document.documentElement.style.setProperty("--alto-pestanas", alto + "px");
     else if (p && p.offsetParent !== null) document.documentElement.style.removeProperty("--alto-pestanas");       // arriba, en el computador: no tapa nada
   };
@@ -57,16 +57,24 @@ export function icono(nombre, clase = "icono") {
 }
 
 // aviso corto arriba de la pantalla (como las notificaciones del iPhone)
-export function aviso(texto, tipo = "ok") {
+// accion: { texto, hacer } agrega un botón, por ejemplo «Deshacer»; con botón el aviso espera 10 segundos
+export function aviso(texto, tipo = "ok", accion = null) {
   let caja = $("avisos");
   if (!caja) { caja = el("div", { class: "avisos", id: "avisos", "aria-live": "polite" }); document.body.append(caja); }
   const nota = el("div", { class: "aviso aviso-" + tipo, role: "status" }, icono(tipo === "error" ? "alerta" : tipo === "info" ? "reloj" : "check"), el("span", { text: texto }));
+  let fuera = false;
+  const quitar = () => { if (fuera) return; fuera = true; nota.classList.add("saliendo"); setTimeout(() => { nota.remove(); if (!caja.childElementCount && caja.hidePopover && caja.matches(":popover-open")) caja.hidePopover(); }, 500); };
+  if (accion) {
+    caja.querySelectorAll(".con-accion").forEach((n) => n.remove());          // solo se deshace lo último: un botón viejo confundiría
+    nota.classList.add("con-accion");
+    nota.append(el("button", { type: "button", class: "aviso-accion", text: accion.texto, onclick: () => { quitar(); accion.hacer(); } }));
+  }
+  nota.addEventListener("click", quitar);              // un toque lo quita si estorba
   caja.append(nota);
   // por encima de todo, también de una ventana abierta: si algo falla ahí dentro, el mensaje tiene que verse
   if (caja.showPopover) { caja.popover = "manual"; if (caja.matches(":popover-open")) caja.hidePopover(); caja.showPopover(); }
   if (tipo === "ok" && navigator.vibrate) navigator.vibrate(10);
-  setTimeout(() => nota.classList.add("saliendo"), 3800);
-  setTimeout(() => { nota.remove(); if (!caja.childElementCount && caja.hidePopover && caja.matches(":popover-open")) caja.hidePopover(); }, 4300);
+  setTimeout(quitar, accion ? 10000 : 3800);
 }
 
 // pregunta de confirmacion con el mismo estilo del sistema; devuelve true o false.
@@ -83,6 +91,35 @@ export function confirmar({ titulo, texto, boton = "Confirmar", cancelar = "Canc
         el("button", { type: "button", class: "boton " + (peligro ? "boton-peligro" : "boton-primario"), text: boton, onclick: () => dialogo.close("si") }))));
     dialogo.addEventListener("close", () => resolver(dialogo.returnValue === "si"), { once: true });
     dialogo.showModal();
+  });
+}
+
+// pide un texto corto con el mismo estilo; devuelve lo escrito o null si se cancela
+export function preguntar({ titulo, valor = "", boton = "Guardar", largo = 80 }) {
+  return new Promise((resolver) => {
+    const campo = el("input", { type: "text", value: valor, maxlength: String(largo), "aria-label": titulo, autocomplete: "off", required: true });
+    let dicho = null;
+    const ventana = el("dialog", { class: "dialogo", "aria-label": titulo }, el("form", { class: "dialogo-caja", onsubmit: (e) => { e.preventDefault(); dicho = campo.value.trim() || null; ventana.close(); } },
+      el("h2", { text: titulo }), campo, el("div", { class: "acciones" }, el("button", { type: "button", class: "boton boton-secundario", text: "Cancelar", onclick: () => ventana.close() }), el("button", { type: "submit", class: "boton boton-primario", text: boton }))));
+    ventana.addEventListener("close", () => { ventana.remove(); resolver(dicho); }, { once: true });
+    document.body.append(ventana);
+    ventana.showModal();
+    campo.select();
+  });
+}
+
+// pide la contraseña de quien ya entró, para lo más delicado; devuelve lo escrito o null si se cancela
+export function pedirClave({ titulo, texto, boton }) {
+  return new Promise((resolver) => {
+    const campo = el("input", { type: "password", autocomplete: "current-password", maxlength: "200", "aria-label": "Tu contraseña", placeholder: "Tu contraseña", required: true });
+    let dicho = null;
+    const ventana = el("dialog", { class: "dialogo", "aria-label": titulo }, el("form", { class: "dialogo-caja", onsubmit: (e) => { e.preventDefault(); dicho = campo.value || null; ventana.close(); } },
+      el("h2", { text: titulo }), el("p", { class: "paso-ayuda", text: texto }), campo,
+      el("div", { class: "acciones" }, el("button", { type: "button", class: "boton boton-secundario", text: "Cancelar", onclick: () => ventana.close() }), el("button", { type: "submit", class: "boton boton-primario", text: boton }))));
+    ventana.addEventListener("close", () => { ventana.remove(); resolver(dicho); }, { once: true });
+    document.body.append(ventana);
+    ventana.showModal();
+    campo.focus();
   });
 }
 
@@ -167,6 +204,15 @@ export function selectorLetra() {
   const caja = el("div", { class: "segmentos", role: "group", "aria-label": "Tamaño de la letra" });
   const pintar = () => caja.replaceChildren(...[["normal", "Normal"], ["grande", "Grande"]].map(([clave, texto]) =>
     el("button", { type: "button", "aria-pressed": String(window.MCS_TEMA.letra() === clave), text: texto, onclick: () => { window.MCS_TEMA.fijarLetra(clave); pintar(); } })));
+  pintar();
+  return caja;
+}
+
+/** Efectos visuales: en automático el equipo decide; se puede fijar a mano. */
+export function selectorEfectos() {
+  const caja = el("div", { class: "segmentos", role: "group", "aria-label": "Efectos visuales" });
+  const pintar = () => caja.replaceChildren(...[["auto", "Automático"], ["completos", "Completos"], ["sencillos", "Sencillos"]].map(([clave, texto]) =>
+    el("button", { type: "button", "aria-pressed": String(window.MCS_TEMA.efectos() === clave), text: texto, onclick: () => { window.MCS_TEMA.fijarEfectos(clave); pintar(); } })));
   pintar();
   return caja;
 }

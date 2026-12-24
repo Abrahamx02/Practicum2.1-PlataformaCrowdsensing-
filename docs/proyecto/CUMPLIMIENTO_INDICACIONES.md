@@ -38,7 +38,7 @@ Estados: **Cubierto** (hay código y prueba) · **Parcial** (falta algo que depe
 | Pedido | Estado | Dónde |
 |---|---|---|
 | Que la prioridad suba en las zonas con muchos reportes | Cubierto | `prioridad` en `configuracion.json`, `_priorizar_por_zona` en `repositorio.py`; `test_calidad.py` |
-| ¿Sirve el botón de mejorar la ubicación? | Cubierto | Rediseñado: «Buscar de nuevo» solo cuando hace falta y empieza de cero (`js/main.js`) |
+| ¿Sirve el botón de mejorar la ubicación? | Cubierto | Rediseñado: «Buscar otra vez» solo cuando hace falta y empieza de cero (`js/main.js`) |
 | Tomar fotos desde la app, con un solo botón | Cubierto | «Agregar foto»: en iPhone abre el menú del sistema; en Android, «Tomar foto» o «Elegir de la galería» (`js/main.js`) |
 | Quitar «¿Qué tan grave es?» | Cubierto | Ya no se pide; la columna queda para los reportes de la 5.2 y 5.3 |
 | Pedir la ubicación al aceptar el aviso, no al elegir el problema | Cubierto | `aceptarBienvenida` y `ubicacionEnSegundoPlano` (`js/main.js`) |

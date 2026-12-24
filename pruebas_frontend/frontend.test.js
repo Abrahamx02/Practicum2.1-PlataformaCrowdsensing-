@@ -287,3 +287,16 @@ test("los colores cumplen contraste AA y se distinguen con daltonismo, en claro 
   const { fallas } = revisar();
   assert.deepEqual(fallas, []);
 });
+
+test("el aviso de privacidad dice quien responde, donde, cuanto tiempo y que derechos hay, tambien sin internet", async () => {
+  const { avisoDePrivacidad } = await import("../frontend/js/privacidad.js");
+  const { readFileSync } = await import("node:fs");
+  const leer = (ruta) => readFileSync(new URL("../" + ruta, import.meta.url), "utf8");
+  const c = JSON.parse(leer("configuracion.json")), linea = leer("frontend/js/main.js").match(/consentimiento: (\{ version: .*? \}),\n/)[1];
+  const deFabrica = new Function("return " + linea)();
+  assert.deepEqual(deFabrica, { version: c.consentimiento.version, responsable: c.consentimiento.responsable, servidores: c.consentimiento.servidores,
+    contacto: c.municipio.contacto, meses: c.retencion.fotos_meses, huella_dias: c.confianza.red_dias });
+  const texto = avisoDePrivacidad({ ...deFabrica, contacto: "privacidad@ejemplo.ec" }).flat().join(" ");
+  for (const debe of [c.consentimiento.responsable, "privacidad@ejemplo.ec", "24 meses", "Estados Unidos y Canadá", "borrar todo", "Superintendencia", "30 días", "18 años"]) assert.ok(texto.includes(debe), "falta: " + debe);
+  assert.ok(avisoDePrivacidad({ meses: 0 }).flat().join(" ").includes("mientras la plataforma esté en uso"));
+});

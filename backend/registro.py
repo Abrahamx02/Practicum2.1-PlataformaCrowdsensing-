@@ -7,7 +7,7 @@ import uuid
 from fastapi import HTTPException, Request
 from fastapi.responses import Response
 
-from backend.seguridad import CABECERAS, CSP, huella, ip_del_cliente, origen_permitido, ruta_de_app
+from backend.seguridad import CABECERAS, CSP, es_https, huella, ip_del_cliente, origen_permitido, ruta_de_app
 
 MAXIMO_CUERPO = 1_000_000
 MAXIMO_POR_RUTA = {"/api/v1/reportes": 4_000_000,        # hasta 5 fotos de 500 KB en base64
@@ -92,7 +92,7 @@ def instalar_middleware(app):
             if nombre not in respuesta.headers:          # una ruta puede pedir algo distinto (los mosaicos: cross-origin)
                 respuesta.headers[nombre] = valor
         # HSTS: el navegador recordara usar siempre HTTPS (solo si la conexion ya es segura)
-        if request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https":
+        if es_https(request):
             respuesta.headers["Strict-Transport-Security"] = "max-age=31536000"
         if not ruta.startswith(("/docs", "/openapi.json", "/redoc")) and "content-security-policy" not in respuesta.headers:
             respuesta.headers["Content-Security-Policy"] = CSP         # (las fotos traen la suya, mas estricta)

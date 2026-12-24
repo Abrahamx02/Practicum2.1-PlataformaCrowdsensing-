@@ -2,6 +2,86 @@
 
 Formato: `MAYOR.MENOR.PARCHE`. Cada versión dice **qué cambia**, **qué debe hacer el equipo** y **qué se rompe**.
 
+## 6.9.0-beta · 2026-12-24
+
+Quién va a cada lugar. El operador asigna los problemas a cuadrillas, ellas ven su recorrido en el celular y quien reportó dice si quedó
+bien. Además, una entrada nueva para el panel y una app instalada que se pone al día sola.
+
+**Bandeja del operador**
+
+- La lista y el mapa van juntos: tocar un punto muestra su fila y al revés. En el celular la lista sube y baja con el dedo o con un botón.
+- Cuatro grupos: Por atender, En camino, Por confirmar y Cerrados. Cada fila dice cuántos días lleva esperando y si ya venció.
+- Cada tipo de problema tiene su plazo: un semáforo, 2 días; una vereda, 30. Se avisa antes de que venza y cuando llegan muchos avisos
+  iguales de la misma parroquia.
+- El detalle es una página con las fotos en grande, un botón principal según lo que toca hacer y la historia del caso. Casi todo se puede
+  deshacer.
+
+**Cuadrillas**
+
+- Rol nuevo, **Cuadrilla**: ve solo los lugares que le asignaron, en orden de recorrido, y marca «Terminé» con la foto o «No se pudo» con
+  el motivo. No ve la Bandeja ni nada de quien reportó.
+- Sirve sin señal: guarda lo marcado y lo envía al volver el internet.
+- El operador elige quién va y qué día, con una sugerencia según el área, la cercanía y la carga. También puede anotar a alguien sin
+  cuenta e imprimir la hoja del día.
+- Lo terminado pasa por «Por confirmar» antes de cerrarse. Si nadie da novedades, el caso vuelve solo a la Bandeja.
+
+**Quien reporta**
+
+- La app cambió de cara. Su foto encabeza el reporte de principio a fin, el número va en una placa y una vía amarilla dice hasta dónde
+  va. Al elegir el problema queda solo ese, con «Cambiar», y debajo la foto y lo que quiera contar.
+- «Mis reportes» es una fila de fotos con su avance. Al abrir uno, lo primero que se lee es cómo va: «Arreglado en 4 días».
+- Ve si ya van al lugar y cuánto suele tardar ese tipo de problema.
+- Cuando se marca como arreglado, a «¿Quedó bien?» puede responder «Sí» o «Sigue igual». Si varios dicen que sigue igual, el caso se abre otra vez.
+
+**Visualizador**
+
+- Puede pedir que unos pocos casos vayan primero, con el motivo. El operador los ve arriba, con el nombre de quien los pidió.
+
+**Entrada del panel**
+
+- La Puerta de la Ciudad, hecha para la plataforma, con el cielo que toca en Loja: el atardecer se calcula para cada fecha. Corre el río,
+  se mueven las hojas y las nubes, y pasan autos por el puente. El reloj de la torre va en hora.
+- Si se enciende el clima, se nubla y llueve cuando afuera pasa. Viene apagado: `docs/guias/CLIMA.md`.
+
+**App instalada (Android y iPhone)**
+
+- **Ya no hay que reinstalarla en cada versión.** Baja sola los archivos nuevos desde el servidor, comprueba su huella y los estrena la
+  próxima vez que se abre. Nunca interrumpe un reporte y, si una versión no arranca, vuelve a la anterior.
+- En Ayuda se ve la versión y hay un botón para buscar otra.
+
+**Seguridad y privacidad** (revisión externa del 24 de diciembre)
+
+- Una sola persona ya no puede hacerse pasar por muchos vecinos: de una misma conexión cuentan como mucho 3 para subir la prioridad, y si
+  llegan más de 10 celulares nuevos en una hora sus reportes esperan revisión, fuera del mapa público. No se rechaza a nadie.
+- **En Render todos los visitantes compartían el mismo límite**, porque la IP que se leía era la interna del proveedor. Ahora se lee la real.
+- Las claves malas frenan la conexión que falla, no la cuenta: nadie puede dejar al equipo sin entrar.
+- El respaldo completo y el archivo de datos antiguos piden la contraseña otra vez. Los documentos dicen con claridad que el administrador
+  puede descargarlos.
+- Aviso de privacidad **v6**: quién responde por los datos, cuánto tiempo se guardan, en qué países, qué se publica y qué derechos tiene la
+  persona. Cada reporte anota el aviso que de verdad se leyó.
+- El paquete para publicar ya no lleva el punto exacto, la hora ni lo que escribió la gente.
+- La guía de Azure deja entrar a la base solo desde Render y con una cuenta sin permisos de administrador.
+
+**En toda la plataforma**
+
+- Efectos visuales en automático: completos en los equipos que pueden y sencillos en los modestos. Se puede fijar a mano.
+- Todo lo que se toca responde al dedo, y los ajustes con número se cambian con «−» y «+».
+- Arreglos: «Entrar» no respondía si el teclado se cerraba justo al tocarlo; textos que se cortaban en pantallas angostas; en el celular,
+  la primera pantalla del panel sin internet salía sin estilos.
+
+**Qué debe hacer el equipo**
+
+- En Azure, cerrar el cortafuegos de la base: agregar los rangos de Render y borrar la regla `0.0.0.0 – 255.255.255.255`
+  (`docs/guias/DESPLIEGUE_EN_LA_NUBE.md`, paso 3).
+- En Ajustes, poner el contacto para temas de privacidad y, mientras no haya un acuerdo con el Municipio, un aviso que lo diga.
+- Desplegar la 6.9.0. Las migraciones 018 y 019 se aplican solas. Si se había cambiado la meta de días, ese número queda como plazo de todos los tipos.
+- Crear las cuentas de cuadrilla en **Cuentas**. Si no se van a usar, se apagan en **Sistema → Ajustes → Cuadrillas**.
+- Instalar la app 6.9.0 una última vez. Antes conviene poner la llave de firma fija en GitHub (`docs/guias/APPS_MOVILES.md`).
+- En un servidor propio, definir `URL_PUBLICA` para que la app se actualice. En Render no hace falta.
+
+**Qué se rompe:** nada en la API de la app; a todos se les pide aceptar el aviso otra vez. `GET /respaldo.zip` pasa a `POST` con la clave.
+En los ajustes, `metas.dias_para_resolver` se reemplaza por `plazos.<tipo>`.
+
 ## 6.8.0-beta · 2026-12-24
 
 Un mapa que se maneja como cualquier mapa, «Cómo llegar» con guía en el camino y un panel cómodo en el celular. Recoge las notas del

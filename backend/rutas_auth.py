@@ -9,7 +9,7 @@ from backend.permisos import permisos_de, usuario_actual
 from backend.seguridad import es_https, huella, ip_del_cliente, limite_logins
 
 router = APIRouter(prefix="/auth", tags=["Cuentas"])
-MENSAJE_FALLO = "Usuario o contraseña incorrectos. Después de varios intentos la cuenta se bloquea unos minutos."
+MENSAJE_FALLO = "Usuario o contraseña incorrectos. Después de varios intentos hay que esperar unos minutos."
 
 
 def _poner_cookie(respuesta: Response, request: Request, token, vence):
@@ -20,7 +20,7 @@ def _poner_cookie(respuesta: Response, request: Request, token, vence):
 
 
 def _perfil(fila):
-    return {"usuario": fila["usuario"], "nombre": fila["nombre"], "rol": fila["rol"], "nombre_rol": cuentas.NOMBRE_ROL[fila["rol"]],
+    return {"usuario": fila["usuario"], "nombre": fila["nombre"], "rol": fila["rol"], "nombre_rol": cuentas.NOMBRE_ROL[fila["rol"]], "area": fila["area"],
             "debe_cambiar_clave": fila["debe_cambiar_clave"], "permisos": permisos_de(fila["rol"]),
             "inactividad_minutos": CUENTAS["inactividad_minutos"], "clave_minima": CUENTAS["clave_minima"]}
 

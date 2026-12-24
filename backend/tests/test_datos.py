@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 import psycopg
 
 from backend.config import CONFIG
-from backend.tests.conftest import JPEG_B64, PREFIJO, URL, enviar
+from backend.tests.conftest import CLAVES, JPEG_B64, PREFIJO, URL, enviar
 
 
 def test_estadisticas_con_filtros(anonimo, visual):
@@ -78,7 +78,7 @@ def test_no_se_borra_nada_sin_archivo_previo(anonimo, admin):
     corte = (datetime.now(timezone.utc) - timedelta(days=365)).isoformat()
     sin_archivo = admin.post("/api/v1/retencion/purgar", json={"antes_de": corte, "archivo_id": 999999, "confirmacion": "BORRAR"})
     assert sin_archivo.status_code == 409
-    assert admin.post("/api/v1/retencion/archivo", json={"antes_de": datetime.now(timezone.utc).isoformat()}).status_code == 422
+    assert admin.post("/api/v1/retencion/archivo", json={"antes_de": datetime.now(timezone.utc).isoformat(), "clave": CLAVES["administrador"]}).status_code == 422
 
 
 def test_archivar_y_luego_borrar_datos_antiguos(anonimo, admin):
@@ -87,7 +87,7 @@ def test_archivar_y_luego_borrar_datos_antiguos(anonimo, admin):
     with psycopg.connect(URL) as con:
         _viejo(con, viejo, 400)
     corte = (datetime.now(timezone.utc) - timedelta(days=365)).isoformat()
-    r = admin.post("/api/v1/retencion/archivo", json={"antes_de": corte})
+    r = admin.post("/api/v1/retencion/archivo", json={"antes_de": corte, "clave": CLAVES["administrador"]})
     assert r.status_code == 200 and len(r.headers["x-archivo-sha256"]) == 64
     archivo = zipfile.ZipFile(io.BytesIO(r.content))
     assert any(n.startswith("fotos/reporte_" + str(viejo)) for n in archivo.namelist())
@@ -103,7 +103,7 @@ def test_archivar_y_luego_borrar_datos_antiguos(anonimo, admin):
 
 def test_respaldo_completo_con_fotos(anonimo, admin):
     nuevo = enviar(anonimo, fotos_base64=[JPEG_B64, JPEG_B64])
-    paquete = zipfile.ZipFile(io.BytesIO(admin.get("/api/v1/respaldo.zip").content))
+    paquete = zipfile.ZipFile(io.BytesIO(admin.post("/api/v1/respaldo.zip", json={"clave": CLAVES["administrador"]}).content))
     assert "fotos/reporte_" + str(nuevo) + "_2.jpg" in paquete.namelist()
     manifiesto = json.loads(paquete.read("manifiesto.json"))
     assert manifiesto["fotos"] >= 2 and all(len(a["sha256"]) == 64 for a in manifiesto["archivos"].values())

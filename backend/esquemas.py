@@ -1,7 +1,7 @@
 """Forma de los datos que entran a la API (validaciones con pydantic)"""
 import re
-from datetime import datetime, timedelta, timezone
-from typing import Literal, Optional
+from datetime import date, datetime, timedelta, timezone
+from typing import Annotated, Literal, Optional
 from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -38,7 +38,8 @@ class ReporteNuevo(BaseModel):
     plataforma: Literal["ios", "android", "otro"] = "otro"
     navegador: str = Field(default="", max_length=200)
     consentimiento: bool
-    consentimiento_version: str = Field(default=CONFIG["consentimiento"]["version"], pattern=r"^v[0-9]{1,3}$")
+    # la que acepto la persona, que puede ser anterior a la vigente (un reporte guardado sin internet antes del cambio)
+    consentimiento_version: Optional[str] = Field(default=None, pattern=r"^v[0-9]{1,3}$")
     # hasta 5 fotos JPEG en base64 (el servidor las revisa por dentro y les quita los metadatos)
     fotos_base64: list[str] = Field(default_factory=list, max_length=MAX_FOTOS)
     # version 4: una sola foto. Se sigue aceptando para los reportes que quedaron guardados en celulares sin internet.
@@ -53,6 +54,13 @@ class ReporteNuevo(BaseModel):
     version_app: Optional[str] = Field(default=None, pattern=r"^[0-9A-Za-z.+-]{1,20}$")
     # llave secreta de este celular: el servidor guarda solo su huella. Sin ella nadie mas puede ver ni borrar lo de este codigo.
     token_participante: Optional[str] = Field(default=None, pattern=PATRON_TOKEN)
+
+    @field_validator("consentimiento_version")
+    @classmethod
+    def version_que_existe(cls, valor):
+        if valor is not None and int(valor[1:]) > int(CONFIG["consentimiento"]["version"][1:]):
+            raise ValueError("esa versión del aviso de privacidad no existe")
+        return valor
 
     @field_validator("categoria")
     @classmethod
@@ -132,7 +140,8 @@ class CambioDeClave(BaseModel):
 class UsuarioNuevo(BaseModel):
     usuario: str = Field(max_length=40)
     nombre: str = Field(default="", max_length=80)
-    rol: Literal["visualizador", "operador", "administrador"]
+    rol: Literal["visualizador", "operador", "cuadrilla", "administrador"]
+    area: str = Field(default="", max_length=60)          # solo para las cuadrillas: de que se encargan ("" = de todo)
 
     @field_validator("usuario")
     @classmethod
@@ -141,18 +150,19 @@ class UsuarioNuevo(BaseModel):
             raise ValueError("El usuario lleva de 3 a 40 letras sin tildes, números, punto, guion o guion bajo (sin espacios)")
         return valor
 
-    @field_validator("nombre")
+    @field_validator("nombre", "area")
     @classmethod
     def nombre_limpio(cls, valor):
-        return limpiar_texto(valor)
+        return " ".join(limpiar_texto(valor).split())
 
 
 class CambioDeUsuario(BaseModel):
     nombre: Optional[str] = Field(default=None, max_length=80)
-    rol: Optional[Literal["visualizador", "operador", "administrador"]] = None
+    rol: Optional[Literal["visualizador", "operador", "cuadrilla", "administrador"]] = None
+    area: Optional[str] = Field(default=None, max_length=60)
     activo: Optional[bool] = None
 
-    @field_validator("nombre")
+    @field_validator("nombre", "area")
     @classmethod
     def nombre_limpio(cls, valor):
         return limpiar_texto(valor) if valor is not None else valor
@@ -175,6 +185,75 @@ class CambioDeAtencion(BaseModel):
         if self.estado_atencion is None and self.prioridad is None and not self.nota:
             raise ValueError("Indica un estado, una prioridad o una nota")
         return self
+
+
+IDS_VARIOS = Field(min_length=1, max_length=50)
+
+
+class Asignacion(BaseModel):
+    """Uno o varios problemas para una cuadrilla (cuenta) o para una persona sin cuenta (solo el nombre)."""
+    reportes: list[Annotated[int, Field(ge=1, le=2147483647)]] = IDS_VARIOS
+    cuadrilla_id: Optional[int] = Field(default=None, ge=1, le=2147483647)
+    encargado: str = Field(default="", max_length=80)
+    para: date
+    indicacion: str = Field(default="", max_length=280)
+    vistas: list[Annotated[int, Field(ge=1, le=2147483647)]] = Field(default_factory=list, max_length=50)
+
+    @field_validator("encargado", "indicacion")
+    @classmethod
+    def limpio(cls, valor):
+        return " ".join(limpiar_texto(valor).split())
+
+    @model_validator(mode="after")
+    def a_alguien(self):
+        if (self.cuadrilla_id is None) == (not self.encargado):
+            raise ValueError("Elige una cuadrilla o escribe el nombre de quien va")
+        return self
+
+
+class VariosReportes(BaseModel):
+    reportes: list[Annotated[int, Field(ge=1, le=2147483647)]] = IDS_VARIOS
+
+
+class FaltaAlgo(BaseModel):
+    nota: str = Field(min_length=1, max_length=280)
+
+    @field_validator("nota")
+    @classmethod
+    def limpia(cls, valor):
+        valor = " ".join(limpiar_texto(valor).split())
+        if not valor:
+            raise ValueError("Cuenta qué falta")
+        return valor
+
+
+class TrabajoTerminado(BaseModel):
+    nota: str = Field(default="", max_length=280)
+    foto_base64: Optional[str] = Field(default=None, max_length=LARGO_FOTO_B64)
+
+    @field_validator("nota")
+    @classmethod
+    def limpia(cls, valor):
+        return " ".join(limpiar_texto(valor).split())
+
+
+class NoSePudo(BaseModel):
+    motivo: Literal["falta_material", "no_encontrado", "otra_area", "volver"]
+    nota: str = Field(default="", max_length=280)
+
+    @field_validator("nota")
+    @classmethod
+    def limpia(cls, valor):
+        return " ".join(limpiar_texto(valor).split())
+
+
+class PedidoPrimero(BaseModel):
+    motivo: Literal["peligroso", "vecinos", "plazo"]
+
+
+class Opinion(BaseModel):
+    participante_id: str = Field(pattern=PATRON_CODIGO)
+    quedo_bien: bool
 
 
 class PedidoRuta(BaseModel):
@@ -219,6 +298,15 @@ class PedidoArchivo(BaseModel):
         if valor > datetime.now(timezone.utc) - timedelta(days=30):
             raise ValueError("Solo se archivan datos de hace más de 30 días")
         return valor
+
+
+class ConClave(BaseModel):
+    """Lo que saca todos los datos de la plataforma pide la clave otra vez."""
+    clave: str = Field(min_length=1, max_length=200)
+
+
+class PedidoDescargaArchivo(PedidoArchivo, ConClave):
+    pass
 
 
 class PedidoPurga(PedidoArchivo):
