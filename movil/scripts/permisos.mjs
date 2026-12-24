@@ -6,7 +6,7 @@ import { dirname } from "node:path";
 const manifiesto = "android/app/src/main/AndroidManifest.xml";
 if (existsSync(manifiesto)) {
   let x = readFileSync(manifiesto, "utf-8");
-  const permisos = ["android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION", "android.permission.CAMERA"];
+  const permisos = ["android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION", "android.permission.CAMERA", "android.permission.VIBRATE"];
   for (const p of permisos) if (!x.includes(p)) x = x.replace("</manifest>", '    <uses-permission android:name="' + p + '" />\n</manifest>');
   if (!x.includes("android.hardware.camera")) x = x.replace("</manifest>", '    <uses-feature android:name="android.hardware.camera" android:required="false" />\n    <uses-feature android:name="android.hardware.location.gps" android:required="false" />\n</manifest>');
   // Android 11 o superior solo deja ver la app de camara si el manifiesto lo declara; sin esto "Tomar foto" no abria nada.

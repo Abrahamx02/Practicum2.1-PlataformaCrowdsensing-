@@ -35,7 +35,6 @@ azar del sistema operativo.
 | `SECRETO_APP` | Firma las sesiones del panel y los seudónimos de los participantes | Se cierran todas las sesiones y los seudónimos de las exportaciones cambian |
 | `ADMIN_USUARIO` / `ADMIN_CLAVE_INICIAL` | Primera cuenta del panel. Solo se usa si la base no tiene ninguna cuenta | Al entrar por primera vez el panel pide elegir una contraseña propia (12 caracteres o más); desde ahí la temporal ya no sirve |
 | `CARTO_API_KEY` | Fondo del mapa de CARTO, gratis y sin tarjeta ([MAPA_DE_FONDO.md](MAPA_DE_FONDO.md)). Vacía: se usa OpenStreetMap |
-| `STADIA_API_KEY` | Segundo mapa, por si CARTO falla (gratis, sin tarjeta) | Reiniciar con `iniciar.cmd` | Reiniciar con `iniciar.cmd` |
 
 Las demás cuentas (visualizadores y operadores) las crea el administrador en el panel, pestaña **Cuentas**: el servidor
 inventa una clave temporal que se ve una sola vez y la persona elige la suya al entrar. Si alguien la olvida, el

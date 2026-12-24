@@ -1,5 +1,5 @@
 {
-  "version_api": "6.7.0",
+  "version_api": "6.8.0",
   "categorias": [
     {
       "id": "bache",
@@ -229,7 +229,8 @@
     "visualizador_ajusta_calidad": true,
     "visualizador_ve_fotos": true,
     "visualizador_exporta": true,
-    "operador_decide_calidad": true
+    "visualizador_decide_calidad": true,
+    "operador_decide_calidad": false
   },
   "municipio": {
     "aviso": "",

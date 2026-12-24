@@ -14,8 +14,9 @@ router = APIRouter(tags=["Mapa"])
 @router.get("/mapa/{estilo}/{z}/{x}/{y}.png", include_in_schema=False)
 def mosaico(request: Request, estilo: Literal["claro", "oscuro"], z: int = Path(ge=0, le=22), x: int = Path(ge=0),
             y: int = Path(ge=0), r: int = Query(default=1, ge=1, le=2),
-            p: str = Query(default="auto", pattern="^(auto|carto|stadia|osm|liso)$")):
-    # p no cambia lo que se sirve: separa en el navegador los mosaicos de cada proveedor, para que no se mezclen
+            p: str = Query(default="auto", pattern="^(auto|carto|osm|liso)$")):
+    # p no cambia lo que se sirve: separa en el navegador los mosaicos de cada proveedor, para que no se mezclen (y "e", que
+    # aqui se ignora, los de cada version de los colores)
     if not limite_mapa.permitir(ip_del_cliente(request)):
         raise HTTPException(status_code=429, detail="Demasiados mosaicos de mapa seguidos. Espera un momento.")
     if not mapa.mosaico_permitido(z, x, y):

@@ -1,12 +1,13 @@
-// Lista de reportes (paginas del servidor, con filtros) y la hoja de detalle. El operador cambia el estado de atencion,
-// la prioridad, decide la calidad y quita fotos con datos personales; el visualizador solo mira.
+// Lista de reportes (paginas del servidor, con filtros) y la hoja de detalle. El operador ve lo que necesita para atender el
+// problema: dónde es, cómo llegar, las fotos y el seguimiento. El equipo de datos ve la calidad y decide los casos dudosos.
 import { reducirFoto } from "../js/foto.js";
+import { abrirVisor } from "../js/visor.js";
 import { abrirRuta } from "./ruta.js";
 import { api, enviarJson, estado, olvidarFoto, parametros, urlDeFoto, urlDeFotoSolucion } from "./datos.js";
-import { $, NOMBRE_ATENCION, NOMBRE_DIMENSION, NOMBRE_PRIORIDAD, aviso, colorDeNota, confirmar, conCarga, cuantos, el, fechaLarga, hace, icono,
+import { $, NOMBRE_ATENCION, NOMBRE_DIMENSION, NOMBRE_PRIORIDAD, aviso, avisoAlIr, colorDeNota, confirmar, conCarga, corre, cuantos, el, fechaLarga, hace, icono,
          nombreCategoria, num, pildora, pildoraAtencion, placa } from "./ui.js";
 
-export const ganchos = { irA: null, irAlMapa: null, alCambiar: null, filtrar: null };
+export const ganchos = { irA: null, irAlMapa: null, alCambiar: null, filtrar: null, abrir: (id) => abrirHoja(id) };
 
 // Donde esta, en palabras: la calle (si se conoce) y la parroquia. Las coordenadas solo cuando no hay nada mejor.
 export function lugarCorto(r) {
@@ -24,6 +25,7 @@ function nombreGravedad(categoria, valor) {
 const atiende = (categoria) => ((estado.config.categorias || []).find((x) => x.id === categoria) || {}).atiende || "";
 const CANAL = { web: "navegador", pwa: "app instalada desde el navegador", app: "app de Android/iOS" };
 const puede = (permiso) => estado.perfil && estado.perfil.permisos.includes(permiso);
+const veCalidad = () => puede("ver_datos") || puede("decidir_calidad");
 
 // «confirma otro reporte» no es un defecto del dato; y «zona» se dice igual que en el resto del panel
 const TEXTO_MOTIVO = { "fuera de la zona": "fuera de las parroquias", "duplicado": "repetido de la misma persona" };
@@ -40,7 +42,7 @@ export function crearLista({ modo = "calidad", extra = {} } = {}) {
   function fila(r) {
     const derecha = modo === "atencion"
       ? el("span", { class: "pildoras-columna" }, pildoraAtencion(r.estado_atencion),
-          r.prioridad === "alta" ? el("small", { class: "prioridad-alta", text: "Prioridad alta" }) : null)
+          corre(r) ? el("small", { class: "prioridad-alta", text: "Prioridad alta" }) : null)
       : pildora(r.estado_calidad, r.puntaje_calidad);
     return el("button", { type: "button", class: "fila-reporte", onclick: () => abrirHoja(r.id) },
       el("span", { class: "ico-cat c-" + r.categoria }, icono(r.categoria)),
@@ -106,13 +108,15 @@ async function despuesDeCambiar(r, mensaje) {
 function fotosDelReporte(r) {
   if (!r.fotos || !r.fotos.length) return null;
   if (!puede("ver_fotos")) return el("p", { class: "paso-ayuda nota", text: cuantos(r.fotos.length, "foto", "fotos") + ". Tu rol no las ve: así lo definió el administrador." });
-  return el("div", { class: "hoja-fotos" }, ...r.fotos.map((f) => {
+  const vistas = [];                   // las que ya llegaron, para pasarlas en grande
+  return el("div", { class: "hoja-fotos" + (r.fotos.length === 1 ? " una" : "") }, ...r.fotos.map((f, i) => {
     const caja = el("figure", { class: "hoja-foto cargando-foto" });
     const imagen = el("img", { alt: "Foto " + f.orden + " del reporte " + r.id });
-    urlDeFoto(f.id).then((u) => { imagen.src = u; caja.classList.remove("cargando-foto"); }).catch(() => { caja.textContent = "No se pudo abrir la foto"; });
-    caja.append(imagen);
+    const abrir = el("button", { type: "button", class: "ver-foto", "aria-label": "Ver en grande la foto " + f.orden, disabled: true, onclick: () => { const lista = vistas.filter(Boolean); abrirVisor(lista, lista.indexOf(vistas[i])); } }, imagen);
+    urlDeFoto(f.id).then((u) => { imagen.src = u; vistas[i] = { url: u, texto: "Reporte #" + r.id }; abrir.disabled = false; caja.classList.remove("cargando-foto"); }).catch(() => { caja.textContent = "No se pudo abrir la foto"; });
+    caja.append(abrir);
     if (puede("moderar_fotos")) {
-      caja.append(el("button", { type: "button", class: "quitar", "aria-label": "Quitar la foto " + f.orden + " (caras, placas u otros datos personales)",
+      caja.append(el("button", { type: "button", class: "quitar", "aria-label": "Quitar la foto " + f.orden + " (caras, placas u otros datos personales)", title: "Quitar: se ven caras, placas u otros datos personales",
         onclick: async () => {
           if (!await confirmar({ titulo: "¿Quitar esta foto?", texto: "El reporte se queda, pero sin esta foto. Hazlo si se ven caras, placas u otros datos personales.", boton: "Quitar foto", peligro: true })) return;
           try {
@@ -230,13 +234,13 @@ function bloqueLugar(r) {
         el("small", { text: (r.zona ? "Parroquia " + r.zona : "Fuera de las parroquias") + ", " + coordenadas +
           (r.precision_m != null ? " (±" + Math.round(r.precision_m) + " m)" : "") }))),
     el("div", { class: "lugar-acciones" },
-      ganchos.irAlMapa ? el("button", { type: "button", class: "boton boton-secundario boton-chico", onclick: () => { hoja.close(); ganchos.irAlMapa(r.lat, r.lon); } }, icono("mapa"), "Ver en el mapa") : null,
-      el("button", { type: "button", class: "boton boton-secundario boton-chico", onclick: () => abrirRuta(r) }, icono("ruta"), "Cómo llegar"),
-      copiar),
-    ganchos.filtrar && (calle || r.zona_id) ? el("p", { class: "lugar-relacionados" }, "Ver también: ",
-      calle ? el("button", { type: "button", class: "boton-enlace", text: "otros reportes en " + calle, onclick: () => { hoja.close(); ganchos.filtrar({ texto: calle }); } }) : null,
-      calle && r.zona_id ? ", " : null,
-      r.zona_id ? el("button", { type: "button", class: "boton-enlace", text: "todo " + r.zona, onclick: () => { hoja.close(); ganchos.filtrar({ zona: String(r.zona_id), texto: "" }); } }) : null) : null);
+      el("button", { type: "button", class: "boton boton-secundario", onclick: () => abrirRuta(r) }, icono("ruta"), "Cómo llegar"),
+      ganchos.irAlMapa ? el("button", { type: "button", class: "boton boton-secundario", onclick: () => { hoja.close(); ganchos.irAlMapa(r.lat, r.lon, r.principal_id || r.id); } }, icono("mapa"), "Ver en el mapa") : null),
+    veCalidad() || !avisoAlIr(r) ? null : el("p", { class: "aviso-al-ir" }, icono("info"), el("span", { text: avisoAlIr(r) })),
+    el("p", { class: "lugar-relacionados" }, copiar),
+    ganchos.filtrar && (calle || r.zona_id) ? el("p", { class: "lugar-relacionados" }, el("span", { text: "Ver también:" }),
+      calle ? el("button", { type: "button", class: "boton-enlace", text: "Otros reportes en " + calle, onclick: () => { hoja.close(); ganchos.filtrar({ texto: calle }); } }) : null,
+      r.zona_id ? el("button", { type: "button", class: "boton-enlace", text: "Todo " + r.zona, onclick: () => { hoja.close(); ganchos.filtrar({ zona: String(r.zona_id), texto: "" }); } }) : null) : null);
 }
 
 function pintarHoja(r) {
@@ -264,8 +268,8 @@ function pintarHoja(r) {
     el("div", { class: "hoja-cuerpo" },
       bloqueLugar(r),
       fotosDelReporte(r),
-      el("div", { class: "fila-pildoras" }, pildoraAtencion(r.estado_atencion), pildora(r.estado_calidad, r.puntaje_calidad),
-        r.revisado ? el("span", { class: "etiqueta-chica", text: "Calidad decidida a mano" }) : null,
+      el("div", { class: "fila-pildoras" }, pildoraAtencion(r.estado_atencion), veCalidad() ? pildora(r.estado_calidad, r.puntaje_calidad) : null,
+        r.revisado && veCalidad() ? el("span", { class: "etiqueta-chica", text: "Decidido por una persona" }) : null,
         el("span", { class: "etiqueta-chica prioridad-" + r.prioridad, text: "Prioridad " + NOMBRE_PRIORIDAD[r.prioridad].toLowerCase() }),
         r.gravedad ? el("span", { class: "nivel-pildora nivel-" + r.gravedad, text: "Según quien reporta: " + nombreGravedad(r.categoria, r.gravedad).toLowerCase() }) : null),
       el("p", { class: "descripcion-reporte" + (r.descripcion ? "" : " vacia"), text: r.descripcion || "Quien reportó no escribió una descripción." }),
@@ -276,9 +280,9 @@ function pintarHoja(r) {
       fotoDeSolucion(r),
       controlesDeAtencion(r),
       historial(r),
-      // lo tecnico va plegado: al operador le sirve poco; el equipo de datos lo abre cuando lo necesita
-      el("details", { class: "plegable", open: puede("decidir_calidad") && !puede("gestionar_incidencias") ? "" : null },
-        el("summary", { text: "Calidad del dato" }), avisoDeCalidad(r), porQue, acciones),
+      // el operador no ve puntajes; el equipo de datos los tiene abiertos, que es lo suyo
+      veCalidad() ? el("details", { class: "plegable", open: !puede("gestionar_incidencias") ? "" : null },
+        el("summary", { text: "Calidad del dato" }), avisoDeCalidad(r), porQue, acciones) : null,
       el("details", { class: "plegable" }, el("summary", { text: "Datos técnicos" }),
       el("dl", { class: "datos" },
         dato("Capturado", fechaLarga(r.fecha_dispositivo)),

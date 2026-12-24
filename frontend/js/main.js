@@ -4,8 +4,9 @@ import { agregarPendiente, borrarCola, enviarPendientes, iniciarCola, leerPendie
 import { reducirFoto } from "./foto.js";
 import { ErrorUbicacion, crearSeguidor } from "./ubicacion.js";
 import { precargarMosaicos } from "./geomapa.js";
-import { crearMinimapa } from "./minimapa.js";
-import { aviso, confirmar, el, icono } from "./interfaz.js";
+import { arrastrarParaCerrar, deslizarALosLados, deslizarParaActualizar, gestosActivosSi, volverDesdeElBorde } from "./gestos.js";
+import { ZOOM_INICIAL, crearMinimapa } from "./minimapa.js";
+import { alAbrirHoja, aviso, confirmar, el, icono } from "./interfaz.js";
 import { anotar, iniciarNavegacion, reemplazar, volverA } from "./navegacion.js";
 import { iniciarTeclado } from "./teclado.js";
 import { iniciarParticipante } from "./participante.js";
@@ -118,6 +119,7 @@ function mostrarPaso(numero) {
   const titulo = $("titulo-" + numero);
   titulo.focus({ preventScroll: true });
   window.scrollTo(0, 0);
+  pantallaNueva();
   anotar({ vista: "reportar", paso: numero });
 }
 
@@ -336,9 +338,8 @@ function dibujarEtiquetasUbicacion() {
   caja.replaceChildren();
   const punto = estado.ubicacion;
   if (!punto) return;
-  const dentro = dentroDelArea(punto.lat, punto.lon, estado.config);
-  caja.append(el("span", { class: "etiqueta-estado " + (dentro ? "ok" : "aviso"), text: dentro ? "Dentro de las parroquias" : "Fuera de las parroquias" }));
-  if (punto.ajustada) caja.append(el("span", { class: "etiqueta-estado", text: "Punto corregido a mano" }));
+  // solo se dice cuando hay algo que corregir: que esté dentro es lo normal
+  if (!dentroDelArea(punto.lat, punto.lon, estado.config)) caja.append(el("span", { class: "etiqueta-estado aviso", text: "Este punto está fuera de las parroquias de Loja" }));
 }
 
 function explicarErrorUbicacion(error) {
@@ -395,7 +396,7 @@ function entrarAlPaso2() {
 }
 
 function alCambiarUbicacion(e) {
-  if (e.mejor) precargarMosaicos(e.mejor.lat, e.mejor.lon, e.mejor.precision > 60 ? 17 : 18);
+  if (e.mejor) precargarMosaicos(e.mejor.lat, e.mejor.lon, e.mejor.precision > 60 ? ZOOM_INICIAL - 1 : ZOOM_INICIAL);
   // mientras la persona no haya movido el pin a mano, el punto sigue al mejor GPS
   if (e.mejor && !(estado.ubicacion && estado.ubicacion.ajustada)) {
     estado.ubicacion = { ...e.mejor, gps: { lat: e.mejor.lat, lon: e.mejor.lon }, ajustada: false };
@@ -431,6 +432,8 @@ function pintarUbicacion(e) {
   clearInterval(relojBusqueda);
   boton.classList.remove("cargando");
   boton.disabled = false;
+  $("buscando-ubicacion").hidden = Boolean(punto);
+  $("ayuda-paso-2").hidden = Boolean(punto);
   if (!punto) {
     minimapa.ocultar();
     dibujarMedidor(null, e.buscando);
@@ -454,7 +457,7 @@ function pintarUbicacion(e) {
     return;
   }
   dibujarMedidor(e.mejor || punto, e.buscando);
-  minimapa.mostrar({ lat: punto.gps.lat, lon: punto.gps.lon, precision: punto.precision });
+  minimapa.mostrar({ lat: punto.gps.lat, lon: punto.gps.lon, precision: punto.precision }, nivelDePrecision(punto.precision, estado.config.captura));
   dibujarEtiquetasUbicacion();
   if (!e.buscando || punto.precision <= aceptable) pedirDireccion();
   // se puede seguir apenas la precision es aceptable, o cuando el GPS ya no puede dar mas
@@ -644,6 +647,7 @@ function mostrarExito(guardadoEnElCelular, respuesta) {
   $("exito-icono").firstElementChild.setAttribute("href", guardadoEnElCelular ? "/iconos.svg#i-reloj" : "/iconos.svg#i-check");
   $("titulo-exito").focus({ preventScroll: true });
   window.scrollTo(0, 0);
+  pantallaNueva();
   reemplazar({ vista: "reportar", listo: true });        // con «atrás» no se vuelve a un formulario que ya se envió
 }
 
@@ -732,6 +736,7 @@ const minimapa = crearMinimapa($("minimapa"), (c) => {
   if (!estado.ubicacion) return;
   Object.assign(estado.ubicacion, { lat: c.lat, lon: c.lon, ajustada: c.ajustada });
   if (c.ajustada && seguidor) seguidor.detener();   // la persona eligio el punto: el GPS ya no lo mueve
+  if (!c.ajustada && estado.pasoActual === 2) pintarUbicacion(obtenerSeguidor().estado());
   dibujarEtiquetasUbicacion();
   pedirDireccion();
 });
@@ -803,11 +808,12 @@ async function irAParte(vista, id) {
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   const destino = $(id);
   if (!destino) return;
+  if (destino.tagName === "DETAILS") destino.open = true;
   const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
   destino.scrollIntoView({ block: "start", behavior: quieto ? "auto" : "smooth" });
   destino.classList.remove("destacada"); void destino.offsetWidth; destino.classList.add("destacada");
-  const titulo = destino.querySelector("h2");
-  if (titulo) { titulo.tabIndex = -1; titulo.focus({ preventScroll: true }); }
+  const titulo = destino.querySelector("summary, h2");
+  if (titulo) { if (titulo.tagName !== "SUMMARY") titulo.tabIndex = -1; titulo.focus({ preventScroll: true }); }
 }
 
 let identidadLista = Promise.resolve();
@@ -820,10 +826,51 @@ function botonAtrasDeAndroid() {
   c.addListener("App", "backButton", (datos) => { if (datos && datos.canGoBack) history.back(); else c.nativePromise("App", "minimizeApp"); });
 }
 
+// Los atajos con el dedo son solo de la app instalada; en el navegador, que ya tiene los suyos, todo va con botones.
+// Se pueden apagar en Ayuda (a quien le tiembla la mano le estorban).
+const conGestos = () => detectarCanal(window) !== "web" && leerJson("mcs.gestos", true) !== false;
+const marcarGestos = () => document.body.classList.toggle("con-gestos", conGestos());
+function prepararGestos() {
+  if (detectarCanal(window) === "web") return;
+  gestosActivosSi(conGestos);
+  marcarGestos();
+  alAbrirHoja.hacer = arrastrarParaCerrar;
+  const visible = () => ["reportar", "ciudad", "mis", "ayuda"].find((v) => !$("vista-" + v).hidden);
+  const enMedioDeUnReporte = () => visible() === "reportar" && !$("zona-formulario").hidden && estado.pasoActual > 1;
+  const vecina = (hacia) => {
+    if (!hayConsentimiento()) return null;
+    const orden = [...document.querySelectorAll(".pestanas button:not([hidden])")].map((b) => b.dataset.vista);
+    return orden[orden.indexOf(visible()) + (hacia === "izquierda" ? 1 : -1)] || null;
+  };
+  deslizarParaActualizar($("contenido"), () => {
+    const v = visible();
+    if (v === "mis") return () => participante.cargarMisReportes(true);
+    if (v === "ciudad" && transparencia) return () => transparencia.actualizar();
+    return null;
+  }, () => guardarJson("mcs.sabe-actualizar", true));
+  // En medio de un reporte solo se vuelve al paso anterior: avanzar y enviar se hacen con el botón, a propósito
+  deslizarALosLados(document.body, {          // toda la pantalla: también el espacio vacío debajo de una lista corta
+    lienzo: () => (enMedioDeUnReporte() ? $("paso-" + estado.pasoActual) : $("vista-" + visible())),
+    puede: (hacia) => (enMedioDeUnReporte() ? hacia === "derecha" : Boolean(vecina(hacia))),
+    hacer: (hacia) => { if (enMedioDeUnReporte()) $("atras-" + estado.pasoActual).click(); else irA(vecina(hacia)); },
+  });
+  const c = window.Capacitor;
+  if (c && c.isNativePlatform && c.isNativePlatform() && c.getPlatform() === "ios") volverDesdeElBorde(() => history.back());
+}
+
+// Quien toca dos veces seguidas «Continuar» no se salta el paso siguiente: al cambiar de pantalla, los toques se
+// ignoran un instante.
+let cambioDePantalla = 0;
+const pantallaNueva = () => { cambioDePantalla = performance.now(); };
+document.addEventListener("click", (e) => {
+  if (e.isTrusted && performance.now() - cambioDePantalla < 380 && e.target.closest(".acciones, .exito, .bienvenida")) { e.preventDefault(); e.stopPropagation(); }
+}, true);
+
 async function iniciar() {
   identidadLista = restaurarIdentidad();   // en paralelo: la pantalla no espera a la red
   participante = iniciarParticipante({
     config: () => estado.config, codigo: codigoDeParticipante, token: tokenDeParticipante, pendientes: () => leerPendientes().length, irA,
+    conGestos, usarGestos: (si) => { guardarJson("mcs.gestos", si); marcarGestos(); },
     restaurar: (codigo, token) => { guardarJson("mcs.participante", codigo); guardarJson("mcs.token", token); },
     olvidarCodigo: () => {
       try { for (const k of ["mcs.participante", "mcs.token", "mcs.consentimiento"]) localStorage.removeItem(k); } catch (e) { /* sin permiso */ }
@@ -879,6 +926,7 @@ async function iniciar() {
   if (guardada) estado.config = { ...CONFIG_POR_DEFECTO, ...guardada };    // una copia vieja puede no traer todo
   iniciarNavegacion({ vista: "reportar", paso: 1 }, aplicarPantalla);
   botonAtrasDeAndroid();
+  prepararGestos();
   pintarAvisoDelMunicipio();
   addEventListener("servidor-despertando", () => aviso("Conectando con el servidor. La primera vez del día puede tardar hasta un minuto.", "info"));
   pestanaCiudad();

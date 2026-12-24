@@ -1,8 +1,9 @@
 """Que puede hacer cada rol. Cada ruta del equipo pide un permiso, no un rol: asi cambiar lo que hace un rol es tocar solo esta tabla.
 
-  visualizador  -> analiza: tablero, mapa, calidad, participacion y exportaciones; ademas ajusta los umbrales y pesos de la
-                   calidad (6.6) si el administrador lo permite (6.7). No cambia ningun reporte a mano.
-  operador      -> municipio: bandeja de incidencias recientes, cambia su estado, decide la calidad y quita fotos con caras o placas
+  visualizador  -> los datos: resumen, mapa, calidad, participacion y exportaciones. Revisa a mano los datos dudosos (6.8) y
+                   ajusta los umbrales, si el administrador lo permite. No cambia el estado de atencion de ningun problema.
+  operador      -> los problemas: bandeja, mapa e informe; cambia su estado y prioridad y quita fotos con caras o placas. No ve
+                   puntajes ni umbrales: al atender un problema confirma que es real, y con eso basta (6.8).
   administrador -> plataforma: cuentas, zonas, participantes, sistema, seguridad, auditoria, datos antiguos y respaldos.
                    A proposito NO ve el tablero ni el mapa de datos (separacion de funciones).
   participante  -> la app: no tiene cuenta; se identifica con la llave secreta de su celular (ver rutas_publicas.py)
@@ -17,14 +18,16 @@ from backend.config import CONFIG
 from backend.seguridad import ip_del_cliente, limite_fallos
 
 PERMISOS = {
-    "visualizador": {"ver_datos", "ver_fotos", "exportar", "ajustar_calidad"},
+    "visualizador": {"ver_datos", "ver_fotos", "exportar", "ajustar_calidad", "decidir_calidad"},
     "operador": {"ver_incidencias", "gestionar_incidencias", "decidir_calidad", "ver_fotos", "moderar_fotos"},
     "administrador": {"gestionar_usuarios", "gestionar_zonas", "gestionar_participantes", "gestionar_sistema", "ver_auditoria",
                       "importar", "recalcular_calidad", "gestionar_retencion", "respaldo"},
 }
-# permisos que el administrador puede quitar desde Sistema -> Ajustes. Solo se quitan: desde un ajuste nadie gana permisos.
+# permisos que el administrador enciende o apaga desde Sistema -> Ajustes. La tabla de arriba es el maximo: desde un ajuste
+# nadie gana un permiso que no este ahi. El del operador sobre la calidad viene apagado.
 APAGABLES = {("visualizador", "ajustar_calidad"): "visualizador_ajusta_calidad", ("visualizador", "exportar"): "visualizador_exporta",
-             ("visualizador", "ver_fotos"): "visualizador_ve_fotos", ("operador", "decidir_calidad"): "operador_decide_calidad"}
+             ("visualizador", "ver_fotos"): "visualizador_ve_fotos", ("visualizador", "decidir_calidad"): "visualizador_decide_calidad",
+             ("operador", "decidir_calidad"): "operador_decide_calidad"}
 METODOS_SEGUROS = ("GET", "HEAD", "OPTIONS")
 
 

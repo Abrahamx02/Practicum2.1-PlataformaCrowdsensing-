@@ -3,7 +3,7 @@
   "info": {
     "title": "Urbánica · API",
     "description": "\nAPI de **Urbánica**, la plataforma de reportes urbanos de Loja (Mobile Crowdsensing).\n\n- **Participante** (app): sin cuenta; se identifica con la llave secreta de su celular (`token_participante` / `X-Token-Participante`).\n- **Equipo**: cuenta con usuario y contraseña (`POST /api/v1/auth/ingresar`). La sesión viaja en una cookie HttpOnly;\n  los cambios piden además la cabecera `X-MCS: 1`. Roles: **visualizador**, **operador** (municipio) y **administrador**.\n",
-    "version": "6.7.0"
+    "version": "6.8.0"
   },
   "paths": {
     "/api/v1/salud": {
@@ -2631,7 +2631,7 @@
           "Visualizador"
         ],
         "summary": "Cambiar Reglas De Calidad",
-        "description": "Guarda los umbrales y los pesos (los pesos se reparten para que sumen 100 %) y vuelve a evaluar todos los reportes.\nLas decisiones tomadas a mano por el operador se respetan. Queda en la auditoria con el valor anterior y el nuevo.",
+        "description": "Guarda los umbrales y los pesos (los pesos se reparten para que sumen 100 %) y vuelve a evaluar todos los reportes.\nLas decisiones tomadas a mano se respetan. Queda en la auditoria con el valor anterior y el nuevo.",
         "operationId": "cambiar_reglas_de_calidad_api_v1_calidad_reglas_put",
         "parameters": [
           {
@@ -5064,10 +5064,11 @@
     "/api/v1/reportes/{reporte_id}/decision": {
       "put": {
         "tags": [
-          "Operador municipal"
+          "Operador municipal",
+          "Visualizador"
         ],
         "summary": "Decidir",
-        "description": "El operador acepta, descarta o deja \"por revisar\" un reporte; \"auto\" devuelve el calculo automatico.",
+        "description": "El equipo de datos acepta, descarta o deja \"por revisar\" un reporte; \"auto\" devuelve el calculo automatico. El operador\nsolo puede si el administrador lo enciende en Ajustes.",
         "operationId": "decidir_api_v1_reportes__reporte_id__decision_put",
         "parameters": [
           {
@@ -5153,7 +5154,7 @@
           "Visualizador y operador"
         ],
         "summary": "Ruta Al Reporte",
-        "description": "La ruta por calles desde donde esta la persona hasta el reporte, para dibujarla en el mapa del panel. No guarda la\nubicacion de nadie. Si el servicio de rutas no responde, devuelve la linea recta (tipo \"recta\").",
+        "description": "La ruta por calles desde donde esta la persona hasta el reporte, para dibujarla en el mapa del panel. No guarda la\nubicacion de nadie. Siempre hay respuesta para un reporte que existe: si el servicio de rutas no responde, o si la persona\nesta lejos de Loja (\"lejos\": true; no se consulta el servicio, para no servir de proxy), devuelve la linea recta.",
         "operationId": "ruta_al_reporte_api_v1_reportes__reporte_id__ruta_post",
         "parameters": [
           {

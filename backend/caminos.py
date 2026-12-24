@@ -15,10 +15,10 @@ import time
 import urllib.request
 
 from backend import calidad
-from backend.config import RUTAS_ACTIVAS, RUTAS_URL_AUTO, RUTAS_URL_PIE
+from backend.config import CONFIG, RUTAS_ACTIVAS, RUTAS_URL_AUTO, RUTAS_URL_PIE
 
 log = logging.getLogger("urbanica.caminos")
-AGENTE = "Urbanica/6.7 (plataforma de reportes urbanos de Loja; +https://github.com/Abrahamx02/Practicum2.1-PlataformaCrowdsensing-)"
+AGENTE = "Urbanica/" + CONFIG["version_api"] + " (plataforma de reportes urbanos de Loja; +https://github.com/Abrahamx02/Practicum2.1-PlataformaCrowdsensing-)"
 URLS = {"auto": RUTAS_URL_AUTO, "pie": RUTAS_URL_PIE}
 CREDITO = "Ruta: OSRM, FOSSGIS · © OpenStreetMap"
 ESPERA_S = 8

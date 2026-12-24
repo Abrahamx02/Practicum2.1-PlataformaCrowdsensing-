@@ -181,18 +181,28 @@ def test_si_el_servicio_falla_queda_la_linea_recta(anonimo, operador, servicio):
         assert r.status_code == 200 and r.json()["tipo"] == "recta" and len(r.json()["puntos"]) == 2 and r.json()["distancia_m"] > 400
 
 
-def test_la_ruta_pide_sesion_y_no_sale_de_loja(anonimo, admin, operador, servicio):
+def test_la_ruta_pide_sesion_y_desde_lejos_no_da_error(anonimo, admin, operador, servicio):
     pedidos, _ = servicio
     ruta = "/api/v1/reportes/" + str(enviar(anonimo)) + "/ruta"
     assert anonimo.post(ruta, json=AQUI).status_code == 401
     assert admin.post(ruta, json=AQUI).status_code == 403
-    assert operador.post(ruta, json={"lat": 40.4, "lon": -3.7}).status_code == 422       # no sirve de proxy para otras ciudades
+    # desde otra ciudad hay respuesta (la linea recta), pero no se consulta el servicio: no sirve de proxy para todo el mundo
+    lejos = operador.post(ruta, json={"lat": -0.18, "lon": -78.47})
+    assert lejos.status_code == 200 and lejos.json()["tipo"] == "recta" and lejos.json()["lejos"] is True and lejos.json()["distancia_m"] > 400_000
     assert operador.post(ruta, json={**AQUI, "modo": "avion"}).status_code == 422
     assert operador.post("/api/v1/reportes/2147483000/ruta", json=AQUI).status_code == 404
     assert pedidos == []
-    for _ in range(16):
+    for _ in range(41):
         ultimo = operador.post(ruta, json=AQUI)
     assert ultimo.status_code == 429
+
+
+def test_a_todo_reporte_que_existe_se_puede_llegar(anonimo, operador, servicio):
+    """También a los que están fuera de las parroquias, a los repetidos y a los descartados."""
+    fuera, uno = enviar(anonimo, **FUERA), enviar(anonimo)
+    for reporte_id in (fuera, uno, enviar(anonimo), enviar(anonimo, lat=-2.5, lon=-78.0)):
+        r = operador.post("/api/v1/reportes/" + str(reporte_id) + "/ruta", json=AQUI)
+        assert r.status_code == 200 and len(r.json()["puntos"]) >= 2
 
 
 def test_el_mapa_cubre_toda_la_ciudad():

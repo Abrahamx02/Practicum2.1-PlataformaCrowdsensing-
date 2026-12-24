@@ -38,8 +38,8 @@ export async function pintarBandeja() {
   lista = crearLista({ modo: "atencion", extra: { principales: "true", sin_descartados: "true" } });   // un renglon por problema
   raiz.replaceChildren(encabezado("Bandeja", descargasDeLaBandeja()),
     colas, el("div", { class: "fila-urgente" }, urgentes, nota),
-    barraDeFiltros(["texto", "periodo", "zona", "categoria", "estado"]), lista.elemento);
-  lista.cargar();
+    barraDeFiltros(["texto", "zona", "categoria", "prioridad", "periodo"]), lista.elemento);
+  const cargando = lista.cargar();
   try {
     const r = await api("/incidencias/resumen?" + parametros({}, { atencion: false, prioridad: false, texto: false }).toString());
     for (const b of colas.children) {
@@ -50,9 +50,9 @@ export async function pintarBandeja() {
     urgentes.replaceChildren(icono("alerta"), el("span", { text: filtros.prioridad === "alta" ? "Mostrando solo prioridad alta (quitar)" :
       num(r.alta_abiertos) + (r.alta_abiertos === 1 ? " abierto con prioridad alta" : " abiertos con prioridad alta") }));
     nota.textContent = [r.ultimas_24h ? num(r.ultimas_24h) + (r.ultimas_24h === 1 ? " llegó" : " llegaron") + " en las últimas 24 horas." : "Nada nuevo en las últimas 24 horas.",
-      r.horas_hasta_resolver != null ? "Se resuelven en " + duracionLegible(r.horas_hasta_resolver) + " en promedio." : "",
-      filtros.estado ? "" : "Los datos descartados no se muestran; para verlos, elige «Descartado» en Calidad."].filter(Boolean).join(" ");
+      r.horas_hasta_resolver != null ? "Se resuelven en " + duracionLegible(r.horas_hasta_resolver) + " en promedio." : ""].filter(Boolean).join(" ");
   } catch (e) { nota.textContent = e.message; }
+  await cargando;
 }
 
 // ---------- informe de incidencias (para el municipio; se imprime o se guarda como PDF desde el navegador) ----------
@@ -69,7 +69,7 @@ export async function pintarInforme() {
     { titulo: "CSV", detalle: "La lista en texto separado por comas", accion: bajarComo("csv", "informe_incidencias.csv") },
     { titulo: "Mapa (GeoJSON)", detalle: "Los puntos, para QGIS o ArcGIS", accion: bajarComo("geojson", "informe_incidencias.geojson") },
   ]);
-  raiz.replaceChildren(encabezado("Informe de incidencias", descargar), barraDeFiltros(["periodo", "zona", "categoria", "estado", "atencion", "prioridad"]), cuerpo);
+  raiz.replaceChildren(encabezado("Informe", descargar), barraDeFiltros(["periodo", "zona", "categoria", "atencion", "prioridad"]), cuerpo);
   let r;
   try { r = await api("/incidencias/informe?" + parametros({}, { texto: false }).toString(), {}, 60000); }
   catch (e) { cuerpo.replaceChildren(el("div", { class: "alerta error" }, el("p", { text: e.message }))); return; }
@@ -99,4 +99,3 @@ export async function pintarInforme() {
     el("p", { class: "sub-titulo", text: "Reportes enviados por ciudadanos desde Urbánica. No incluyen datos personales de quien reporta." }));
 }
 
-export function recargarBandeja() { if (lista) lista.cargar(); }

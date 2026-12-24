@@ -1,8 +1,8 @@
 # Urbánica
 
-Plataforma de reportes ciudadanos para la ciudad de Loja. Versión 6.7.0 (beta).
+Plataforma de reportes ciudadanos para la ciudad de Loja. Versión 6.8.0 (beta).
 
-![Pruebas](https://github.com/Abrahamx02/Practicum2.1-PlataformaCrowdsensing-/actions/workflows/ci.yml/badge.svg) ![Versión](https://img.shields.io/badge/versi%C3%B3n-6.7.0--beta-1a2229) ![Python](https://img.shields.io/badge/python-3.12-1a2229)
+![Pruebas](https://github.com/Abrahamx02/Practicum2.1-PlataformaCrowdsensing-/actions/workflows/ci.yml/badge.svg) ![Versión](https://img.shields.io/badge/versi%C3%B3n-6.8.0--beta-1a2229) ![Python](https://img.shields.io/badge/python-3.12-1a2229)
 
 Una persona ve un bache, un foco apagado o basura acumulada y lo reporta desde el celular en menos de un minuto. El reporte
 llega con la ubicación GPS, la calle aproximada y, si la persona quiere, fotos y una referencia («frente a la escuela»).
@@ -42,8 +42,8 @@ Detalle, contraseñas, datos de prueba y problemas comunes: [docs/guias/INSTALAR
 | Rol | Entra con | Hace |
 |---|---|---|
 | Ciudadano | Nada: un código al azar y una llave guardados en su celular | Reporta (tipo, ubicación, referencia, hasta 5 fotos), ve lo que envió y cómo avanza, borra sus datos cuando quiere |
-| Visualizador de datos | Usuario y contraseña | Resumen, mapa, reportes, calidad y descargas. Solo lectura |
-| Operador municipal | Usuario y contraseña | Bandeja por estado (por atender, en atención, resueltos), dirección de cada problema, seguimiento con historial, informe en PDF o Excel y quita fotos con caras o placas |
+| Visualizador de datos | Usuario y contraseña | Resumen con gráficos, mapa, reportes, descargas y calidad: decide qué reportes dudosos se aceptan. No cambia la atención de un problema |
+| Operador municipal | Usuario y contraseña | Bandeja por estado (por atender, en atención, resueltos), dirección de cada problema y cómo llegar, seguimiento con historial, informe en PDF o Excel y quita fotos con caras o placas |
 | Administrador | Usuario y contraseña | Cuentas, zonas, participantes, datos y sistema. No ve los datos de los reportes |
 
 ## Cómo está organizado

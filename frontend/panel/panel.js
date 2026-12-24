@@ -27,22 +27,23 @@ function vistas() { return VISTAS[estado.perfil.rol] || []; }
 // ---------- vistas que se crean una vez ----------
 function pintarMapa() {
   const raiz = $("vista-mapa");
-  if (!mapa) {
-    mapa = crearMapa({ modo: estado.perfil.rol === "operador" ? "atencion" : "calidad", alAbrir: abrirHoja });
-  }
-  const filtros = estado.perfil.rol === "operador" ? ["periodo", "zona", "hora", "categoria", "estado", "atencion", "prioridad"] : ["periodo", "zona", "hora", "categoria", "estado"];
-  raiz.replaceChildren(encabezado("Mapa"), barraDeFiltros(filtros), mapa.elemento);
+  if (!mapa) mapa = crearMapa({ modo: estado.perfil.rol === "operador" ? "atencion" : "calidad" });
+  const filtros = estado.perfil.rol === "operador" ? ["texto", "zona", "categoria", "atencion", "prioridad", "periodo"] : ["texto", "zona", "categoria", "estado", "periodo", "hora"];
+  // si el mapa ya estaba puesto (cambió un filtro) no se saca de la página: así no parpadea ni pierde el lugar
+  const barra = barraDeFiltros(filtros);
+  if (mapa.elemento.parentElement === raiz) raiz.querySelector(".filtros").replaceWith(barra);
+  else raiz.replaceChildren(encabezado("Mapa"), barra, mapa.elemento);
   requestAnimationFrame(() => mapa.mostrar());
 }
 
 function pintarReportes() {
   listaVisual = crearLista({ modo: "calidad" });
-  $("vista-reportes").replaceChildren(encabezado("Reportes"), barraDeFiltros(["texto", "periodo", "zona", "hora", "categoria", "estado", "atencion"]), listaVisual.elemento);
-  listaVisual.cargar();
+  $("vista-reportes").replaceChildren(encabezado("Reportes"), barraDeFiltros(["texto", "zona", "categoria", "estado", "atencion", "periodo", "hora"]), listaVisual.elemento);
+  return listaVisual.cargar();
 }
 
 // "Ver en el mapa" desde cualquier detalle, aunque el mapa todavia no se haya abierto (irA lo crea)
-ganchos.irAlMapa = (lat, lon) => { irA("mapa"); if (mapa) mapa.centrarEn(lat, lon); };
+ganchos.irAlMapa = (lat, lon, id) => { irA("mapa"); if (mapa) mapa.centrarEn(lat, lon, id); };
 
 // desde el detalle de un reporte: "otros reportes en esta calle" o "todo El Sagrario" abre la lista ya filtrada
 ganchos.filtrar = (cambios) => {
@@ -62,9 +63,9 @@ export function irA(vista, nueva = true) {
   document.querySelectorAll("#contenido-panel > .vista").forEach((v) => { v.hidden = v.id !== "vista-" + vista; });
   document.querySelectorAll("#nav button[data-vista]").forEach((b) => (b.dataset.vista === vista ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
   if (mapa && vista !== "mapa") mapa.ocultar();
-  PINTAR[vista]();
-  if (nueva) anotar({ vista });                 // la flecha «atrás» del navegador vuelve a la pestaña anterior
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  const lista = PINTAR[vista]();
+  if (nueva) { anotar({ vista }); window.scrollTo(0, 0); }                 // la flecha «atrás» del navegador vuelve a la pestaña anterior
+  return lista;
 }
 
 // al cambiar un filtro se vuelve a pintar la pestaña actual (el mapa solo pide los puntos de nuevo)
@@ -87,27 +88,50 @@ function dibujarBarra() {
     icono("llave"), el("span", { text: quienEs(perfil) }), el("small", { text: NOMBRE_ROL[perfil.rol] }));
   const tema = botonTema();
   tema.classList.add("solo-ancho");
+  // siempre a la vista, también en el celular: es lo que más se toca al vigilar la bandeja
+  const actualizador = el("button", { type: "button", class: "boton-barra boton-actualizar", "aria-label": "Actualizar", title: "Volver a pedir los datos", onclick: async () => {
+    if (actualizador.classList.contains("girando")) return;
+    actualizador.classList.add("girando");
+    const bien = await actualizar();
+    actualizador.classList.remove("girando");
+    if (bien) aviso("Datos al día.");
+  } }, icono("refrescar"), el("span", { text: "Actualizar" }));
   $("acciones").replaceChildren(cuenta, tema,
-    el("button", { type: "button", class: "boton-barra solo-ancho", title: "Volver a pedir los datos", onclick: actualizar }, icono("refrescar"), el("span", { text: "Actualizar" })),
+    actualizador,
     el("button", { type: "button", class: "boton-barra solo-ancho", title: "Cerrar sesión", onclick: cerrarSesion }, icono("salir"), el("span", { text: "Salir" })),
     // en el celular no caben cuatro botones con texto: van en un menú, cada uno con su nombre
-    el("button", { type: "button", class: "boton-barra solo-celular", "aria-haspopup": "dialog", onclick: abrirMenu }, icono("lista"), el("span", { text: "Menú" })));
+    el("button", { type: "button", class: "boton-barra solo-celular", "aria-haspopup": "dialog", onclick: abrirMenu }, icono("menu"), el("span", { text: "Menú" })));
   $("acciones").hidden = false;
 }
 
 // vuelve a pedir los datos y también los permisos y ajustes (el administrador pudo cambiarlos mientras tanto)
 async function actualizar() {
-  try { const perfil = await api("/auth/yo"); if (!estado.perfil) return; estado.perfil = perfil; await cargarBase(); irA(actual, false); }
-  catch (e) { if (estado.perfil) aviso(e.message, "error"); }
+  try {
+    const perfil = await api("/auth/yo");
+    if (!estado.perfil) return false;
+    estado.perfil = perfil;
+    await cargarBase();
+    await irA(actual, false);
+    pedidoEn = Date.now();
+    return true;
+  } catch (e) { if (estado.perfil) aviso(e.message, "error"); return false; }
 }
+// Al volver al panel después de un rato (se atendió una llamada, se cambió de app) los datos se ponen al día solos; no si hay
+// una ventana abierta o alguien está escribiendo. No se pide cada cierto tiempo: la sesión tiene que poder vencer sola.
+const RATO_MS = 3 * 60 * 1000;
+let pedidoEn = Date.now();
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden || !estado.perfil || $("app").hidden || Date.now() - pedidoEn < RATO_MS) return;
+  if (document.querySelector("dialog[open]") || document.activeElement.matches("input, textarea, select")) return;
+  if (["bandeja", "tablero", "mapa", "reportes"].includes(actual)) actualizar();
+});
 
 function abrirMenu() {
   const menu = $("dialogo"), perfil = estado.perfil;
   const opcion = (dibujo, texto, accion) => el("button", { type: "button", class: "opcion-menu", onclick: () => { menu.close(); accion(); } }, icono(dibujo), texto);
   menu.replaceChildren(el("div", { class: "dialogo-caja menu-cuenta" }, el("h2", { text: quienEs(perfil) }), el("p", { class: "paso-ayuda", text: NOMBRE_ROL[perfil.rol] }),
-    opcion("refrescar", "Actualizar los datos", actualizar),
-    opcion("llave", "Cambiar mi contraseña", abrirMiCuenta),
     el("div", { class: "menu-tema" }, el("span", { text: "Apariencia" }), selectorTema()),
+    opcion("llave", "Cambiar mi contraseña", abrirMiCuenta),
     opcion("salir", "Cerrar sesión", cerrarSesion)));
   menu.showModal();
 }

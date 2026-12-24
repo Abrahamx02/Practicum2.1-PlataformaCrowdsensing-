@@ -19,7 +19,7 @@ de las dos), porque pedirlas siempre baja la participación y la mayoría de pro
 y las fotos en la tabla `fotos` (`reporte_id`, `orden` 1 a 5).
 
 **Campos que calcula el control de calidad:** `puntaje_calidad` (0 a 100), `estado_calidad` (aceptar, revisar, descartar),
-`motivo_calidad`, `dimensiones_calidad` (seis valores de 0 a 1) y `revisado` (decisión manual del operador).
+`motivo_calidad`, `dimensiones_calidad` (seis valores de 0 a 1) y `revisado` (lo decidió una persona del equipo).
 
 **Reportes del mismo problema:** `principal_id` (vacío en el reporte principal; en los demás, el id del principal) y, al exportar,
 `confirmaciones` (personas distintas que confirmaron el problema). Un reporte se suma a un problema si es del mismo tipo, está a

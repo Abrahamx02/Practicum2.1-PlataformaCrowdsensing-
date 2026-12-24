@@ -4,6 +4,8 @@ import { ventanaAbierta, ventanaCerrada } from "./navegacion.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 export const $ = (id) => document.getElementById(id);
+// La app instalada agrega aquí su gesto para cerrar las ventanas de abajo; en el navegador queda vacío (se cierran con la X)
+export const alAbrirHoja = { hacer: null };
 
 // Al saltar a una parte de la pagina (un enlace #algo o scrollIntoView), la cabecera fija no debe taparla. El CSS reserva
 // su espacio con scroll-padding-top; aqui se mide la altura real (cambia con la zona segura del celular, la letra o el
@@ -14,7 +16,17 @@ if (typeof document !== "undefined" && typeof ResizeObserver !== "undefined") {
     if (barra) document.documentElement.style.setProperty("--alto-barra", Math.ceil(barra.getBoundingClientRect().height) + "px");
     return barra;
   };
-  const empezar = () => { const barra = medir(); if (barra) new ResizeObserver(medir).observe(barra); };
+  // y la barra de abajo: con letra grande o en un celular angosto sus nombres pasan a dos renglones y crece
+  const medirPestanas = () => {
+    const p = document.querySelector("nav.pestanas"), alto = p && getComputedStyle(p).position === "fixed" ? Math.floor(p.getBoundingClientRect().height) : 0;   // hacia abajo: que no quede una rendija
+    if (alto) document.documentElement.style.setProperty("--alto-pestanas", alto + "px");
+    else if (p && p.offsetParent !== null) document.documentElement.style.removeProperty("--alto-pestanas");       // arriba, en el computador: no tapa nada
+  };
+  const empezar = () => {
+    const barra = medir(), pestanas = document.querySelector("nav.pestanas");
+    if (barra) new ResizeObserver(medir).observe(barra);
+    if (pestanas) { new ResizeObserver(medirPestanas).observe(pestanas); window.addEventListener("resize", medirPestanas); }
+  };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", empezar, { once: true });
   else empezar();
 }
@@ -50,9 +62,11 @@ export function aviso(texto, tipo = "ok") {
   if (!caja) { caja = el("div", { class: "avisos", id: "avisos", "aria-live": "polite" }); document.body.append(caja); }
   const nota = el("div", { class: "aviso aviso-" + tipo, role: "status" }, icono(tipo === "error" ? "alerta" : tipo === "info" ? "reloj" : "check"), el("span", { text: texto }));
   caja.append(nota);
+  // por encima de todo, también de una ventana abierta: si algo falla ahí dentro, el mensaje tiene que verse
+  if (caja.showPopover) { caja.popover = "manual"; if (caja.matches(":popover-open")) caja.hidePopover(); caja.showPopover(); }
   if (tipo === "ok" && navigator.vibrate) navigator.vibrate(10);
   setTimeout(() => nota.classList.add("saliendo"), 3800);
-  setTimeout(() => nota.remove(), 4300);
+  setTimeout(() => { nota.remove(); if (!caja.childElementCount && caja.hidePopover && caja.matches(":popover-open")) caja.hidePopover(); }, 4300);
 }
 
 // pregunta de confirmacion con el mismo estilo del sistema; devuelve true o false.
@@ -104,6 +118,7 @@ if (typeof HTMLDialogElement !== "undefined" && !HTMLDialogElement.prototype.__u
       }
     }
     if (!this.__historial) { this.__historial = true; this.addEventListener("close", () => { if (!this.open) ventanaCerrada(this); }); }    // cierre con Esc (si ya se reabrió, no)
+    if (alAbrirHoja.hacer && this.classList.contains("hoja")) alAbrirHoja.hacer(this);
     abrir.call(this);
     ventanaAbierta(this);             // la flecha «atrás» la cierra
   };
@@ -147,6 +162,15 @@ export function botonTema() {
 }
 
 // selector de tres opciones (para la pantalla de Ayuda)
+// Letra normal o grande (tema.js la aplica antes de pintar). Todo está medido en rem: crece el texto y crecen los botones.
+export function selectorLetra() {
+  const caja = el("div", { class: "segmentos", role: "group", "aria-label": "Tamaño de la letra" });
+  const pintar = () => caja.replaceChildren(...[["normal", "Normal"], ["grande", "Grande"]].map(([clave, texto]) =>
+    el("button", { type: "button", "aria-pressed": String(window.MCS_TEMA.letra() === clave), text: texto, onclick: () => { window.MCS_TEMA.fijarLetra(clave); pintar(); } })));
+  pintar();
+  return caja;
+}
+
 export function selectorTema() {
   const opciones = [["auto", "Automático"], ["claro", "Claro"], ["oscuro", "Oscuro"]];
   const caja = el("div", { class: "segmentos", role: "group", "aria-label": "Apariencia" });

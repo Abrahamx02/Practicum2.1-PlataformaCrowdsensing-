@@ -1,40 +1,45 @@
-// Accesibilidad en el celular: que los botones nunca queden escondidos.
-//  - Cuando se abre el teclado, la barra de pestanas se oculta y la barra de acciones de cada paso sube justo encima del teclado
-//    (en iPhone el teclado no achica la pagina: se mide con visualViewport y se corre la barra esa distancia).
+// Que los botones nunca queden escondidos al escribir en el celular.
+//  - Cuando el teclado se abre de verdad, la barra de pestañas se oculta y la barra de acciones de cada paso sube justo encima
+//    (en iPhone el teclado no achica la página: se mide con visualViewport y se corre la barra esa distancia).
 //  - El campo donde se escribe se centra en pantalla.
-//  (Antes un boton flotante "Ver más" avisaba que la pagina seguia; se quito porque tapaba mapas y botones en pantallas
-//  chicas. La barra de acciones fija con su sombra ya indica que hay mas abajo.)
+// Que un campo tenga el foco no significa que haya teclado: una lista desplegable, una fecha o un deslizador conservan el foco
+// después de elegir, y el teclado también se puede cerrar con «atrás» sin salir del campo. Por eso se mira la altura libre.
 
-const CAMPOS = "input:not([type=checkbox]):not([type=radio]):not([type=file]), textarea, select";
+const DE_ESCRIBIR = "textarea, input:not([type]), input[type=text], input[type=search], input[type=password], input[type=number], input[type=email], input[type=tel]";
+const MINIMO_PX = 120;              // la barra de direcciones del navegador se esconde y achica menos que esto; un teclado, mucho más
+
+// ¿está abierto el teclado? alturaLibre: la mayor altura vista con este ancho (sin teclado)
+export const tecladoAbierto = (escribiendo, alturaLibre, altura) => escribiendo && alturaLibre - altura > MINIMO_PX;
 
 export function iniciarTeclado() {
-  const raiz = document.documentElement;
-  const vv = window.visualViewport;
-  let escribiendo = false;
+  const raiz = document.documentElement, vv = window.visualViewport;
+  const tactil = () => !window.matchMedia || window.matchMedia("(pointer: coarse)").matches;
+  const altura = () => Math.round(vv ? vv.height * vv.scale : window.innerHeight);      // × escala: acercar la página con los dedos no es un teclado
+  let ancho = window.innerWidth, libre = altura(), escribiendo = false;
 
   function medir() {
-    const oculto = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
-    raiz.style.setProperty("--teclado", oculto + "px");
-    document.body.classList.toggle("teclado-abierto", escribiendo || oculto > 120);
+    if (window.innerWidth !== ancho) { ancho = window.innerWidth; libre = altura(); }   // giró el celular
+    libre = Math.max(libre, altura());
+    const abierto = tecladoAbierto(escribiendo, libre, altura());
+    const tapado = vv && abierto ? Math.max(0, Math.round(window.innerHeight - vv.height * vv.scale - vv.offsetTop)) : 0;
+    raiz.style.setProperty("--teclado", tapado + "px");
+    document.body.classList.toggle("teclado-abierto", abierto);
   }
 
   document.addEventListener("focusin", (e) => {
-    if (!e.target.matches || !e.target.matches(CAMPOS)) return;
-    // solo en pantallas tactiles: con mouse y teclado fisico no hay teclado en pantalla que tape nada
-    escribiendo = !window.matchMedia || window.matchMedia("(pointer: coarse)").matches;
+    escribiendo = Boolean(e.target.matches && e.target.matches(DE_ESCRIBIR)) && tactil();
     medir();
+    if (!escribiendo) return;
     // espera a que el teclado termine de abrir y centra el campo
-    setTimeout(() => { if (document.activeElement === e.target) e.target.scrollIntoView({ block: "center", behavior: "smooth" }); }, 320);
+    setTimeout(() => { medir(); if (document.activeElement === e.target) e.target.scrollIntoView({ block: "center", behavior: "smooth" }); }, 320);
   });
-  document.addEventListener("focusout", () => {
-    escribiendo = false;
-    setTimeout(medir, 120);
+  document.addEventListener("focusout", () => { escribiendo = false; setTimeout(medir, 60); });
+  // después de elegir en una lista o una fecha, el campo suelta el foco: nada queda «abierto» esperando un toque en otro lado
+  document.addEventListener("change", (e) => {
+    if (tactil() && e.target.matches && e.target.matches("select, input[type=date]")) setTimeout(() => e.target.blur(), 0);
   });
-  if (vv) {
-    vv.addEventListener("resize", medir);
-    vv.addEventListener("scroll", medir);
-  }
-
+  if (vv) { vv.addEventListener("resize", medir); vv.addEventListener("scroll", medir); }
+  window.addEventListener("resize", medir);
   medir();
-  return {};
+  return { medir };
 }

@@ -152,13 +152,14 @@ Meta: **96 horas por estudiante**, repartidas como dice la tabla anterior. Si un
 | Jue 17 dic | Exposición del segundo avance y demostración en vivo sobre la 6.1.0-beta. Las tutoras indicaron que el piloto sirve para probar el sistema completo y que sus resultados se reflejan en los informes. Observaciones anotadas: ubicar cada reporte por calle o referencia, pensar la app para el ciudadano y el servidor público (no para técnicos), un solo botón de descarga con varios formatos, el mapa del operador sin color y el botón de foto que no respondía en un Android. | Notas de la exposición | Equipo |
 | Jue 17 dic | Versión 6.6.0-beta, orientada al uso municipal: dirección y referencia de cada reporte, bandeja por colas de trabajo, detalle ordenado para salir a atender, descargas en Excel, CSV, GeoJSON y PDF desde un solo botón, mapa con color y tipo visible, arreglo de la cámara en Android y textos de privacidad para el Municipio. | CHANGELOG 6.6.0 · migración 016 · docs/guias/DIRECCIONES.md | Equipo |
 | Jue 17 dic | Versión 6.6.1-beta: los umbrales y pesos de la calidad se ajustan desde Calidad (visualizador), con vista previa sobre los reportes recientes y recálculo al guardar; antes era un simulador al final de la página que no guardaba nada. | CHANGELOG 6.6.1 · backend/tests/test_reglas_calidad.py | Equipo |
-### Semana 9 · 21 – 27 dic 2026 · Revisión del piloto y pruebas de la 6.7
+### Semana 9 · 21 – 27 dic 2026 · Revisión del piloto y versiones 6.7 y 6.8
 
 | Fecha | Qué se hizo | Evidencia | Quién |
 |------|------------------------|------------|-----|
 | Mar 22 dic | Prueba completa de la 6.6.1 con las tres cuentas y como participante (celular, computador y modo oscuro). Se anotaron 26 observaciones con su prioridad, y los límites, superficies y barrios de las seis parroquias urbanas. | Documento de observaciones del equipo | Equipo |
 | Mar 22 dic | Versión 6.7.0-beta: se corrigen esas observaciones. El área atendida pasa a ser las parroquias, la ruta hasta un reporte se ve dentro del panel, la flecha «atrás» funciona en toda la plataforma, vuelven las tarjetas para elegir el problema y el administrador tiene más ajustes, con límites que no dejan romper nada. | CHANGELOG 6.7.0 · migración 017 · docs/guias/COMO_LLEGAR.md | Equipo |
-| Planificado | Revisión de fotos y de reportes por revisar del piloto; resultados de la encuesta de experiencia; pruebas de la 6.7 en celulares Android e iPhone; completar las direcciones de los reportes del piloto. | Panel · Calidad, Bandeja y Datos | Equipo |
+| Jue 24 dic | Versión 6.8.0-beta, con las notas del equipo sobre la 6.7: mapa que se maneja con uno o dos dedos y se lee de noche, «Cómo llegar» con guía en el camino, el operador deja de ver puntajes y la revisión de datos pasa al visualizador, gráficos nuevos en Resumen, gestos sencillos en la app instalada y panel cómodo en el celular. | CHANGELOG 6.8.0 · docs/guias/COMO_LLEGAR.md · docs/guias/APPS_MOVILES.md | Equipo |
+| Planificado | Revisión de fotos y de reportes por revisar del piloto; resultados de la encuesta de experiencia; pruebas de la 6.8 en celulares Android e iPhone; completar las direcciones de los reportes del piloto. | Panel · Calidad, Bandeja y Datos | Equipo |
 ### Semana 10 · 28 dic 2026 – 7 ene 2027 · Análisis, informe y entrega final
 
 | Fecha | Qué se hizo | Evidencia | Quién |
@@ -170,16 +171,16 @@ Meta: **96 horas por estudiante**, repartidas como dice la tabla anterior. Si un
 | Fecha | Temas | Acuerdos | Asistentes |
 |---|---|---|---|
 | Semanal (30 a 45 min) | Avance del proyecto y revisión de entregables | Ver el detalle de cada semana | Equipo y tutora |
-## Inventario de lo construido (versión 6.7)
+## Inventario de lo construido (versión 6.8)
 
 | Módulo | Qué incluye | Dónde está |
 |---|---|---|
 | Captura (app y apps móviles) | App instalable en tres pasos; GPS con varias lecturas y medidor; minimapa con corrección del pin; hasta 5 fotos reducidas en el celular; cola sin conexión (IndexedDB); aviso de reporte similar; consentimiento v5; referencia escrita y «Cerca de …» con la calle; Mis reportes con estado de atención, Ayuda, encuesta, retiro y código de recuperación; botones visibles con el teclado; APK e IPA con Capacitor. | frontend/js · frontend/index.html · movil/ |
-| Recepción y datos | API REST; PostgreSQL + PostGIS con 16 migraciones; dirección de cada reporte desde OpenStreetMap; validaciones; cuentas y 4 roles; zonas por parroquia urbana; incidencias con historial; importación y exportación (Excel, CSV, GeoJSON, ZIP con huellas); respaldo y archivo de datos antiguos; auditoría; límites; fotos revisadas por dentro. | backend/ · backend/migraciones |
+| Recepción y datos | API REST; PostgreSQL + PostGIS con 17 migraciones; dirección de cada reporte desde OpenStreetMap; validaciones; cuentas y 4 roles; zonas por parroquia urbana; incidencias con historial; importación y exportación (Excel, CSV, GeoJSON, ZIP con huellas); respaldo y archivo de datos antiguos; auditoría; límites; fotos revisadas por dentro. | backend/ · backend/migraciones |
 | Calidad | Seis dimensiones con pesos y umbrales en configuración; señales de confianza; reportes del mismo problema agrupados como confirmaciones; doble envío descartado; calibrador con muestra. | backend/calidad.py · frontend/panel/calidad.js |
 | Transparencia | Mapa público «Tu ciudad» sin cuenta: cifras y mapa de problemas aceptados, sin datos personales. | frontend/js/transparencia.js · /mapa/ |
 | Panel | Visualizador (Resumen, Mapa, Reportes, Calidad, Exportar), operador (Bandeja por colas de trabajo con la dirección de cada problema, Mapa, Informe con descargas en PDF, Excel, CSV y GeoJSON) y administrador (Cuentas, Zonas, Participantes, Datos, Sistema con Ajustes). | frontend/panel |
-| Pruebas | 169 pruebas de Python con PostgreSQL + PostGIS; 27 de JavaScript; prueba de volumen con 100.000 reportes; CI con pip-audit, bandit y gitleaks. | backend/tests · pruebas_frontend · .github/workflows |
+| Pruebas | 203 pruebas de Python con PostgreSQL + PostGIS; 59 de JavaScript; prueba de volumen con 100.000 reportes; CI con pip-audit, bandit y gitleaks. | backend/tests · pruebas_frontend · .github/workflows |
 | Documentación | Diseño, consentimiento v3, ficha del dataset, calidad, benchmarking, plan del piloto, manuales, informe de pruebas, arquitectura, base de datos, despliegue, apps, seguridad. | docs/entregables · docs/*.md |
 
 ## Problemas y cómo se resolvieron
@@ -215,6 +216,9 @@ Meta: **96 horas por estudiante**, repartidas como dice la tabla anterior. Si un
 | Los reportes lejos del campus se descartaban aunque estuvieran en una parroquia urbana | El área atendida son las parroquias con 300 m de tolerancia; los descartados por eso se volvieron a evaluar | 6.7.0 |
 | «Cómo llegar» sacaba al operador a otra app | Ruta con OSRM (OpenStreetMap) dibujada en el mapa del panel | 6.7.0 |
 | La flecha «atrás» del navegador sacaba a la gente de la plataforma | Cada pantalla y ventana tiene su lugar en el historial del navegador | 6.7.0 |
+| Al pedir «Cómo llegar» desde un computador o con la ubicación apagada salía un error y no se podía ir al reporte | Siempre hay una opción: tocar en el mapa el lugar de salida o seguir la línea recta | 6.8.0 |
+| De noche no se leían los nombres de las calles: el mapa oscuro de CARTO los escribe casi del color de la calle | El servidor cambia los colores del mapa claro antes de enviarlo | 6.8.0 |
+| Dos problemas en la misma esquina quedaban uno encima del otro y solo se abría el de arriba | La tarjeta del mapa pasa de uno a otro | 6.8.0 |
 | La lista de tipos de problema parecía un formulario genérico | Vuelven las tarjetas de dos columnas con color | 6.7.0 |
 | Con solo coordenadas, el personal municipal no sabía a qué calle ir | Calle y barrio desde OpenStreetMap y referencia escrita por el ciudadano | 6.6.0 |
 

@@ -40,7 +40,6 @@ services:
       # el puerto solo abre en 127.0.0.1, asi que el unico "proxy" posible es el tunel de abajo: se confia en su cabecera
       CONFIAR_EN_PROXY: "1"
       CARTO_API_KEY: ${CARTO_API_KEY:-}
-      STADIA_API_KEY: ${STADIA_API_KEY:-}
       MAPA_RESPALDO_OSM: ${MAPA_RESPALDO_OSM:-1}
       DIRECCIONES: ${DIRECCIONES:-1}
       DIRECCIONES_CONTACTO: ${DIRECCIONES_CONTACTO:-}

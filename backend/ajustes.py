@@ -53,11 +53,12 @@ for _c in config.ORIGINAL["categorias"]:
     CATALOGO.append(_a("tipos." + _c["id"] + ".atiende", _TIPOS, _c["nombre"] + ": quién lo atiende",
                        "Área o empresa responsable; sale en el detalle y en el informe.", "texto", None, 60))
 CATALOGO += [
+    _a("equipo.visualizador_decide_calidad", _EQUIPO, "El visualizador revisa los datos dudosos", "Acepta o descarta a mano lo que quedó «Por revisar». Apagado: vale solo el cálculo automático.", "si_no"),
     _a("equipo.visualizador_ajusta_calidad", _EQUIPO, "El visualizador ajusta los umbrales de calidad",
        "Encendido: puede mover puntajes y pesos en Calidad. Apagado: solo los ve, y se cambian desde aquí.", "si_no"),
     _a("equipo.visualizador_exporta", _EQUIPO, "El visualizador descarga los datos", "Excel, CSV, GeoJSON y paquete completo (siempre con seudónimos).", "si_no"),
     _a("equipo.visualizador_ve_fotos", _EQUIPO, "El visualizador ve las fotos", "Apagado: solo las ve el operador municipal.", "si_no"),
-    _a("equipo.operador_decide_calidad", _EQUIPO, "El operador acepta o descarta datos a mano", "Apagado: vale solo el cálculo automático.", "si_no"),
+    _a("equipo.operador_decide_calidad", _EQUIPO, "El operador también revisa la calidad del dato", "Apagado (recomendado): se ocupa solo de atender los problemas y no ve puntajes.", "si_no"),
 
     _a("incidencias.dias_bandeja", _BANDEJA, "Problemas que muestra la bandeja", "Los de estos últimos días, si no se elige otro periodo.", "entero", 7, 730, "días", cero="Todos"),
     _a("incidencias.agrupar_distancia_m", _BANDEJA, "Mismo problema: distancia", "Un reporte del mismo tipo así de cerca de un problema abierto se suma como apoyo.", "entero", 5, 100, "m"),
@@ -100,7 +101,7 @@ CATALOGO += [
     _a("mapa_publico.activo", _MAPA, "Mapa público encendido", "Muestra la pestaña «Ciudad» y la página /mapa con los problemas aceptados.", "si_no"),
     _a("mapa_publico.dias", _MAPA, "Período que se ve al abrir", "", "opcion", [30, 90, 365, 0], None, "días"),
     _a("mapa_publico.redondeo_m", _MAPA, "Redondeo de las ubicaciones", "Los puntos se mueven a una cuadrícula de este tamaño para que no se sepa de qué casa salió el reporte.", "entero", 50, 500, "m"),
-    _a("mapa.estilo_claro", _MAPA, "Estilo del mapa en modo claro", "Voyager tiene color y calles legibles; Positron es gris y deja resaltar más los puntos.", "opcion", ["voyager", "positron"]),
+    _a("mapa.estilo_claro", _MAPA, "Estilo del mapa en modo claro", "Voyager tiene color (parques, ríos, avenidas); Positron es gris y deja resaltar más los puntos. De noche el mapa siempre es el mismo.", "opcion", ["voyager", "positron"]),
 
     _a("cuentas.sesion_horas", _CUENTAS, "Duración de la sesión", "Después hay que volver a entrar.", "entero", 1, 24, "horas"),
     _a("cuentas.inactividad_minutos", _CUENTAS, "Cierre por inactividad", "No puede durar más que la sesión.", "entero", 10, 480, "min"),
@@ -211,9 +212,6 @@ def _aplicar(guardados):
         if not (variable and os.getenv(variable)):
             limitador.maximo = int(config.CONFIG["limites"][clave])
     with _candado:
-        if _estado["guardados"].get("mapa.estilo_claro") != guardados.get("mapa.estilo_claro"):
-            from backend import mapa
-            mapa._cache.clear()              # los mosaicos guardados eran del otro estilo
         _estado["guardados"] = dict(guardados)
 
 

@@ -27,9 +27,12 @@ Desde la versión 6.4 el administrador mueve los umbrales de la plataforma en **
 
 ## Qué puede hacer cada rol
 
-En **Qué puede hacer cada rol** hay cuatro interruptores: si el visualizador ajusta los umbrales de calidad, si descarga datos, si ve
-las fotos, y si el operador acepta o descarta datos a mano. Apagar uno quita el permiso en el servidor al momento, no solo el botón.
-Desde aquí solo se quitan permisos que el rol ya tenía: nadie gana otros.
+En **Qué puede hacer cada rol** hay cinco interruptores. Tres son del visualizador y vienen encendidos con su trabajo: ajustar los
+umbrales de calidad, descargar datos y ver las fotos. Otros dos dicen quién decide si un reporte dudoso se acepta o se descarta: el
+visualizador (encendido) y el operador (apagado). El operador atiende problemas; no ve puntajes ni tiene que juzgar los datos.
+
+Si el operador empieza a atender un reporte que estaba en revisión, el reporte queda aceptado: alguien del Municipio ya comprobó que el
+problema existe. Apagar un interruptor quita el permiso en el servidor al momento, no solo el botón.
 
 ## Por qué no se puede romper nada desde aquí
 

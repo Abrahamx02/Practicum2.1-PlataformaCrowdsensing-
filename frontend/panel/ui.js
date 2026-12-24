@@ -70,6 +70,8 @@ export { icono as iconoPanel };
 
 export const NOMBRE_ATENCION = { nuevo: "Recibido", en_atencion: "En atención", resuelto: "Resuelto", no_procede: "No procede" };
 export const NOMBRE_PRIORIDAD = { alta: "Alta", media: "Media", baja: "Baja" };
+// la prioridad importa mientras el problema sigue abierto; en uno resuelto solo distrae
+export const corre = (r) => r.prioridad === "alta" && (r.estado_atencion === "nuevo" || r.estado_atencion === "en_atencion");
 export const NOMBRE_ROL = { visualizador: "Visualizador de datos", operador: "Operador municipal", administrador: "Administrador" };
 
 // Numero de reporte como una placa de calle: asfalto y amarillo de senal. Es la marca propia de Urbanica y se usa igual
@@ -114,26 +116,61 @@ export function duracionLegible(horas) {
   return horas < 48 ? Math.round(horas) + " h" : (horas / 24).toLocaleString("es-EC", { maximumFractionDigits: 1 }) + " días";
 }
 
-// Un solo boton "Descargar" con los formatos adentro (en vez de una fila de botones por formato).
-// opciones: [{ titulo, detalle, accion }] o "-" para separar grupos. La accion puede ser una promesa (se muestra cargando).
+// Un solo botón «Descargar» con los formatos adentro (en vez de una fila de botones por formato).
+// opciones: [{ titulo, detalle, accion }] o "-" para separar grupos. La acción puede ser una promesa (se muestra cargando).
+// En pantallas anchas se abre junto al botón; en el celular, como una hoja desde abajo: siempre entera y a la mano.
 export function menuDescarga(opciones, texto = "Descargar") {
-  const caja = el("details", { class: "menu-descarga no-imprimir" });
-  const boton = el("summary", { class: "boton boton-secundario" }, icono("descargar"), texto, icono("siguiente", "icono flecha"));
-  const lista = el("div", { class: "menu-descarga-lista", role: "menu" });
-  for (const o of opciones) {
-    if (o === "-") { lista.append(el("hr")); continue; }
-    const b = el("button", { type: "button", role: "menuitem", class: "opcion-descarga" },
-      el("strong", { text: o.titulo }), o.detalle ? el("small", { text: o.detalle }) : null);
-    b.addEventListener("click", async () => {
-      caja.open = false;
+  const boton = el("button", { type: "button", class: "boton boton-secundario boton-descarga no-imprimir", "aria-haspopup": "menu", "aria-expanded": "false" }, icono("descargar"), texto);
+  let cerrarMenu = null;
+  const lista = () => el("div", { class: "menu-descarga-lista", role: "menu", "aria-label": texto }, ...opciones.map((o) => (o === "-" ? el("hr") :
+    el("button", { type: "button", role: "menuitem", class: "opcion-descarga", onclick: async () => {
+      cerrarMenu();
       boton.classList.add("cargando");
       try { await o.accion(); } finally { boton.classList.remove("cargando"); }
-    });
-    lista.append(b);
+    } }, el("strong", { text: o.titulo }), o.detalle ? el("small", { text: o.detalle }) : null))));
+
+  function abrirHojaDeAbajo() {
+    const hoja = el("dialog", { class: "hoja", "aria-label": texto }, el("div", { class: "hoja-caja" }, el("div", { class: "hoja-asa" }), el("div", { class: "hoja-cabecera" }, el("h2", { text: texto })), lista()));
+    hoja.addEventListener("close", () => { hoja.remove(); cerrarMenu = null; boton.setAttribute("aria-expanded", "false"); }, { once: true });
+    document.body.append(hoja);
+    cerrarMenu = () => hoja.close();
+    hoja.showModal();
   }
-  caja.append(boton, lista);
-  // se cierra al tocar fuera o con Escape
-  document.addEventListener("click", (e) => { if (caja.open && !caja.contains(e.target)) caja.open = false; });
-  caja.addEventListener("keydown", (e) => { if (e.key === "Escape" && caja.open) { caja.open = false; boton.focus(); } });
-  return caja;
+  function abrirJunto() {
+    const menu = lista(), b = boton.getBoundingClientRect(), ancho = Math.min(340, window.innerWidth - 24);
+    menu.classList.add("flotante");
+    menu.style.width = ancho + "px";
+    menu.style.left = Math.max(12, Math.min(window.innerWidth - ancho - 12, b.right - ancho)) + window.scrollX + "px";       // nunca se sale de la pantalla
+    menu.style.top = b.bottom + 6 + window.scrollY + "px";
+    const fuera = (e) => { if (!menu.contains(e.target) && !boton.contains(e.target)) cerrarMenu(); };
+    const teclas = (e) => {
+      const items = [...menu.querySelectorAll("button")], i = items.indexOf(document.activeElement);
+      if (e.key === "Escape") { cerrarMenu(); boton.focus(); } else if (e.key === "ArrowDown") items[(i + 1) % items.length].focus(); else if (e.key === "ArrowUp") items[(i - 1 + items.length) % items.length].focus(); else return;
+      e.preventDefault();
+    };
+    cerrarMenu = () => { menu.remove(); document.removeEventListener("pointerdown", fuera, true); document.removeEventListener("keydown", teclas); window.removeEventListener("resize", cerrarMenu); cerrarMenu = null; boton.setAttribute("aria-expanded", "false"); };
+    document.addEventListener("pointerdown", fuera, true);
+    document.addEventListener("keydown", teclas);
+    window.addEventListener("resize", cerrarMenu);
+    document.body.append(menu);
+    menu.querySelector("button").focus({ preventScroll: true });
+  }
+  boton.addEventListener("click", () => {
+    if (cerrarMenu) { cerrarMenu(); return; }
+    boton.setAttribute("aria-expanded", "true");
+    if (window.innerWidth < 720) abrirHojaDeAbajo(); else abrirJunto();
+  });
+  return boton;
+}
+
+// Lo que el operador necesita saber de un dato dudoso, dicho para quien va a ir al lugar (sin puntajes ni nombres técnicos)
+const AVISO_AL_IR = [
+  ["baja precisión", (r) => "El GPS no fue preciso" + (r.precision_m != null ? " (±" + Math.round(r.precision_m) + " m)" : "") + ": el problema puede estar un poco más allá."],
+  ["enviado en movimiento", () => "Se envió en movimiento, quizá desde un carro o un bus: el lugar puede estar corrido."],
+  ["ubicación puesta a mano", () => "La persona corrigió el punto en el mapa: confirma el lugar con la referencia."],
+];
+export function avisoAlIr(r) {
+  const motivo = r.motivo_calidad || "", dichos = AVISO_AL_IR.filter(([m]) => motivo.includes(m)).map(([, texto]) => texto(r));
+  if (!dichos.length && r.estado_calidad === "revisar") dichos.push("Algo no cuadra del todo en este reporte: confírmalo en el lugar.");
+  return dichos.join(" ");
 }

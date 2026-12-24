@@ -41,7 +41,6 @@ services:
       REDIS_URL: redis://cache:6379/0
       CONFIAR_EN_PROXY: "1"          # solo Caddy (abajo) puede hablar con este contenedor
       CARTO_API_KEY: ${CARTO_API_KEY:-}
-      STADIA_API_KEY: ${STADIA_API_KEY:-}
       MAPA_RESPALDO_OSM: "1"
       LIMITE_BYTES_BASE: ${LIMITE_BYTES_BASE:-100000000000}
       POOL_MAX: ${POOL_MAX:-10}

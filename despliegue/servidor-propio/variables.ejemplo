@@ -11,8 +11,6 @@ ADMIN_CLAVE_INICIAL=
 # Llave gratuita del mapa de fondo (opcional): https://carto.com/basemaps
 # Mapa de fondo: llave gratis de CARTO, sin tarjeta (docs/guias/MAPA_DE_FONDO.md). Vacía: OpenStreetMap.
 CARTO_API_KEY=
-# Segundo mapa por si CARTO falla: llave gratis de Stadia Maps, sin tarjeta. Vacía: OpenStreetMap.
-STADIA_API_KEY=
 # Espacio que se reserva para la base (para los avisos del panel), en bytes
 LIMITE_BYTES_BASE=100000000000
 # Procesos del servidor (1 por cada nucleo disponible es una buena regla) y conexiones a la base por proceso

@@ -1,8 +1,9 @@
-// Visualizador · Calidad: las seis dimensiones, como se decide (con los umbrales ajustables), señales de confianza, participacion y encuesta
-import { graficoBarras } from "./graficos.js";
-import { api, enviarJson, estado, parametros } from "./datos.js";
+// Visualizador · Calidad: lo que espera una decisión, cómo están los datos y por qué, y las reglas (con los umbrales ajustables)
+import { barraPartida, barras, porcentaje, tarjetaGrafico } from "./graficos.js";
+import { api, cambiarFiltros, enviarJson, estado, parametros } from "./datos.js";
 import { barraDeFiltros } from "./filtros.js";
-import { $, NOMBRE_DIMENSION, anillo, aviso, conCarga, colorDeNota, confirmar, cuantos, el, encabezado, hace, icono, num, tarjeta } from "./ui.js";
+import { ganchos, lugarCorto, motivos as motivosDe } from "./reportes.js";
+import { $, NOMBRE_DIMENSION, aviso, conCarga, colorDeNota, confirmar, cuantos, el, encabezado, hace, icono, nombreCategoria, num, placa, tarjeta } from "./ui.js";
 
 const DIMENSIONES = {
   completitud: ["¿Trae lo necesario?", "Categoría, ubicación, fecha y algo de texto o una foto.", "Wang y Strong, 1996"],
@@ -128,7 +129,7 @@ function reglasDeCalidad(reglas, motivos) {
           oninput: (e) => { pesos[d] = Number(e.target.value); dibujar(); } }), partes[d]);
     });
     const guardar = el("button", { type: "button", class: "boton boton-primario", onclick: async () => {
-      if (!await confirmar({ titulo: "¿Aplicar estos umbrales?", texto: "Se vuelven a evaluar todos los reportes con los nuevos valores. Las decisiones tomadas a mano por el operador no cambian y el cambio queda en la auditoría.", boton: "Aplicar" })) return;
+      if (!await confirmar({ titulo: "¿Aplicar estos umbrales?", texto: "Se vuelven a evaluar todos los reportes con los nuevos valores. Las decisiones tomadas a mano no cambian y el cambio queda en la auditoría.", boton: "Aplicar" })) return;
       await conCarga(guardar, async () => {
         try {
           const r = await enviarJson("/calidad/reglas", "PUT", { minimo_aceptar: aceptar, minimo_revisar: revisar, pesos });
@@ -157,48 +158,78 @@ function reglasDeCalidad(reglas, motivos) {
   return tarjeta("Cómo se decide", caja);
 }
 
+// Los datos dudosos, uno por uno: por qué quedaron en duda y dos botones. Al decidir, el siguiente ocupa su lugar.
+function porRevisar() {
+  if (!puede("decidir_calidad")) return null;
+  const lista = el("div", { class: "lista cola-calidad" }, el("div", { class: "esqueleto" })), titulo = el("h2", { text: "Esperan tu revisión" }), todos = el("button", { type: "button", class: "boton boton-secundario boton-chico", text: "Ver todos", hidden: true, onclick: () => { cambiarFiltros({ estado: "revisar" }); ganchos.irA("reportes"); } });
+  const caja = el("section", { class: "tarjeta" }, el("div", { class: "grafico-cabeza" }, el("div", {}, titulo, el("p", { text: "El cálculo automático no está seguro de estos. Mira por qué y decide; si no, se quedan como están." }))), lista, el("div", { class: "centrado" }, todos));
+  async function cargar() {
+    let r;
+    try { r = await api("/reportes?" + parametros({ estado: "revisar", limite: 5, contar: "true" }, { texto: false, atencion: false }).toString()); }
+    catch (e) { lista.replaceChildren(el("div", { class: "alerta error" }, icono("alerta"), el("p", { text: e.message }))); return; }
+    titulo.textContent = r.total ? "Esperan tu revisión (" + num(r.total) + ")" : "Nada por revisar";
+    todos.hidden = r.total <= r.datos.length;
+    lista.replaceChildren(...(r.datos.length ? r.datos.map(fila) : [el("p", { class: "vacio", text: "Todos los reportes de este periodo ya tienen una decisión." })]));
+  }
+  function fila(r) {
+    const decidir = (decision, texto) => async (e) => {
+      const nodo = e.currentTarget.closest(".fila-revision");
+      nodo.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+      try { await enviarJson("/reportes/" + r.id + "/decision", "PUT", { decision }); aviso("Reporte #" + r.id + " " + texto + "."); await cargar(); }
+      catch (err) { nodo.querySelectorAll("button").forEach((b) => { b.disabled = false; }); aviso(err.message, "error"); }
+    };
+    const porque = motivosDe(r).join(", ");
+    return el("div", { class: "fila-revision" },
+      el("button", { type: "button", class: "fila-revision-dato", "aria-label": "Abrir el reporte " + r.id, onclick: () => ganchos.abrir(r.id) }, el("span", { class: "ico-cat c-" + r.categoria }, icono(r.categoria)),
+        el("span", { class: "fila-texto" }, el("strong", {}, nombreCategoria(estado.config, r.categoria), placa(r.id)), el("small", { text: lugarCorto(r) + ", " + hace(r.recibido_en) }), el("span", { class: "por-que-duda", text: porque ? porque[0].toUpperCase() + porque.slice(1) : "Puntaje " + Math.round(r.puntaje_calidad || 0) + " de 100" }))),
+      el("div", { class: "fila-revision-botones" }, el("button", { type: "button", class: "boton boton-secundario boton-chico", onclick: decidir("aceptar", "aceptado") }, icono("check"), "Aceptar"),
+        el("button", { type: "button", class: "boton boton-secundario boton-chico", onclick: decidir("descartar", "descartado") }, icono("cerrar"), "Descartar")));
+  }
+  ganchos.alCambiar = cargar;                    // si se decide desde el detalle, la lista también se pone al día
+  cargar();
+  return caja;
+}
+
+const NIVEL = { ok: ["check", "Bien"], aviso: ["info", "Regular"], malo: ["alerta", "Bajo"] };
+
 export async function pintarCalidad() {
   const raiz = $("vista-calidad");
   const cuerpo = el("div", { class: "rejilla" }, el("div", { class: "esqueleto" }));
-  raiz.replaceChildren(encabezado("Calidad"), barraDeFiltros(["periodo", "zona", "categoria"]), cuerpo);
+  raiz.replaceChildren(encabezado("Calidad"), barraDeFiltros(["zona", "categoria", "periodo"]), cuerpo);
   let s, gente, encuesta;
   try {
     const q = parametros({}, { texto: false, atencion: false }).toString();
     [s, gente, encuesta] = await Promise.all([api("/estadisticas?" + q), api("/participacion?" + q), api("/encuestas")]);
-  } catch (e) { cuerpo.replaceChildren(el("div", { class: "alerta error" }, el("p", { text: e.message }))); return; }
+  } catch (e) { cuerpo.replaceChildren(el("div", { class: "alerta error" }, icono("alerta"), el("p", { text: e.message }))); return; }
   const reglas = s.reglas, dims = s.dimensiones || {}, estados = s.por_estado || {}, motivos = s.motivos || {};
   const medio = s.puntaje_medio != null ? Math.round(s.puntaje_medio) : null;
-  const caja = (clave, texto, clase) => el("div", { class: "estado-caja " + clase }, el("strong", { text: num(estados[clave] || 0) }), el("span", { text: texto }));
-  const motivosGrafico = el("div");
-  cuerpo.replaceChildren(
-    tarjeta(null, el("div", { class: "hero" }, medio != null ? anillo(medio, String(medio), "puntaje medio", "n-" + colorDeNota(medio)) : el("p", { class: "vacio", text: "Sin datos todavía." }),
-      el("div", { class: "meta" }, el("h2", { text: "Cada reporte se evalúa solo, al llegar" }),
-        el("p", { class: "sub-titulo", text: "Seis preguntas dan un puntaje de 0 a 100 y con eso se decide: aceptar, revisar o descartar." + (s.revisados_a_mano ? " " + (s.revisados_a_mano === 1 ? "1 lo decidió" : num(s.revisados_a_mano) + " los decidió") + " el operador a mano." : "") }),
-        el("div", { class: "puntos-calidad" }, caja("aceptar", "Aceptados", "p-aceptar"), caja("revisar", "Por revisar", "p-revisar"), caja("descartar", "Descartados", "p-descartar"))))),
+  const partes = [["k-aceptar", "Aceptados", estados.aceptar || 0], ["k-revisar", "Por revisar", estados.revisar || 0], ["k-descartar", "Descartados", estados.descartar || 0]];
+  // apoyar un problema es algo bueno, no un defecto del dato: esos motivos no van en esta lista
+  const nombresMotivo = { "fuera de la zona": "Fuera de las parroquias", duplicado: "Repetido por la misma persona" };
+  const defectos = Object.entries(motivos).filter(([m]) => !["confirma otro reporte", "repite un reporte propio"].includes(m)).map(([m, n]) => [nombresMotivo[m] || m[0].toUpperCase() + m.slice(1), n]).sort((x, y) => y[1] - x[1]);
+  const masActivos = Math.max(1, ...gente.map((g) => g.reportes));
+
+  cuerpo.replaceChildren(...[
+    porRevisar(),
+    el("div", { class: "rejilla dos" },
+      el("div", { class: "rejilla" }, tarjetaGrafico("Cómo están los datos", { nota: medio != null ? "Puntaje medio: " + medio + " de 100. " + (s.revisados_a_mano ? cuantos(s.revisados_a_mano, "lo decidió una persona", "los decidió una persona") + "; el resto, el cálculo automático." : "Los decidió el cálculo automático, al llegar.") : "",
+        cuerpo: barraPartida(partes, "Calidad de los reportes"), tabla: { columnas: ["Decisión", "Reportes", "Parte"], filas: partes.map(([, t, n]) => [t, n, porcentaje(n, s.reportes)]) } }),
+        tarjeta("Qué opina la gente de la app", el("p", { class: "sub-titulo", text: encuesta.respuestas ? cuantos(encuesta.respuestas, "respuesta", "respuestas") + ". Índice de facilidad de uso: " + Math.round(encuesta.indice_medio) + " de 100 (versión corta inspirada en SUS)." : "Todavía nadie respondió la encuesta de la app." }),
+      ...(encuesta.respuestas ? [barras(encuesta.medias.map((m, i) => [PREGUNTAS[i], m || 0]), { texto: (m) => m.toFixed(1).replace(".", ",") + " de 5" }), ...(encuesta.comentarios || []).slice(0, 5).map((c) => el("p", { class: "comentario", text: "«" + c.comentario + "», " + hace(c.creada_en) }))] : []))),
+      tarjetaGrafico("Por qué se rechazan o quedan en duda", { nota: defectos.length ? "Un reporte puede tener varios motivos." : "", cuerpo: barras(defectos.slice(0, 8), { total: s.reportes }), tabla: { columnas: ["Motivo", "Reportes"], filas: defectos } })),
+    el("section", { class: "tarjeta" }, el("div", { class: "grafico-cabeza" }, el("div", {}, el("h2", { text: "Las seis preguntas de cada reporte" }), el("p", { text: "De 0 a 100: qué tan bien las cumplen los reportes de este periodo." }))),
+      el("div", { class: "preguntas-calidad" }, ...Object.keys(DIMENSIONES).map((d) => {
+        const v = dims[d] == null ? null : Math.round(100 * dims[d]), nivel = v == null ? null : colorDeNota(v), barra = el("i");
+        if (v != null) barra.style.width = v + "%";
+        return el("div", { class: "pregunta-calidad" + (nivel ? " n-" + nivel : "") }, el("strong", { text: DIMENSIONES[d][0] }), el("span", { class: "pregunta-nivel" }, nivel ? icono(NIVEL[nivel][0]) : null, v == null ? "Sin datos" : v + ", " + NIVEL[nivel][1].toLowerCase()),
+          el("div", { class: "pista" }, barra), el("small", { text: DIMENSIONES[d][1].replace(/\.$/, "") + ". Vale " + Math.round(100 * reglas.pesos[d]) + " % del puntaje (" + DIMENSIONES[d][2] + ")." }));
+      }))),
     reglasDeCalidad(reglas, motivos),
     el("div", { class: "rejilla dos" },
-      tarjeta("Las seis dimensiones", ...Object.keys(DIMENSIONES).map((d) => {
-        const v = dims[d] == null ? null : Math.round(100 * dims[d]), barra = el("i");
-        if (v != null) barra.style.width = v + "%";
-        return el("div", { class: "dimension" }, el("div", { class: "cab" }, el("span", { text: DIMENSIONES[d][0] }), el("span", { class: "etiqueta-chica", text: "vale " + Math.round(100 * reglas.pesos[d]) + " %" })),
-          el("small", { text: DIMENSIONES[d][1].replace(/\.$/, "") + " (" + DIMENSIONES[d][2] + ")." }),
-          el("div", { class: "fila-barra n-" + (v == null ? "ok" : colorDeNota(v)) }, el("div", { class: "pista" }, barra), el("span", { class: "valor", text: v == null ? "—" : v + " %" })));
-      })),
-      el("div", { class: "rejilla" },
-        tarjeta("Señales de confianza", el("p", { class: "sub-titulo", text: "No bajan el puntaje, pero impiden que el reporte se acepte solo: una persona lo mira." }),
-          ...SENALES.map(([clave, texto]) => el("div", { class: "dimension" }, el("div", { class: "cab" }, el("span", { text: clave[0].toUpperCase() + clave.slice(1) }), el("span", { class: "etiqueta-chica", text: String(motivos[clave] || 0) })), el("small", { text: texto })))))),
-    el("div", { class: "rejilla dos" },
-      tarjeta("Problemas más frecuentes", motivosGrafico),
-      tarjeta("Participación (seudónimos)", el("p", { class: "sub-titulo", text: cuantos(gente.length, "participante", "participantes") + " con estos filtros. Nadie del equipo ve los códigos reales." }),
-        el("div", { class: "contenedor-tabla" }, el("table", { class: "tabla-simple" },
-          el("thead", {}, el("tr", {}, ...["Participante", "Reportes", "Aceptados", "Puntaje", "Último"].map((t) => el("th", { text: t })))),
-          el("tbody", {}, ...gente.slice(0, 30).map((g) => el("tr", {}, el("td", {}, el("code", { text: g.participante })), el("td", { text: String(g.reportes) }),
-            el("td", { text: g.reportes ? Math.round(100 * g.aceptados / g.reportes) + " %" : "—" }), el("td", { text: g.puntaje_medio != null ? String(Math.round(g.puntaje_medio)) : "—" }),
-            el("td", { text: hace(g.ultimo_reporte) })))))))),
-    tarjeta("Encuesta de experiencia", el("p", { class: "sub-titulo", text: cuantos(encuesta.respuestas, "respuesta", "respuestas") + ", índice medio " + (encuesta.indice_medio != null ? Math.round(encuesta.indice_medio) + " de 100" : "—") + " (versión corta inspirada en SUS)." }),
-      ...encuesta.medias.map((m, i) => { const barra = el("i"); barra.style.width = (m ? Math.round(100 * (m - 1) / 4) : 0) + "%"; return el("div", { class: "fila-barra" }, el("span", { class: "nombre", text: PREGUNTAS[i] }), el("div", { class: "pista" }, barra), el("span", { class: "valor", text: m ? m.toFixed(1).replace(".", ",") + " / 5" : "—" })); }),
-      ...(encuesta.comentarios || []).slice(0, 5).map((c) => el("p", { class: "comentario", text: "«" + c.comentario + "», " + hace(c.creada_en) }))));
-  // apoyar un problema es algo bueno, no un defecto del dato: esos motivos no van en esta lista
-  const defectos = Object.fromEntries(Object.entries(motivos).filter(([m]) => !["confirma otro reporte", "repite un reporte propio"].includes(m)));
-  graficoBarras(motivosGrafico, defectos, { "fuera de la zona": "fuera de las parroquias", "duplicado": "repetido por la misma persona" });
+      tarjeta("Señales de confianza", el("p", { class: "sub-titulo", text: "No bajan el puntaje, pero el reporte no se acepta solo: una persona lo mira." }),
+        ...SENALES.map(([clave, texto]) => el("div", { class: "senal" }, el("div", {}, el("strong", { text: clave[0].toUpperCase() + clave.slice(1) }), el("small", { text: texto })), el("span", { class: "senal-n" + (motivos[clave] ? " hay" : ""), text: num(motivos[clave] || 0) })))),
+      tarjeta("Quiénes participan", el("p", { class: "sub-titulo", text: cuantos(gente.length, "persona", "personas") + " en este periodo. Son seudónimos: nadie del equipo ve los códigos reales." }),
+        el("div", { class: "contenedor-tabla tabla-alta" }, el("table", { class: "tabla-simple tabla-gente" },
+          el("thead", {}, el("tr", {}, ...["Persona", "Reportes", "Aceptados", "Último"].map((t) => el("th", { text: t })))),
+          el("tbody", {}, ...gente.slice(0, 30).map((g) => { const b = el("i"); b.style.width = 100 * g.reportes / masActivos + "%"; return el("tr", {}, el("td", {}, el("code", { text: g.participante })), el("td", { class: "celda-barra" }, el("span", { text: num(g.reportes) }), b), el("td", { text: g.reportes ? porcentaje(g.aceptados, g.reportes) : "—" }), el("td", { text: hace(g.ultimo_reporte) })); }))))))].filter(Boolean));
 }

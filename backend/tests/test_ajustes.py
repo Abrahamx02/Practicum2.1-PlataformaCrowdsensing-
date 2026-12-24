@@ -124,12 +124,17 @@ def test_el_largo_de_la_descripcion_no_hace_perder_reportes_en_cola(admin, anoni
 def test_permisos_que_se_encienden_y_se_apagan(admin, visual, operador, anonimo):
     nuevo = enviar(anonimo)
     reglas = {"minimo_aceptar": 82, "minimo_revisar": 50, "pesos": CONFIG["calidad"]["pesos"]}
-    admin.put(RUTA, json={"equipo.visualizador_ajusta_calidad": False, "equipo.visualizador_exporta": False, "equipo.operador_decide_calidad": False})
+    decision = "/api/v1/reportes/" + str(nuevo) + "/decision"
+    assert operador.put(decision, json={"decision": "aceptar"}).status_code == 403         # de fabrica, la calidad no es del operador
+    admin.put(RUTA, json={"equipo.operador_decide_calidad": True})
+    assert operador.put(decision, json={"decision": "aceptar"}).status_code == 200
+    admin.put(RUTA, json={"equipo.visualizador_ajusta_calidad": False, "equipo.visualizador_exporta": False, "equipo.visualizador_decide_calidad": False,
+                          "equipo.operador_decide_calidad": False})
     assert "ajustar_calidad" not in visual.get("/api/v1/auth/yo").json()["permisos"]
     r = visual.put("/api/v1/calidad/reglas", json=reglas)
     assert r.status_code == 403 and "administrador" in r.json()["error"]["mensaje"]
     assert visual.get("/api/v1/exportar.csv").status_code == 403 and visual.get("/api/v1/estadisticas").status_code == 200
-    assert operador.put("/api/v1/reportes/" + str(nuevo) + "/decision", json={"decision": "descartar"}).status_code == 403
+    assert operador.put(decision, json={"decision": "descartar"}).status_code == visual.put(decision, json={"decision": "descartar"}).status_code == 403
     admin.put(RUTA, json={"equipo.visualizador_ajusta_calidad": True})
     assert visual.put("/api/v1/calidad/reglas", json=reglas).status_code == 200
     # apagar o encender no le da permisos nuevos a nadie

@@ -22,7 +22,7 @@ if (!/^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(servidor) && !esLocal) {
 
 rmSync(destino, { recursive: true, force: true });
 mkdirSync(destino, { recursive: true });
-const NO_VAN = ["panel", "admin", "sw.js"];
+const NO_VAN = ["panel", "sw.js"];
 cpSync(origen, destino, { recursive: true, filter: (ruta) => !NO_VAN.some((n) => ruta === join(origen, n) || ruta.startsWith(join(origen, n) + "/") || ruta.startsWith(join(origen, n) + "\\")) });
 
 writeFileSync(join(destino, "js", "destino.js"),

@@ -24,8 +24,6 @@ services:
         sync: false
       - key: CARTO_API_KEY
         sync: false
-      - key: STADIA_API_KEY
-        sync: false
       - key: DIRECCIONES_CONTACTO
         sync: false
       - key: LIMITE_BYTES_BASE

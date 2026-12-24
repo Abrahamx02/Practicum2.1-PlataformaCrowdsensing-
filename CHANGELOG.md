@@ -2,6 +2,71 @@
 
 Formato: `MAYOR.MENOR.PARCHE`. Cada versión dice **qué cambia**, **qué debe hacer el equipo** y **qué se rompe**.
 
+## 6.8.0-beta · 2026-12-24
+
+Un mapa que se maneja como cualquier mapa, «Cómo llegar» con guía en el camino y un panel cómodo en el celular. Recoge las notas del
+equipo sobre la 6.7.0.
+
+**Mapa**
+
+- Se mueve con un dedo, se acerca con dos, con doble toque o con la rueda, y todos se abren a pantalla completa. Al soltar sigue un
+  poco, como en las listas del celular.
+- De noche se leen los nombres de las calles. El servidor cambia los colores del mapa de CARTO antes de enviarlo; antes las letras
+  tenían casi el color de la calle.
+- Solo usa CARTO y, si falla, OpenStreetMap. Se retira Stadia Maps.
+- Tocar un punto abre una tarjeta con la dirección, el estado y «Cómo llegar». Si varios problemas caen en el mismo lugar, se pasa de
+  uno a otro en la misma tarjeta: antes alguno quedaba debajo y no se podía abrir.
+- «Dónde está», al reportar, muestra las calles de alrededor y deja mover el punto hasta 150 m.
+
+**Cómo llegar**
+
+- Compara el tiempo en carro y a pie, dice la hora de llegada y, al tocar «Empezar», sigue a la persona con la próxima indicación en
+  grande y en voz alta.
+- **Ya no hay reportes a los que no se pueda llegar.** Con la ubicación apagada, con un computador que cree estar en otra ciudad o
+  con el servicio de rutas caído, siempre queda una opción: elegir la salida en el mapa o seguir la línea recta. Antes salía un error.
+
+**Quién hace qué**
+
+- El operador atiende problemas: ya no ve puntajes ni decide sobre la calidad de los datos. Si empieza a atender un reporte dudoso,
+  queda aceptado.
+- El visualizador decide los reportes dudosos en una cola nueva, «Esperan tu revisión», dentro de Calidad.
+- Las dos cosas se cambian en **Sistema → Ajustes → Qué puede hacer cada rol**.
+
+**Resumen y Calidad**
+
+- Gráficos nuevos para decidir: qué se reporta y cómo va, hace cuánto esperan los abiertos, avance por parroquia, lo que llega frente
+  a lo que se resuelve, días y horas con más reportes y un mapa por parroquias. Cada uno se puede ver como tabla, y tocar un tipo o
+  una parroquia filtra todo el panel.
+- «Tiempo hasta resolver» dice lo mismo en el Resumen y en el Informe: antes el Resumen contaba también los apoyos.
+
+**App instalada (Android y iPhone)**
+
+- Gestos pensados para manos lentas o temblorosas: deslizar hacia abajo actualiza, a los lados cambia de pestaña o vuelve un paso, y
+  las ventanas se cierran bajándolas. La pantalla acompaña al dedo, se cancelan regresándolo, ninguno envía ni borra nada y se pueden
+  apagar en Ayuda. Todos tienen su botón.
+- En el navegador no hay gestos, ni al reportar ni en el panel: todo va con botones a la vista.
+- Tamaño de letra grande, en Ayuda.
+- Tocar dos veces «Continuar» ya no se salta el paso del lugar.
+
+**Interfaz**
+
+- El nombre «Urbánica» reemplaza al cuadro del logo en la barra.
+- La barra de abajo ya no desaparece después de elegir en una lista.
+- El mensaje para recuperar la contraseña ya no se monta sobre el botón de entrar.
+- En el celular, Descargar y los filtros se abren desde abajo, a lo ancho, y «Actualizar» está siempre a la vista.
+- Cada pantalla empieza por lo que más se usa: las cuentas antes que el formulario para crearlas, la apariencia al inicio de Ayuda,
+  los ajustes al inicio de Sistema.
+- Los avisos se ven también encima de una ventana abierta.
+- El informe se imprime o se guarda en PDF siempre en claro y ocupa la mitad de hojas: con el modo oscuro salía negro sobre negro.
+- «Prioridad alta» solo se marca en los problemas que siguen abiertos.
+- Sin desbordes a lo ancho desde 320 px.
+- Se retira la página `/admin/`, que solo redirigía al panel.
+
+- **Qué debe hacer el equipo:** desplegar en Render y borrar allí la variable `STADIA_API_KEY`, que ya no se usa. Instalar el APK nuevo
+  para tener los gestos. Si el operador debe seguir decidiendo sobre la calidad, encenderlo en Ajustes.
+- **Qué se rompe:** nada en los datos ni en la API. La llamada de la ruta ahora responde la línea recta, con `lejos: true`, cuando la
+  salida queda fuera de Loja; antes respondía con un error 422.
+
 ## 6.7.0-beta · 2026-12-22
 
 La plataforma pasa a ser la del Municipio: atiende toda la ciudad, la ruta se ve adentro y el administrador puede ajustar más

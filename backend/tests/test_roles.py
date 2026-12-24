@@ -24,7 +24,9 @@ RUTAS = [
     ("get", "/api/v1/incidencias/informe", None, {"operador"}),
     ("get", "/api/v1/incidencias/informe.csv", None, {"operador"}),
     ("patch", "/api/v1/incidencias/{id}", {"estado_atencion": "en_atencion"}, {"operador"}),
-    ("put", "/api/v1/reportes/{id}/decision", {"decision": "aceptar"}, {"operador"}),
+    ("put", "/api/v1/reportes/{id}/decision", {"decision": "aceptar"}, {"visualizador"}),
+    ("put", "/api/v1/calidad/reglas", {"minimo_aceptar": 80, "minimo_revisar": 50, "pesos": dict.fromkeys(
+        ("completitud", "validez", "exactitud", "consistencia", "unicidad", "oportunidad"), 1)}, {"visualizador"}),
     ("get", "/api/v1/usuarios", None, {"administrador"}),
     ("get", "/api/v1/participantes", None, {"administrador"}),
     ("get", "/api/v1/auditoria", None, {"administrador"}),
@@ -57,8 +59,17 @@ def test_el_administrador_no_tiene_permisos_de_visualizador():
     assert "ver_datos" not in PERMISOS["administrador"] and "ver_incidencias" not in PERMISOS["administrador"]
 
 
-def test_el_visualizador_no_cambia_nada():
-    assert not any(p.startswith(("gestionar", "decidir", "moderar")) for p in PERMISOS["visualizador"])
+def test_el_visualizador_revisa_datos_pero_no_atiende_problemas():
+    assert not any(p.startswith(("gestionar", "moderar")) for p in PERMISOS["visualizador"]) and "ver_incidencias" not in PERMISOS["visualizador"]
+
+
+def test_el_operador_atiende_problemas_pero_no_decide_la_calidad(operador, visual, anonimo):
+    mios = operador.get("/api/v1/auth/yo").json()["permisos"]
+    assert not {"decidir_calidad", "ajustar_calidad", "ver_datos", "exportar"} & set(mios)
+    nuevo = str(enviar(anonimo))
+    assert "historial" in operador.get("/api/v1/reportes/" + nuevo).json()
+    # quien revisa la calidad no ve el historial de atencion ni las notas del Municipio, tampoco al decidir
+    assert "historial" not in visual.put("/api/v1/reportes/" + nuevo + "/decision", json={"decision": "aceptar"}).json()
 
 
 def test_nadie_del_equipo_ve_el_codigo_real_del_participante(anonimo, visual, operador):

@@ -16,7 +16,7 @@ from backend.base import conexion
 from backend.config import CONFIG
 from backend.esquemas import CambioDeAtencion, Decision, PedidoRuta
 from backend.filtros import filtros_de_consulta
-from backend.permisos import requiere
+from backend.permisos import requiere, tiene
 from backend.repositorio import Filtros
 from backend.seguridad import huella, ip_del_cliente, limite_rutas
 
@@ -80,15 +80,17 @@ def foto_solucion(reporte_id: ID, usuario=Depends(requiere("ver_incidencias"))):
         "Cache-Control": "private, no-store", "Content-Security-Policy": "default-src 'none'; sandbox"})
 
 
-@router.put("/reportes/{reporte_id}/decision")
+@router.put("/reportes/{reporte_id}/decision", tags=["Visualizador"])
 def decidir(reporte_id: ID, cuerpo: Decision, request: Request, usuario=Depends(requiere("decidir_calidad"))):
-    """El operador acepta, descarta o deja "por revisar" un reporte; "auto" devuelve el calculo automatico."""
+    """El equipo de datos acepta, descarta o deja "por revisar" un reporte; "auto" devuelve el calculo automatico. El operador
+    solo puede si el administrador lo enciende en Ajustes."""
     with conexion() as con:
         fila = repositorio.decidir_reporte(con, reporte_id, cuerpo.decision)
         if fila is not None:
             repositorio.registrar_evento(con, usuario["rol"], "decidir_calidad", "reporte " + str(reporte_id) + ": " + cuerpo.decision,
                                          huella(ip_del_cliente(request)), usuario["id"])
-            fila["historial"] = repositorio.historial(con, reporte_id)
+            if tiene(usuario, "ver_incidencias"):
+                fila["historial"] = repositorio.historial(con, reporte_id)
     if fila is None:
         raise HTTPException(status_code=404, detail="No existe ese reporte")
     cache.olvidar("estadisticas")
@@ -112,18 +114,19 @@ def quitar_foto(foto_id: ID, request: Request, usuario=Depends(requiere("moderar
 @router.post("/reportes/{reporte_id}/ruta", tags=["Visualizador y operador"])
 def ruta_al_reporte(reporte_id: ID, pedido: PedidoRuta, usuario=Depends(requiere("ver_incidencias", "ver_datos"))):
     """La ruta por calles desde donde esta la persona hasta el reporte, para dibujarla en el mapa del panel. No guarda la
-    ubicacion de nadie. Si el servicio de rutas no responde, devuelve la linea recta (tipo "recta")."""
+    ubicacion de nadie. Siempre hay respuesta para un reporte que existe: si el servicio de rutas no responde, o si la persona
+    esta lejos de Loja ("lejos": true; no se consulta el servicio, para no servir de proxy), devuelve la linea recta."""
     if not limite_rutas.permitir(str(usuario["id"])):
         raise HTTPException(status_code=429, detail="Pediste muchas rutas seguidas. Espera un minuto.")
     with conexion() as con:
         destino = con.execute("SELECT lat, lon FROM reportes WHERE id = %s", (reporte_id,)).fetchone()
     if destino is None:
         raise HTTPException(status_code=404, detail="No existe ese reporte")
-    for lat, lon, quien in ((pedido.lat, pedido.lon, "Tu ubicación está"), (destino[0], destino[1], "El reporte está")):
-        if not mapa.area_permitida(lon, lat, lon, lat):
-            raise HTTPException(status_code=422, detail=quien + " demasiado lejos de Loja para calcular la ruta")
+    desde, hasta = (pedido.lat, pedido.lon), (destino[0], destino[1])
+    if not all(mapa.area_permitida(lon, lat, lon, lat) for lat, lon in (desde, hasta)):
+        return {**caminos.recta(desde, hasta), "lejos": True}
     # la conexion a la base ya se devolvio: no queda tomada mientras responde el servicio de rutas
-    return caminos.calcular(pedido.modo, (pedido.lat, pedido.lon), (destino[0], destino[1]))
+    return caminos.calcular(pedido.modo, desde, hasta)
 
 
 @router.get("/incidencias/informe")

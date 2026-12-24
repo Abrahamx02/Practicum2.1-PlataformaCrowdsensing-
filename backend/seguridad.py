@@ -16,7 +16,7 @@ limite_logins = Limitador("logins", config.LIMITES["logins_por_minuto_por_ip"], 
 limite_por_codigo = Limitador("reportes_codigo", int(os.getenv("LIMITE_REPORTES_POR_CODIGO", config.LIMITES["reportes_por_minuto_por_participante"])), 60)
 limite_consultas = Limitador("consultas", int(os.getenv("LIMITE_CONSULTAS_POR_MINUTO", config.LIMITES["consultas_por_minuto_por_ip"])), 60)
 limite_mapa = Limitador("mapa", 1200, 60)              # mosaicos del mapa por IP y por minuto
-limite_rutas = Limitador("rutas", 15, 60)              # «Cómo llegar»: por cuenta y por minuto
+limite_rutas = Limitador("rutas", 40, 60)              # «Cómo llegar»: por cuenta y por minuto
 LIMITADORES = (limite_reportes, limite_por_codigo, limite_fallos, limite_logins, limite_consultas, limite_mapa, limite_rutas)
 
 # Solo se confia en X-Forwarded-For si el servidor esta detras de un proxy conocido (Render, un tunel propio). Si no,

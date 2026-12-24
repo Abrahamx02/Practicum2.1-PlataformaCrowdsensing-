@@ -70,10 +70,25 @@ y crear los secretos `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_CLAVE` y `ANDR
   [Sideloadly](https://sideloadly.io) o AltStore (dura 7 días); (2) abrir el proyecto de Xcode en una Mac, elegir el equipo (Apple ID)
   y correrlo en el iPhone; (3) en el piloto, usar la PWA: Safari → Compartir → «Agregar a pantalla de inicio» (hace lo mismo).
 
+## Gestos
+
+La app instalada (APK, iPhone o agregada a la pantalla de inicio) tiene atajos con el dedo. Se pensaron para personas mayores: no hace
+falta hacerlos rápido ni derechos, la pantalla acompaña al dedo, se cancelan regresándolo y ninguno envía ni borra nada.
+
+| Gesto | Qué hace | El botón que hace lo mismo |
+|---|---|---|
+| Hacia abajo, desde el inicio de «Mis reportes» o «Ciudad» | Actualiza | Flecha circular, arriba a la derecha |
+| A los lados | Pasa a la pestaña vecina; en medio de un reporte, vuelve al paso anterior | Barra de abajo y flecha «Atrás» |
+| Una ventana de abajo, hacia abajo | La cierra | La X |
+| Desde el borde izquierdo (iPhone) | Vuelve atrás | Flecha «Atrás» |
+
+Se explican y se apagan en **Ayuda → Usar la app con el dedo**. En el navegador no hay gestos, ni en el formulario ni en el panel. Los
+mapas sí se mueven con uno o dos dedos en todas partes.
+
 ## Permisos que pide
 
-Ubicación **solo mientras se usa** (al tomar la ubicación de un reporte) y cámara/fotos (solo si el participante agrega fotos). Nada en
-segundo plano. Los textos de cada permiso están en `movil/scripts/permisos.mjs`.
+Ubicación **solo mientras se usa** (al tomar la ubicación de un reporte), cámara/fotos (solo si el participante agrega fotos) y, en
+Android, vibración (un toque breve al completar un gesto). Nada en segundo plano. Los textos de cada permiso están en `movil/scripts/permisos.mjs`.
 
 ## Seguridad
 

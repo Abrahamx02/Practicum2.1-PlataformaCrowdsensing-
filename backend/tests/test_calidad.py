@@ -81,10 +81,10 @@ def test_tres_confirmaciones_suben_la_prioridad(anonimo, visual, monkeypatch):
     assert leer(visual, primero)["prioridad"] == "alta" and leer(visual, primero)["confirmaciones"] == 3
 
 
-def test_descartar_el_principal_le_pasa_el_problema_a_la_confirmacion(anonimo, visual, operador):
+def test_descartar_el_principal_le_pasa_el_problema_a_la_confirmacion(anonimo, visual):
     primero = enviar(anonimo, lat=-3.9850, lon=-79.2150, categoria="basura", fecha_dispositivo=(ahora() - timedelta(hours=1)).isoformat())
     segundo = enviar(anonimo, lat=-3.9850, lon=-79.2150, categoria="basura", participante_id=PREFIJO + "otra")
-    operador.put("/api/v1/reportes/" + str(primero) + "/decision", json={"decision": "descartar"}, headers={"x-mcs": "1"})
+    visual.put("/api/v1/reportes/" + str(primero) + "/decision", json={"decision": "descartar"}, headers={"x-mcs": "1"})
     nuevo = leer(visual, segundo)
     assert nuevo["principal_id"] is None and "confirma otro reporte" not in nuevo["motivo_calidad"]
     assert leer(visual, primero)["principal_id"] == segundo
@@ -116,13 +116,31 @@ def test_rafaga_de_reportes(anonimo, visual):
     assert "ráfaga de reportes" in leer(visual, ids[-1])["motivo_calidad"]
 
 
-def test_decision_manual_sobrevive_al_recalculo(anonimo, operador, admin):
+def test_atender_un_problema_confirma_el_dato(anonimo, operador, visual, admin):
+    dudoso = enviar(anonimo, ubicacion_ajustada=True)
+    ruta = "/api/v1/incidencias/" + str(dudoso)
+    assert leer(visual, dudoso)["estado_calidad"] == "revisar"
+    operador.patch(ruta, json={"prioridad": "alta"})
+    assert leer(visual, dudoso)["estado_calidad"] == "revisar"                # solo cambiar la prioridad no lo confirma
+    r = operador.patch(ruta, json={"estado_atencion": "en_atencion"}).json()
+    assert r["estado_calidad"] == "aceptar" and r["revisado"] is True
+    admin.post("/api/v1/calidad/recalcular")
+    assert leer(visual, dudoso)["estado_calidad"] == "aceptar"
+    # «No procede» no dice que el dato sea bueno, y lo descartado no revive por atenderlo
+    otro = enviar(anonimo, ubicacion_ajustada=True, lat=-3.9790, lon=-79.2050)
+    operador.patch("/api/v1/incidencias/" + str(otro), json={"estado_atencion": "no_procede"})
+    lejos = enviar(anonimo, lat=-2.5, lon=-78.0)
+    operador.patch("/api/v1/incidencias/" + str(lejos), json={"estado_atencion": "en_atencion"})
+    assert leer(visual, otro)["estado_calidad"] == "revisar" and leer(visual, lejos)["estado_calidad"] == "descartar"
+
+
+def test_decision_manual_sobrevive_al_recalculo(anonimo, visual, admin):
     nuevo = enviar(anonimo, lat=-2.5, lon=-78.0)
-    r = operador.put("/api/v1/reportes/" + str(nuevo) + "/decision", json={"decision": "aceptar"})
+    r = visual.put("/api/v1/reportes/" + str(nuevo) + "/decision", json={"decision": "aceptar"})
     assert r.status_code == 200 and r.json()["estado_calidad"] == "aceptar" and r.json()["revisado"] is True
     assert admin.post("/api/v1/calidad/recalcular").status_code == 200
-    assert leer(operador, nuevo)["estado_calidad"] == "aceptar"
-    volver = operador.put("/api/v1/reportes/" + str(nuevo) + "/decision", json={"decision": "auto"}).json()
+    assert leer(visual, nuevo)["estado_calidad"] == "aceptar"
+    volver = visual.put("/api/v1/reportes/" + str(nuevo) + "/decision", json={"decision": "auto"}).json()
     assert volver["revisado"] is False and volver["estado_calidad"] == "descartar"
 
 

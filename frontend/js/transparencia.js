@@ -7,7 +7,7 @@ import { crearMapaBase } from "./mapa-base.js";
 
 const NOMBRES = { nuevo: "Recibido", en_atencion: "En atención", resuelto: "Resuelto", no_procede: "No procede" };
 const num = (n) => Number(n || 0).toLocaleString("es-EC");
-const fecha = (d) => new Date(d + "T12:00:00").toLocaleDateString("es-EC", { day: "numeric", month: "long", year: "numeric" });
+const fecha = (d) => { const f = new Date(d + "T12:00:00"); return f.toLocaleDateString("es-EC", { day: "numeric", month: "long", ...(f.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) }); };
 const dias = (n) => (n < 1 ? "menos de un día" : Math.round(n) === 1 ? "1 día" : Math.round(n) + " días");
 
 function cifra(valor, texto, clase = "") {
@@ -32,7 +32,10 @@ export function crearTransparencia(config) {
     nombres: NOMBRES,
     nombreCategoria,
     pedir: (bbox, zoom) => pedir("/publico/mapa?" + new URLSearchParams({ bbox, zoom: String(zoom), dias: String(filtro.dias), ...(filtro.categoria ? { categoria: filtro.categoria } : {}) }).toString()),
-    alAbrir: (id, punto) => { if (punto) abrirProblema(punto); },
+    ficha: (punto, cerrar) => fichaDe(punto, cerrar),
+    colorPorTipo: true,
+    titulo: "Tu ciudad",
+    ubicarme: false,                 // el aviso de privacidad promete tomar la ubicación solo al reportar
   });
 
   const periodo = el("div", { class: "segmentos", role: "group", "aria-label": "Periodo" },
@@ -45,14 +48,16 @@ export function crearTransparencia(config) {
   const tipo = el("select", { "aria-label": "Tipo de problema", onchange: (e) => { filtro.categoria = e.target.value; recargar(); } },
     el("option", { value: "", text: "Todos los tipos" }), ...config.categorias.map((c) => el("option", { value: c.id, text: c.nombre })));
 
+  const actualizador = el("button", { type: "button", class: "boton-icono", "aria-label": "Actualizar", title: "Actualizar", onclick: async () => {
+    actualizador.classList.add("girando");
+    try { await recargar(); } finally { actualizador.classList.remove("girando"); }
+  } }, icono("refrescar"));
   const elemento = el("div", { class: "transparencia" },
-    el("div", { class: "tarjeta" },
-      el("p", { class: "sobretitulo", text: "Transparencia" }),
-      el("h1", { class: "paso-titulo", text: "Tu ciudad" }),
-      el("p", { class: "paso-ayuda", text: "Lo que la gente reportó en Loja y cómo lo va atendiendo el Municipio. Se actualiza cada pocos minutos." }),
-      el("div", { class: "filtros-publicos" }, periodo, tipo),
-      cifras),
+    el("div", { class: "encabezado-vista" }, el("h1", { class: "paso-titulo", text: "Tu ciudad" }), actualizador),
+    el("p", { class: "paso-ayuda", text: "Lo que la gente reportó en Loja y cómo lo va atendiendo el Municipio." }),
+    el("div", { class: "filtros-publicos" }, periodo, tipo),
     el("div", { class: "tarjeta tarjeta-mapa" }, mapa.elemento),
+    el("div", { class: "tarjeta" }, cifras),
     el("div", { class: "tarjeta" }, el("h2", { text: "Por tipo de problema" }), porTipo),
     el("div", { class: "tarjeta" },
       el("h2", { text: "Qué se muestra aquí" }),
@@ -88,26 +93,19 @@ export function crearTransparencia(config) {
     }
   }
 
-  function recargar() { recargarResumen(); mapa.recargar(); }
+  function recargar() { mapa.recargar(); return recargarResumen(); }
 
-  function abrirProblema(p) {
-    let hoja = document.getElementById("hoja-problema");
-    if (!hoja) { hoja = el("dialog", { class: "hoja", id: "hoja-problema", "aria-labelledby": "titulo-problema" }); document.body.append(hoja); }
+  function fichaDe(p, cerrar) {
     const desde = Math.max(0, Math.floor((Date.now() - new Date(p.fecha + "T12:00:00")) / 86400000));
-    const estadoTexto = p.estado_atencion === "resuelto" && p.dias_para_resolver != null ? "Resuelto en " + dias(p.dias_para_resolver)
-      : p.estado_atencion === "no_procede" ? "El Municipio lo revisó y no procede"
-        : p.estado_atencion === "en_atencion" ? "El Municipio está trabajando en esto" : "Recibido hace " + dias(desde);
-    hoja.replaceChildren(el("div", { class: "hoja-caja" }, el("div", { class: "hoja-asa" }),
-      el("div", { class: "hoja-cabecera" },
-        el("span", { class: "ico-cat c-" + p.categoria }, icono(p.categoria)),
-        el("div", {}, el("strong", { id: "titulo-problema", text: nombreCategoria(p.categoria) }), el("small", { text: "Reportado el " + fecha(p.fecha) })),
-        el("span", { class: "pildora a-" + p.estado_atencion }, el("i"), NOMBRES[p.estado_atencion] || p.estado_atencion)),
-      el("div", { class: "hoja-cuerpo" },
-        el("p", { class: "mi-texto", text: estadoTexto + "." }),
-        el("p", { class: "paso-ayuda", text: p.personas > 1 ? p.personas + " personas reportaron este problema." : "Una persona reportó este problema." }),
-        el("p", { class: "paso-ayuda nota", text: "Ubicación aproximada (±" + opciones.redondeo_m + " m)." })),
-      el("div", { class: "hoja-acciones" }, el("button", { type: "button", class: "boton boton-primario", text: "Cerrar", onclick: () => hoja.close() }))));
-    hoja.showModal();
+    const comoVa = p.estado_atencion === "resuelto" && p.dias_para_resolver != null ? "Se resolvió en " + dias(p.dias_para_resolver) + "."
+      : p.estado_atencion === "no_procede" ? "El Municipio lo revisó y no procede."
+        : p.estado_atencion === "en_atencion" ? "El Municipio está trabajando en esto." : "Espera atención desde hace " + dias(desde) + ".";
+    return el("div", { class: "ficha" },
+      el("div", { class: "ficha-cabeza" }, el("span", { class: "ico-cat grande c-" + p.categoria }, icono(p.categoria)),
+        el("div", {}, el("strong", { text: nombreCategoria(p.categoria) }), el("small", { text: "Reportado el " + fecha(p.fecha) + (p.personas > 1 ? " por " + p.personas + " personas" : "") }))),
+      el("button", { type: "button", class: "boton-icono ficha-cerrar", "aria-label": "Cerrar", onclick: cerrar }, icono("cerrar")),
+      el("div", { class: "ficha-estado" }, el("span", { class: "pildora a-" + p.estado_atencion }, el("i"), NOMBRES[p.estado_atencion] || p.estado_atencion), el("span", { text: comoVa })),
+      el("p", { class: "paso-ayuda nota", text: "Ubicación aproximada (±" + opciones.redondeo_m + " m)." }));
   }
 
   let primera = true;
@@ -115,5 +113,6 @@ export function crearTransparencia(config) {
     elemento,
     mostrar() { mapa.mostrar(); if (primera) { primera = false; recargarResumen(); } },
     ocultar() { mapa.ocultar(); },
+    actualizar: recargar,
   };
 }

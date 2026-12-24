@@ -419,13 +419,10 @@ def revision_de_seguridad(request: Request, usuario=Depends(requiere("gestionar_
     punto("Cómo llegar (rutas)", "ok" if caminos.RUTAS_ACTIVAS else "aviso",
           "La ruta se calcula con OpenStreetMap (OSRM) y se ve dentro del panel; si el servicio no responde, se muestra la línea recta."
           if caminos.RUTAS_ACTIVAS else "Apagado (RUTAS=0): se muestra solo la línea recta hasta el reporte.")
-    fuentes = [n for n, activa in (("CARTO", config.CARTO_API_KEY), ("Stadia Maps", config.STADIA_API_KEY),
-                                     ("OpenStreetMap", config.MAPA_RESPALDO_OSM)) if activa]
-    # Con CARTO basta para estar en verde; Stadia es un respaldo opcional y su falta no es un problema (6.5).
+    fuentes = [n for n, activa in (("CARTO", config.CARTO_API_KEY), ("OpenStreetMap", config.MAPA_RESPALDO_OSM)) if activa]
     punto("Mapa de fondo", "ok" if config.CARTO_API_KEY else "aviso",
           ("CARTO configurado. " if config.CARTO_API_KEY else "Falta CARTO_API_KEY (gratis, sin tarjeta): se usa el respaldo. ") +
-          "Orden si algo falla: " + ", ".join(fuentes + ["lo último guardado", "un fondo liso"]) + "." +
-          ("" if config.STADIA_API_KEY or not config.CARTO_API_KEY else " Respaldo opcional: STADIA_API_KEY."))
+          "Orden si algo falla: " + ", ".join(fuentes + ["lo último guardado", "un fondo liso"]) + ".")
     punto("Almacén de fotos", "ok" if almacen.configurado() else "alerta",
           ("S3 configurado." if almacen.usa_s3() else "Las fotos viven en la base de datos.") if almacen.configurado() else
           "ALMACEN_FOTOS=s3 pero faltan S3_BUCKET, S3_ACCESS_KEY o S3_SECRET_KEY: las fotos no se podrán guardar.")

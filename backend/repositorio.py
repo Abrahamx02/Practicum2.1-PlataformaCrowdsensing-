@@ -1,8 +1,8 @@
 """Todas las consultas SQL del proyecto, en un solo lugar. Ningun valor del usuario se pega al SQL: todo va como parametro."""
 import hashlib
 import hmac
-from dataclasses import dataclass, field
-from datetime import datetime
+from dataclasses import dataclass, field, replace
+from datetime import datetime, timezone
 from typing import Optional
 
 from psycopg.rows import dict_row
@@ -496,8 +496,44 @@ def estadisticas(con, f: Filtros):
         [plazo, plazo] + valores).fetchone()
     general["horas_hasta_resolver"] = cur.execute(
         "SELECT avg(extract(epoch FROM r.atencion_actualizada_en - r.recibido_en) / 3600)::float AS h " + base +
-        (" AND " if where else " WHERE ") + "r.estado_atencion = 'resuelto' AND r.atencion_actualizada_en IS NOT NULL", valores).fetchone()["h"]
+        (" AND " if where else " WHERE ") + "r.estado_atencion = 'resuelto' AND r.atencion_actualizada_en IS NOT NULL "
+        "AND r.principal_id IS NULL AND r.estado_calidad IS DISTINCT FROM 'descartar'", valores).fetchone()["h"]      # igual que el informe
+    general.update(_cruces(cur, f, base + (" AND " if where else " WHERE "), valores, plazo, local))
     return general
+
+
+ESTADOS_ATENCION = ("nuevo", "en_atencion", "resuelto", "no_procede")
+
+
+def _cruces(cur, f, base, valores, plazo, local):
+    """Lo que ayuda a decidir (6.8): como va la atencion de cada tipo y de cada parroquia, que tan viejos son los problemas
+    abiertos, en que dias y horas se reporta, cuanto se recibe y cuanto se resuelve, y como estaba el periodo anterior."""
+    problemas = base + "r.principal_id IS NULL AND r.estado_calidad IS DISTINCT FROM 'descartar'"
+    cuentas = ", ".join("count(*) FILTER (WHERE r.estado_atencion = '" + e + "') AS " + e for e in ESTADOS_ATENCION)
+    abiertos = "r.estado_atencion IN ('nuevo', 'en_atencion')"
+    atrasados = "count(*) FILTER (WHERE " + abiertos + " AND r.recibido_en < now() - make_interval(days => %s)) AS atrasados "
+    datos = {}
+    for nombre, columna in (("atencion_por_categoria", "r.categoria"), ("atencion_por_zona", "r.zona_id")):
+        datos[nombre] = cur.execute("SELECT " + columna + " AS clave, count(*) AS total, " + cuentas + ", " + atrasados + problemas +
+                                    " GROUP BY 1 ORDER BY 2 DESC", [plazo] + valores).fetchall()
+    edad = "extract(epoch FROM now() - r.recibido_en) / 86400"
+    datos["edad_abiertos"] = cur.execute(
+        "SELECT count(*) FILTER (WHERE " + edad + " < 3) AS hasta_3, count(*) FILTER (WHERE " + edad + " >= 3 AND " + edad + " < 7) AS hasta_7, "
+        "count(*) FILTER (WHERE " + edad + " >= 7 AND " + edad + " < 30) AS hasta_30, count(*) FILTER (WHERE " + edad + " >= 30) AS mas_de_30 "
+        + problemas + " AND " + abiertos, valores).fetchone()
+    datos["por_dia_y_hora"] = [[x["dia"], x["hora"], x["n"]] for x in cur.execute(
+        "SELECT extract(isodow FROM " + local + ")::int AS dia, extract(hour FROM " + local + ")::int AS hora, count(*) AS n " +
+        base + "true GROUP BY 1, 2", valores).fetchall()]
+    datos["resueltos_por_dia"] = {x["dia"]: x["n"] for x in cur.execute(
+        "SELECT to_char(r.atencion_actualizada_en AT TIME ZONE '" + ZONA_HORARIA + "', 'YYYY-MM-DD') AS dia, count(*) AS n " +
+        problemas + " AND r.estado_atencion = 'resuelto' AND r.atencion_actualizada_en IS NOT NULL GROUP BY 1 ORDER BY 1", valores).fetchall()}
+    datos["anterior"] = None
+    if f.desde:
+        hasta = f.hasta or datetime.now(timezone.utc)
+        where, antes = _where(replace(f, desde=f.desde - (hasta - f.desde), hasta=f.desde))
+        datos["anterior"] = cur.execute("SELECT count(*) AS reportes, count(*) FILTER (WHERE r.principal_id IS NULL AND r.estado_calidad IS DISTINCT FROM "
+                                        "'descartar') AS problemas FROM reportes r" + where, antes).fetchone()
+    return datos
 
 
 # ---------- calidad (se calcula en el servidor) ----------
@@ -825,6 +861,9 @@ def cambiar_atencion(con, reporte_id, usuario_id, estado=None, prioridad=None, n
     prioridad = prioridad or prioridad_actual
     con.execute("UPDATE reportes SET estado_atencion = %s, prioridad = %s, atencion_actualizada_en = now() WHERE id = %s OR principal_id = %s",
                 (nuevo, prioridad, principal_id, principal_id))
+    if nuevo in ("en_atencion", "resuelto"):
+        # quien lo atiende ya comprobo que el problema existe: un dato «por revisar» queda aceptado sin pasar por otra revision
+        con.execute("UPDATE reportes SET estado_calidad = 'aceptar', revisado = true WHERE id = %s AND estado_calidad = 'revisar'", (principal_id,))
     con.execute("INSERT INTO historial_atencion (reporte_id, usuario_id, estado_anterior, estado_nuevo, prioridad, nota) "
                 "VALUES (%s, %s, %s, %s, %s, %s)", (principal_id, usuario_id, anterior, nuevo, prioridad, nota))
     return obtener_reporte(con, reporte_id)

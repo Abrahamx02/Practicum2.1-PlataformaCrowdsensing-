@@ -6,7 +6,7 @@ import { $, aviso, el, encabezado, icono, menuDescarga, tarjeta } from "./ui.js"
 
 export async function pintarExportar() {
   const raiz = $("vista-exportar");
-  const filtrar = barraDeFiltros(["periodo", "zona", "hora", "categoria", "estado", "atencion"]);
+  const filtrar = barraDeFiltros(["periodo", "zona", "categoria", "estado", "atencion", "hora"]);
   const q = () => parametros({}, { texto: false }).toString();
   const bajarComo = (ruta, nombre) => async () => {
     try { await bajar(ruta(), nombre); aviso("Descarga lista."); } catch (e) { aviso(e.message, "error"); }
@@ -22,9 +22,9 @@ export async function pintarExportar() {
     "-",
     { titulo: "Encuesta de experiencia (CSV)", detalle: "Respuestas de 1 a 5 y el índice de 0 a 100", accion: bajarComo(() => "/encuestas.csv", "encuesta.csv") },
   ]);
-  const diccionario = el("div", { class: "contenedor-tabla" });
+  const diccionario = el("div", { class: "contenedor-tabla diccionario" });
   const puede = estado.perfil.permisos.includes("exportar");         // el administrador puede apagarlo en Ajustes
-  raiz.replaceChildren(encabezado("Exportar datos", puede ? descargar : ""), puede ? filtrar : "",
+  raiz.replaceChildren(encabezado("Exportar", puede ? descargar : ""), puede ? filtrar : "",
     puede ? "" : el("div", { class: "alerta aviso" }, icono("alerta"), el("p", { text: "El administrador desactivó las descargas para tu rol. Puedes seguir viendo los datos en las demás pestañas." })),
     el("p", { class: "sub-titulo", text: "Las descargas usan los filtros de arriba. Ninguna lleva el código real de quien reporta. Las fechas del CSV van en hora universal (Loja va 5 horas antes); la columna fecha_loja ya viene convertida." }),
     tarjeta("Qué trae cada columna", diccionario));

@@ -116,3 +116,28 @@ def test_importar_csv(admin, visual):
     r = admin.post("/api/v1/importar", content=filas.encode(), headers={"content-type": "text/csv"})
     assert r.status_code == 200 and r.json()["importados"] == 1 and r.json()["rechazados"] == 1
     assert visual.get("/api/v1/reportes", params={"texto": "importado"}).json()["total"] == 1
+
+
+def test_el_resumen_trae_lo_que_ayuda_a_decidir(anonimo, visual, operador):
+    antes = visual.get("/api/v1/estadisticas?categoria=veredas").json()
+    ids = [enviar(anonimo, categoria="veredas", lat=-3.9931 - i * 0.004, participante_id=PREFIJO + "dec" + str(i)) for i in range(3)]
+    apoyo = enviar(anonimo, categoria="veredas", lat=-3.9931, participante_id=PREFIJO + "dec9")          # apoyo: no es otro problema
+    operador.patch("/api/v1/incidencias/" + str(ids[0]), json={"estado_atencion": "resuelto", "nota": "listo"})
+    operador.patch("/api/v1/incidencias/" + str(ids[1]), json={"estado_atencion": "en_atencion"})
+    r = visual.get("/api/v1/estadisticas?categoria=veredas").json()
+    fila = r["atencion_por_categoria"][0]
+    previa = (antes["atencion_por_categoria"] or [{"total": 0, "resuelto": 0, "en_atencion": 0, "nuevo": 0}])[0]
+    assert fila["clave"] == "veredas" and fila["total"] == previa["total"] + 3
+    assert [fila[k] - previa[k] for k in ("nuevo", "en_atencion", "resuelto")] == [1, 1, 1]
+    assert sum(z["total"] for z in r["atencion_por_zona"]) == fila["total"] and r["edad_abiertos"]["hasta_3"] >= 2
+    assert sum(r["resueltos_por_dia"].values()) == fila["resuelto"]
+    assert sum(n for _, _, n in r["por_dia_y_hora"]) == r["reportes"] and all(1 <= d <= 7 and 0 <= h <= 23 for d, h, _ in r["por_dia_y_hora"])
+    # el tiempo hasta resolver cuenta problemas, no apoyos: el resumen y el informe del operador dicen lo mismo
+    with psycopg.connect(URL) as con:
+        con.execute("UPDATE reportes SET recibido_en = recibido_en - interval '10 days' WHERE id = %s", (apoyo,))
+    informe = operador.get("/api/v1/incidencias/informe?categoria=veredas").json()
+    assert abs(visual.get("/api/v1/estadisticas?categoria=veredas").json()["horas_hasta_resolver"] - informe["horas_hasta_resolver"]) < 0.01
+    assert r["anterior"] is None                                                                   # sin fecha de inicio no hay periodo anterior
+    desde = (datetime.now(timezone.utc) - timedelta(days=7)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    con_periodo = visual.get("/api/v1/estadisticas?desde=" + desde).json()
+    assert set(con_periodo["anterior"]) == {"reportes", "problemas"}

@@ -122,7 +122,7 @@ def _recalcular_y_contar(con):
 @router.put("/calidad/reglas", tags=["Visualizador"])
 def cambiar_reglas_de_calidad(reglas: ReglasCalidad, request: Request, usuario=Depends(requiere("ajustar_calidad"))):
     """Guarda los umbrales y los pesos (los pesos se reparten para que sumen 100 %) y vuelve a evaluar todos los reportes.
-    Las decisiones tomadas a mano por el operador se respetan. Queda en la auditoria con el valor anterior y el nuevo."""
+    Las decisiones tomadas a mano se respetan. Queda en la auditoria con el valor anterior y el nuevo."""
     cambios = {"calidad.minimo_aceptar": reglas.minimo_aceptar, "calidad.minimo_revisar": reglas.minimo_revisar}
     cambios.update({"calidad.pesos." + d: v for d, v in reglas.pesos_normalizados().items()})
     try:

@@ -73,16 +73,21 @@ REST, por qué sin colas, cómo escala) está en [ARQUITECTURA.md](ARQUITECTURA.
 | `js/ubicacion.js` | Sigue el GPS y se queda con la mejor lectura; se puede probar con `node` |
 | `js/participante.js` | Pestañas «Mis reportes» y «Ayuda» (privacidad, recuperación, retiro, encuesta) |
 | `js/transparencia.js`, `js/mapa-publico.js` | Mapa público «Tu ciudad» (pestaña de la app y página `/mapa/`, sin cuenta) |
-| `js/mapa-base.js` | El mapa (mosaicos, puntos, zonas, gestos) que comparten el panel y el mapa público |
+| `js/mapa-base.js` | El mapa (puntos, tarjeta, capas, leyenda, ruta) que comparten el panel, «Cómo llegar» y el mapa público |
+| `js/camara.js` | Cómo se mueve cualquier mapa: arrastrar, dos dedos, doble toque, rueda y teclado. Las cuentas se prueban con `node` |
+| `js/geomapa.js` | El fondo del mapa: qué mosaicos pedir y cómo estirarlos entre dos niveles de zoom |
+| `js/mapa-grande.js`, `js/visor.js` | Un mapa o una foto a pantalla completa |
+| `js/gestos.js` | Atajos con el dedo de la app instalada. En el navegador no se usan |
 | `js/utilidades.js` | Funciones pequeñas sin dependencias (códigos, distancias, validaciones). Todas tienen prueba |
-| `js/api.js`, `js/cola.js`, `js/foto.js`, `js/minimapa.js`, `js/geomapa.js`, `js/teclado.js`, `js/tema.js` | Servidor, cola sin internet, fotos, mini mapa, mosaicos, teclado en pantalla, modo claro y oscuro |
+| `js/api.js`, `js/cola.js`, `js/foto.js`, `js/minimapa.js`, `js/teclado.js`, `js/tema.js` | Servidor, cola sin internet, fotos, mini mapa, teclado en pantalla, modo claro y oscuro |
 | `panel/panel.js` | Entrada al panel, menú según el rol y navegación |
 | `panel/datos.js`, `panel/filtros.js` | Estado compartido y la barra de filtros que se mantiene entre pestañas |
 | `panel/tablero.js`, `mapa.js`, `reportes.js`, `calidad.js`, `exportar.js` | Vistas del visualizador |
 | `panel/bandeja.js` | Vistas del operador (bandeja e informe para imprimir) |
+| `panel/ruta.js` | «Cómo llegar»: la ruta antes de salir y la guía en el camino |
 | `panel/administracion.js` | Vistas del administrador |
 | `panel/graficos.js` | Gráficos hechos con HTML y SVG, sin librerías |
-| `css/estilo.css` | Colores (variables), componentes y la app. `css/panel.css` agrega lo del panel |
+| `css/estilo.css` | Colores (variables), componentes y la app. `css/mapa.css` tiene todos los mapas y `css/panel.css`, lo del panel |
 | `iconos.svg` | Todos los íconos en un archivo (`<use href="/iconos.svg#i-nombre">`) |
 | `sw.js` | Guarda la app en el celular para abrir sin internet. **Al cambiar archivos de la app, subir `NOMBRE_CACHE`** |
 
@@ -111,6 +116,8 @@ consentimiento en `configuracion.json`. Ejemplo completo: la migración `011_gra
 
 **Cambiar lo que ve la persona en «Mis reportes».** `frontend/js/participante.js` (`abrirReporte`). Los datos salen de `mis_reportes` en `repositorio.py`: solo lo que la persona envió y en qué va su atención; nunca notas, prioridad ni puntaje del equipo. Sus fotos se piden a `/api/v1/mis-reportes/fotos/{id}` con la llave del celular.
 
+**Agregar un gesto.** Solo en `frontend/js/gestos.js`, y solo si lo mismo se puede hacer con un botón a la vista. Vale aunque se haga lento o torcido, se cancela regresando el dedo y nunca envía ni borra nada. El panel no lleva gestos: se abre en el navegador, que ya tiene los suyos.
+
 **Cambiar una regla de calidad.** Umbrales y pesos en `configuracion.json` → `calidad`. La lógica está en
 `backend/calidad.py`. Después, en el panel del administrador, «Recalcular la calidad» aplica la regla a todo lo guardado.
 
@@ -126,8 +133,7 @@ suben como GeoJSON desde el panel del administrador.
 
 ## Convenciones
 
-- Nombres y textos en español, sin abreviaturas raras. Los comentarios de código van sin tildes (algunas consolas de
-  Windows los muestran mal); los textos que ve la gente, con tildes.
+- Nombres, comentarios y textos en español, sin abreviaturas raras.
 - Una función hace una cosa y su docstring dice qué y, si no es obvio, por qué.
 - Cada error que ve una persona está escrito para ella: qué pasó y qué puede hacer.
 - Toda corrección de un error trae su prueba.

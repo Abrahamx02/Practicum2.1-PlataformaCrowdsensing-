@@ -15,13 +15,11 @@
 <symbol id="i-alerta" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></symbol>
 <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
 <symbol id="i-copiar" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></symbol>
-<symbol id="i-inicio" viewBox="0 0 24 24"><path d="M4 11.5L12 4l8 7.5"/><path d="M6 10v9h12v-9"/><path d="M10 19v-5h4v5"/></symbol>
 <symbol id="i-mapa" viewBox="0 0 24 24"><path d="M9 4L3.5 6v14L9 18l6 2 5.5-2V4L15 6z"/><path d="M9 4v14M15 6v14"/></symbol>
 <symbol id="i-reportes" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></symbol>
 <symbol id="i-calidad" viewBox="0 0 24 24"><path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-6"/><path d="M12 18h.01"/></symbol>
 <symbol id="i-gente" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M17 14.2c2.3.2 4 2 4 4.8"/></symbol>
 <symbol id="i-sistema" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></symbol>
-<symbol id="i-defensa" viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 5h12l-2.5 4 2.5 4H5"/></symbol>
 <symbol id="i-buscar" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
 <symbol id="i-descargar" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5"/><path d="M5 19h14"/></symbol>
 <symbol id="i-subir" viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"/><path d="M5 19h14"/></symbol>
@@ -36,9 +34,6 @@
 <symbol id="i-ayuda" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/></symbol>
 <symbol id="i-lista" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4.5h6v2.5H9z"/><path d="M9 12h6M9 16h4"/></symbol>
 <symbol id="i-reportar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></symbol>
-<symbol id="i-mas-puntos" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/></symbol>
-<symbol id="i-ojo-cerrado" viewBox="0 0 24 24"><path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.6"/><path d="M4 4l16 16"/></symbol>
-<symbol id="i-rayo" viewBox="0 0 24 24"><path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/></symbol>
 <symbol id="i-documento" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></symbol>
 <symbol id="i-imprimir" viewBox="0 0 24 24"><path d="M7 9V4h10v5"/><rect x="4" y="9" width="16" height="8" rx="2"/><path d="M7 14h10v6H7z"/></symbol>
 <symbol id="i-abajo" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M6 13l6 6 6-6"/></symbol>
@@ -58,4 +53,22 @@
 <symbol id="i-ir-vuelta" viewBox="0 0 24 24"><path d="M17.5 20.5v-10a5.2 5.2 0 0 0-10.4 0V16M3 12l4.1 4.4L11.200 12"/></symbol>
 <symbol id="i-carro" viewBox="0 0 24 24"><path d="M4 16.500v-4l2-5.200A2 2 0 0 1 7.900 6h8.200A2 2 0 0 1 18 7.300l2 5.200v4M3.500 12.500h17M4 16.500h16v2.500h-2.600v-2.500M4 16.500V19h2.600v-2.500"/></symbol>
 <symbol id="i-pie" viewBox="0 0 24 24"><circle cx="13" cy="4" r="1.900"/><path d="M12.500 8.500l-1.500 5 3 2.500 1 5M11 13.500L9.500 17 7 20.500M12.500 8.500L8.800 10.500 8 13.500M12.500 8.500l2.200 3 3 1"/></symbol>
+<symbol id="i-letra" viewBox="0 0 24 24"><path d="M3 18.500L8 6l5 12.500M4.800 14.300h6.400"/><circle cx="17.300" cy="15.600" r="2.900"/><path d="M20.200 12.500v6"/></symbol>
+<symbol id="i-mano" viewBox="0 0 24 24"><path d="M9 13V5.500a1.600 1.600 0 0 1 3.200 0V11a1.500 1.500 0 0 1 3 0v.7a1.500 1.500 0 0 1 3 0V15a6 6 0 0 1-6 6h-.7a5 5 0 0 1-3.900-1.900l-3.300-4.200a1.500 1.500 0 0 1 2.300-1.900L9 15"/></symbol>
+<symbol id="i-gesto-abajo" viewBox="0 0 24 24"><circle cx="12" cy="5.500" r="2.500"/><path d="M12 11v9.500M7.800 16.500L12 20.700l4.200-4.200"/></symbol>
+<symbol id="i-gesto-lados" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.500"/><path d="M7 12H2.500M5.200 9l-3 3 3 3M17 12h4.500M18.800 9l3 3-3 3"/></symbol>
+<symbol id="i-gesto-hoja" viewBox="0 0 24 24"><path d="M4 21v-8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8M10 14h4M12 2.500V8M9.300 5.500L12 8.200l2.700-2.700"/></symbol>
+<symbol id="i-gesto-dos" viewBox="0 0 24 24"><circle cx="9" cy="15" r="2.300"/><circle cx="15" cy="9" r="2.300"/><path d="M6 18l-3 3M3 17.500V21h3.500M18 6l3-3M17.500 3H21v3.500"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+<symbol id="i-ampliar" viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></symbol>
+<symbol id="i-capas" viewBox="0 0 24 24"><path d="M12 3.500l8.500 4.700L12 13 3.500 8.200z"/><path d="M3.500 12.500L12 17.200l8.500-4.700M3.500 16.500L12 21.200l8.500-4.700"/></symbol>
+<symbol id="i-ciudad" viewBox="0 0 24 24"><path d="M4 9V5.500A1.500 1.500 0 0 1 5.500 4H9M15 4h3.500A1.500 1.500 0 0 1 20 5.500V9M20 15v3.500a1.500 1.500 0 0 1-1.500 1.500H15M9 20H5.500A1.500 1.500 0 0 1 4 18.500V15"/><path d="M8.500 15.500v-4L12 8.500l3.500 3v4z"/></symbol>
+<symbol id="i-voz" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/></symbol>
+<symbol id="i-voz-no" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5"/></symbol>
+<symbol id="i-bandera" viewBox="0 0 24 24"><path d="M6 21V4M6 4.500c4-2 7 2 12 0v9c-5 2-8-2-12 0"/></symbol>
+<symbol id="i-apariencia" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M12 3.500v17"/><path d="M12 7l5.500-1M12 11l8-1.500M12 15l7.700-1.400M12 19l5-1" stroke-width="1.300"/></symbol>
+<symbol id="i-telefono" viewBox="0 0 24 24"><path d="M6 3.500h3l1.500 4.500-2 1.500a11.500 11.500 0 0 0 6 6l1.500-2 4.500 1.500v3a2 2 0 0 1-2.200 2A16.500 16.500 0 0 1 4 5.700a2 2 0 0 1 2-2.200z"/></symbol>
+<symbol id="i-calendario" viewBox="0 0 24 24"><rect x="4" y="5.500" width="16" height="14.500" rx="2"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4"/></symbol>
+<symbol id="i-tabla" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1.500"/><path d="M4 10h16M4 14.500h16M10 5v14"/></symbol>
+<symbol id="i-encuesta" viewBox="0 0 24 24"><path d="M5 5h14v11h-8l-4.500 4V16H5z"/><path d="M9 10.500h.01M12 10.500h.01M15 10.500h.01"/></symbol>
 </svg>

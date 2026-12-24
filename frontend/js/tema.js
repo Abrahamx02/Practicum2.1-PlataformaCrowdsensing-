@@ -18,7 +18,10 @@
     var memoria = navigator.deviceMemory, nucleos = navigator.hardwareConcurrency;
     if ((memoria && memoria <= 2) || (nucleos && nucleos <= 2)) raiz.dataset.ligero = "";
   } catch (e) { /* navegador viejo */ }
-  window.MCS_TEMA = { modo: guardado, fijar: function (modo) { try { localStorage.setItem(clave, modo); } catch (e) { /* sin permiso */ } aplicar(); } };
+  function letra() { try { return localStorage.getItem("mcs.letra") === "grande" ? "grande" : "normal"; } catch (e) { return "normal"; } }
+  function aplicarLetra() { if (letra() === "grande") raiz.dataset.letra = "grande"; else delete raiz.dataset.letra; }
+  window.MCS_TEMA = { letra: letra, fijarLetra: function (cual) { try { localStorage.setItem("mcs.letra", cual); } catch (e) { /* sin permiso */ } aplicarLetra(); }, modo: guardado, fijar: function (modo) { try { localStorage.setItem(clave, modo); } catch (e) { /* sin permiso */ } aplicar(); } };
   sistema.addEventListener("change", function () { if (guardado() === "auto") aplicar(); });
   aplicar();
+  aplicarLetra();
 })();

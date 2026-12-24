@@ -37,3 +37,10 @@ Dirección probada: https://____________  ·  Versión: ____  ·  Fecha: ____  �
 | 30 | Abrir la pestaña «Ciudad» (o la página `/mapa/`) | Carga sin cuenta: cifras y mapa de problemas; al tocar un punto, su estado, sin descripción ni fotos | | | |
 | 31 | Comparar el logo y el nombre | Dice «Urbánica» con el logo nuevo; en modo oscuro el fondo es negro y se lee bien | | | |
 | 32 | Zona concurrida (piloto: 3 personas a 50 m) | Antes de enviar, aviso «Ya hay muchos reportes en esta zona»; se puede enviar igual | | | |
+| 33 | App instalada: deslizar despacio y torcido a los lados | Cambia de pestaña; si se regresa el dedo antes de soltar, no cambia | | | |
+| 34 | App instalada: en «Mis reportes», bajar el dedo desde el inicio | «Suelta para actualizar», luego «Listo» | | | |
+| 35 | Navegador: los mismos movimientos | No pasa nada; los botones hacen lo mismo | | | |
+| 36 | Tocar dos veces seguidas «Continuar» o «Enviar reporte» | No se salta un paso ni se envía dos veces | | | |
+| 37 | Mapa: dos dedos, doble toque y el botón de pantalla completa | Acerca y aleja sin trabas; los nombres de las calles se leen de día y de noche | | | |
+| 38 | Panel: «Cómo llegar» y «Empezar», caminando unas cuadras | El mapa sigue a la persona, dice la próxima indicación y avisa al llegar | | | |
+| 39 | Ayuda → Tamaño de letra → Grande | Crecen textos y botones; nada se sale de la pantalla | | | |
