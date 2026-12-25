@@ -1,5 +1,7 @@
 # Compila las apps del participante para Android (APK firmado) e iOS (IPA sin firmar) en los servidores de GitHub.
 # - Se ejecuta sola al publicar una version (etiqueta v*) y deja los archivos en la pagina de la version (Releases).
+# - Antes de publicarlas las abre en un Android y un iPhone simulados (movil/pruebas/abrir.mjs): si se cierran solas, no se publican.
+# - Para probar un cambio de movil/ sin publicar nada: subirlo a una rama que empiece con "prueba-".
 # - Tambien se puede lanzar a mano: Actions -> "Apps moviles" -> Run workflow.
 # La direccion del servidor sale de la variable del repositorio MCS_SERVIDOR (Settings -> Secrets and variables -> Actions -> Variables).
 # Firma de Android: si existen los secretos ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_CLAVE y ANDROID_KEY_ALIAS se usan
@@ -9,6 +11,8 @@ name: Apps moviles
 on:
   push:
     tags: ["v*"]
+    branches: ["prueba-*"]
+    paths: ["movil/**", ".github/workflows/apps.yml", ".github/workflows/ios.yml"]
   workflow_dispatch:
     inputs:
       etiqueta:
@@ -48,13 +52,6 @@ jobs:
           npx --yes @capacitor/assets@4.0.0 generate --android --assetPath recursos --iconBackgroundColor '#f2b705' --iconBackgroundColorDark '#f2b705' --splashBackgroundColor '#eceff1' --splashBackgroundColorDark '#12171b'
           node scripts/permisos.mjs
           npx cap sync android
-      - name: Numero de version de la app
-        run: |
-          # 5.1.0 -> versionName "5.1.0" y versionCode 50100 (cada version nueva se instala encima de la anterior)
-          VERSION=$(node -p "require('./package.json').version")
-          CODIGO=$(node -p "const [a,b,c]=require('./package.json').version.split('.').map(Number); a*10000+b*100+c")
-          sed -i -E "s/versionCode [0-9]+/versionCode $CODIGO/; s/versionName \"[^\"]*\"/versionName \"$VERSION\"/" android/app/build.gradle
-          grep -E "versionCode|versionName" android/app/build.gradle
       - name: Llave de firma
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -84,11 +81,46 @@ jobs:
             -Pandroid.injected.signing.key.password="$CLAVE_FIRMA"
           mkdir -p ../salida
           cp app/build/outputs/apk/release/app-release.apk ../salida/Urbanica-android.apk
-          rm -f "$RUNNER_TEMP/mcs.keystore"
       - uses: actions/upload-artifact@v4
         with:
           name: android-apk
           path: movil/salida/*.apk
+      - name: Compilar la app de prueba (la misma, con el servidor en este equipo)
+        run: |
+          MCS_SERVIDOR=http://127.0.0.1:8000 node scripts/preparar.mjs
+          node pruebas/local.mjs
+          npx cap copy android
+          cd android
+          ./gradlew --no-daemon assembleRelease \
+            -Pandroid.injected.signing.store.file="$RUNNER_TEMP/mcs.keystore" \
+            -Pandroid.injected.signing.store.password="$CLAVE_FIRMA" \
+            -Pandroid.injected.signing.key.alias="$ALIAS_FIRMA" \
+            -Pandroid.injected.signing.key.password="$CLAVE_FIRMA"
+          cp app/build/outputs/apk/release/app-release.apk ../prueba.apk
+      - name: Borrar la llave
+        if: always()
+        run: rm -f "$RUNNER_TEMP/mcs.keystore"
+      - name: Permitir el emulador rapido (KVM)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Abrir la app en un Android simulado
+        uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 25
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          working-directory: movil
+          script: node pruebas/abrir.mjs android salida/Urbanica-android.apk prueba.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-capturas
+          path: movil/capturas/*.png
       - name: Dejar el APK en la version
         if: env.ETIQUETA != ''
         uses: softprops/action-gh-release@v2
@@ -96,43 +128,16 @@ jobs:
           tag_name: ${{ env.ETIQUETA }}
           files: movil/salida/Urbanica-android.apk
 
+  # GitHub a veces no tiene una Mac libre y cancela el trabajo a los 15 minutos: si pasa, se prueba con la otra
   ios:
-    runs-on: macos-15
-    defaults:
-      run:
-        working-directory: movil
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-      - name: Instalar Capacitor
-        run: npm ci
-      - name: Copiar la app y apuntarla al servidor
-        run: node scripts/preparar.mjs
-      - name: Crear el proyecto iOS
-        run: |
-          npx cap add ios
-          npx --yes @capacitor/assets@4.0.0 generate --ios --assetPath recursos --iconBackgroundColor '#f2b705' --splashBackgroundColor '#eceff1' --splashBackgroundColorDark '#12171b'
-          node scripts/permisos.mjs
-          npx cap sync ios
-      - name: Compilar (sin firma)
-        run: |
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
-          mkdir -p salida/Payload
-          cp -R build/Build/Products/Release-iphoneos/App.app salida/Payload/
-          (cd salida && zip -qr Urbanica-ios-sin-firmar.ipa Payload && rm -rf Payload)
-          zip -qr salida/Urbanica-ios-proyecto-xcode.zip ios -x "ios/App/Pods/*" "*/build/*"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ios
-          path: movil/salida/*
-      - name: Dejar el IPA en la version
-        if: env.ETIQUETA != ''
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ env.ETIQUETA }}
-          files: |
-            movil/salida/Urbanica-ios-sin-firmar.ipa
-            movil/salida/Urbanica-ios-proyecto-xcode.zip
+    uses: ./.github/workflows/ios.yml
+    with:
+      maquina: macos-26
+      etiqueta: ${{ github.event.inputs.etiqueta || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || '' }}
+  ios-otra-mac:
+    needs: ios
+    if: always() && needs.ios.result != 'success' && needs.ios.result != 'skipped'
+    uses: ./.github/workflows/ios.yml
+    with:
+      maquina: macos-15
+      etiqueta: ${{ github.event.inputs.etiqueta || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || '' }}

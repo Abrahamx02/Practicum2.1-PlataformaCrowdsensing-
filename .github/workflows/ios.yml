@@ -1,0 +1,72 @@
+# Compila la app de iPhone y la abre en un simulador. La llama apps.yml con la Mac que toque.
+name: App de iPhone
+
+on:
+  workflow_call:
+    inputs:
+      maquina: { type: string, required: true }
+      etiqueta: { type: string, default: "" }
+
+permissions:
+  contents: write
+
+env:
+  MCS_SERVIDOR: ${{ vars.MCS_SERVIDOR || 'https://mcs-loja.onrender.com' }}
+  ETIQUETA: ${{ inputs.etiqueta }}
+
+jobs:
+  ios:
+    runs-on: ${{ inputs.maquina }}
+    defaults:
+      run:
+        working-directory: movil
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Instalar Capacitor
+        run: npm ci
+      - name: Copiar la app y apuntarla al servidor
+        run: node scripts/preparar.mjs
+      - name: Crear el proyecto iOS
+        run: |
+          npx cap add ios
+          npx --yes @capacitor/assets@4.0.0 generate --ios --assetPath recursos --iconBackgroundColor '#f2b705' --splashBackgroundColor '#eceff1' --splashBackgroundColorDark '#12171b'
+          node scripts/permisos.mjs
+          npx cap sync ios
+      - name: Compilar (sin firma)
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+          mkdir -p salida/Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app salida/Payload/
+          (cd salida && zip -qr Urbanica-ios-sin-firmar.ipa Payload && rm -rf Payload)
+          zip -qr salida/Urbanica-ios-proyecto-xcode.zip ios -x "ios/App/Pods/*" "*/build/*"
+      - name: Compilar la app de prueba para el simulador (la misma, con el servidor en este equipo)
+        run: |
+          MCS_SERVIDOR=http://127.0.0.1:8000 node scripts/preparar.mjs
+          node pruebas/local.mjs
+          npx cap copy ios
+          xcodebuild -quiet -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphonesimulator -derivedDataPath build-prueba \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+      - name: Abrir la app en un iPhone simulado
+        timeout-minutes: 20
+        run: node pruebas/abrir.mjs ios build-prueba/Build/Products/Release-iphonesimulator/App.app
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-capturas-${{ inputs.maquina }}
+          path: movil/capturas/*.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-${{ inputs.maquina }}
+          path: movil/salida/*
+      - name: Dejar el IPA en la version
+        if: env.ETIQUETA != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.ETIQUETA }}
+          files: |
+            movil/salida/Urbanica-ios-sin-firmar.ipa
+            movil/salida/Urbanica-ios-proyecto-xcode.zip

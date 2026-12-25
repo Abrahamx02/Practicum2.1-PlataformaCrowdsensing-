@@ -1,7 +1,17 @@
 // Despues de "npx cap add android/ios": declara los permisos que la app pide (ubicacion al reportar y camara para las fotos)
-// y el texto que el sistema muestra al pedirlos. Nada de ubicacion en segundo plano.
+// y el texto que el sistema muestra al pedirlos. Nada de ubicacion en segundo plano. Tambien pone el numero de version en los dos proyectos:
+// la app instalada lo compara con "instalador_minimo" para saber si puede actualizarse sola.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
+
+const { version } = JSON.parse(readFileSync("package.json", "utf-8")), [a, b, c] = version.split(".").map(Number);
+const codigo = a * 10000 + b * 100 + c;                  // 5.1.0 -> 50100: cada version nueva se instala encima de la anterior
+
+function cambiar(archivo, cambios) {
+  let x = readFileSync(archivo, "utf-8");
+  for (const [de, a] of cambios) { if (!de.test(x)) { console.error("No se encontro en " + archivo + ": " + de); process.exit(1); } x = x.replace(de, a); }
+  writeFileSync(archivo, x);
+}
 
 const manifiesto = "android/app/src/main/AndroidManifest.xml";
 if (existsSync(manifiesto)) {
@@ -21,7 +31,10 @@ if (existsSync(manifiesto)) {
   const reglas = "android/app/src/main/res/xml/reglas_datos.xml";
   mkdirSync(dirname(reglas), { recursive: true });
   writeFileSync(reglas, '<?xml version="1.0" encoding="utf-8"?>\n<data-extraction-rules>\n  <cloud-backup><exclude domain="root" /></cloud-backup>\n  <device-transfer><exclude domain="root" /></device-transfer>\n</data-extraction-rules>\n');
-  console.log("Permisos y endurecimiento de Android listos");
+  // Sin R8: borraba el constructor de la base de datos de WorkManager (la usa el complemento de actualizaciones) y la app se cerraba al
+  // abrirla (6.9.0 a 6.9.2). El codigo nuestro va en www y ya sale minificado; aqui solo se ahorraban unos megas.
+  cambiar("android/app/build.gradle", [[/minifyEnabled (true|false)/g, "minifyEnabled false"], [/versionCode \d+/, "versionCode " + codigo], [/versionName "[^"]*"/, 'versionName "' + version + '"']]);
+  console.log("Permisos, version y endurecimiento de Android listos");
 }
 
 const plist = "ios/App/App/Info.plist";
@@ -40,5 +53,6 @@ if (existsSync(plist)) {
     x = x.replace(/<dict>/, "<dict>\n\t<key>NSAppTransportSecurity</key>\n\t<dict>\n\t\t<key>NSAllowsArbitraryLoads</key>\n\t\t<false/>\n\t</dict>");
   }
   writeFileSync(plist, x);
-  console.log("Permisos y endurecimiento de iOS listos");
+  cambiar("ios/App/App.xcodeproj/project.pbxproj", [[/MARKETING_VERSION = [^;]+;/g, "MARKETING_VERSION = " + version + ";"], [/CURRENT_PROJECT_VERSION = [^;]+;/g, "CURRENT_PROJECT_VERSION = " + codigo + ";"]]);
+  console.log("Permisos, version y endurecimiento de iOS listos");
 }

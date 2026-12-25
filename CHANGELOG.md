@@ -2,6 +2,21 @@
 
 Formato: `MAYOR.MENOR.PARCHE`. Cada versión dice **qué cambia**, **qué debe hacer el equipo** y **qué se rompe**.
 
+## 6.9.3-beta · 2026-12-24
+
+La app de Android vuelve a abrir.
+
+- **Android:** la app instalada se cerraba al abrirla (6.9.0 a 6.9.2). Al compilar se borraba una pieza que usa el complemento de
+  actualizaciones. La web y el panel no estaban afectados.
+- **iPhone:** la app decía ser siempre la versión 1.0, así que nunca se habría actualizado sola. Ahora lleva su número real.
+- **Cada versión se abre antes de publicarse** en un Android y un iPhone simulados: tiene que mostrar la bienvenida, bajar una versión
+  nueva, estrenarla y quedarse en ella. Si algo falla, el instalador no sale en la página de la versión.
+- La compilación de iPhone prueba con otra Mac cuando GitHub no tiene una libre.
+
+**Qué debe hacer el equipo:** en los celulares con una 6.9 instalada, desinstalarla e instalar el APK de esta versión.
+
+**Qué se rompe:** nada.
+
 ## 6.9.2-beta · 2026-12-24
 
 El cielo de la entrada es el que hay en Loja.

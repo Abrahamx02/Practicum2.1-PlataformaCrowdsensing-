@@ -15,6 +15,11 @@ El flujo `.github/workflows/apps.yml` compila en los servidores de GitHub:
 Se ejecuta solo al publicar una versión (etiqueta `v*`) y deja los archivos en la página de la versión (**Releases**). También se puede
 lanzar a mano: **Actions → Apps moviles → Run workflow** (con la etiqueta en la que se quieren dejar los archivos).
 
+Antes de dejar los archivos, el mismo flujo abre la app en un Android y un iPhone simulados (`movil/pruebas/abrir.mjs`): comprueba que no
+se cierre, que se vea la bienvenida y que sepa bajar y estrenar una versión nueva. Si falla, no se publica; el motivo sale en la
+ejecución, en **Annotations**, y las capturas en **Artifacts**. Para probar un cambio de `movil/` sin publicar nada, se sube a una rama que
+empiece con `prueba-`.
+
 Antes de compilar hay que decirle a qué servidor hablar: **Settings → Secrets and variables → Actions → Variables** → `MCS_SERVIDOR` =
 `https://NOMBRE.onrender.com`. Si no existe, se usa `https://mcs-loja.onrender.com`. La dirección queda **dentro** de la app al
 compilarla: si cambia el servidor, hay que volver a compilar e instalar.
