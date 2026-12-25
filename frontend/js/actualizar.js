@@ -25,7 +25,7 @@ export function quePedir(servidor, { actual, instalada, mala }) {
 const nativa = () => { const c = window.Capacitor; return c && c.isNativePlatform && c.isNativePlatform() ? c : null; };
 const llama = (complemento, metodo, datos = {}) => window.Capacitor.nativePromise(complemento, metodo, datos);
 
-let ocupado = () => false, instalador = "", trabajando = null, estrenando = false, oyentes = [];
+let ocupado = () => false, instalador = "", trabajando = null, estrenando = false, insistio = false, oyentes = [];
 const estado = { texto: "", boton: null };
 const cuenta = (texto, boton = null) => { estado.texto = texto; estado.boton = boton; oyentes = oyentes.filter((f) => f() !== false); };
 
@@ -75,7 +75,11 @@ async function mirar(aMano = false) {
         // una sola vez por versión, y no encima de un reporte
         if (!aMano && !ocupado() && leerJson(OFRECIDO, "") !== servidor.version) { guardarJson(OFRECIDO, servidor.version); aviso("Hay una versión nueva de Urbánica. Está en Ayuda, abajo.", "info"); }
       } else cuenta("Tienes la última versión.");
-    } catch { if (aMano) cuenta("No se pudo revisar. Prueba cuando tengas internet.", { texto: "Volver a intentar", hacer: () => mirar(true) }); }
+    } catch {
+      // un servidor dormido tarda hasta un minuto en contestar: se insiste una vez, cuando ya despertó
+      if (!aMano && !insistio) { insistio = true; setTimeout(mirar, 60000); }
+      if (aMano) cuenta("No se pudo revisar. Prueba cuando tengas internet.", { texto: "Volver a intentar", hacer: () => mirar(true) });
+    }
   })();
   try { await trabajando; } finally { trabajando = null; }
   return null;

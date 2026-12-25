@@ -2,6 +2,17 @@
 
 Formato: `MAYOR.MENOR.PARCHE`. Cada versión dice **qué cambia**, **qué debe hacer el equipo** y **qué se rompe**.
 
+## 6.9.4-beta · 2026-12-24
+
+Sale con el instalador corregido de Android, que en la 6.9.3 no llegó a publicarse.
+
+- Si el servidor está dormido cuando la app busca una versión nueva, vuelve a intentarlo al minuto. Antes lo dejaba para la próxima vez.
+- La prueba que abre la app en un celular simulado ya no confunde los avisos del simulador con un fallo de la app.
+
+**Qué debe hacer el equipo:** en los celulares con una 6.9 instalada, desinstalarla e instalar el APK de esta versión.
+
+**Qué se rompe:** nada.
+
 ## 6.9.3-beta · 2026-12-24
 
 La app de Android vuelve a abrir.

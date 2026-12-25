@@ -1,10 +1,10 @@
 // Abre la app en un Android o un iPhone simulado antes de publicarla. Si se cierra sola, sale en blanco o no sabe actualizarse, no se publica.
 //   node pruebas/abrir.mjs android <app a publicar.apk> <app de prueba.apk>
 //   node pruebas/abrir.mjs ios <app de prueba.app>
-// La app de prueba (local.mjs) habla con el servidor de aqui abajo, que le ofrece una version nueva.
+// La app de prueba (local.mjs) habla con servidor.mjs, que le ofrece una version nueva.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { createServer } from "node:http";
+import { Worker } from "node:worker_threads";
 
 const ID = "ec.edu.utpl.mcsloja", PUERTO = 8000, [sistema, ...apps] = process.argv.slice(2);
 const espera = (s) => new Promise((sigue) => setTimeout(sigue, s * 1000));
@@ -36,13 +36,14 @@ const ios = {
     ios.equipo = equipos.filter((x) => x.name.startsWith("iPhone")).at(-1).udid;
     corre("xcrun", "simctl", "boot", ios.equipo);
     corre("xcrun", "simctl", "bootstatus", ios.equipo, "-b");
+    corre("swiftc", "pruebas/leer_pantalla.swift", "-o", "capturas/leer_pantalla");
   },
   instalar: (app) => corre("xcrun", "simctl", "install", ios.equipo, app),
   abrir: () => { ios.proceso = Number(corre("xcrun", "simctl", "launch", ios.equipo, ID).split(":").pop()); },
   cerrar: () => corre("xcrun", "simctl", "terminate", ios.equipo, ID),
   viva: () => intenta(() => { process.kill(ios.proceso, 0); return true; }, false),
   foto: (archivo) => corre("xcrun", "simctl", "io", ios.equipo, "screenshot", archivo),
-  texto: () => intenta(() => { ios.foto("capturas/leer.png"); return corre("swift", "pruebas/leer_pantalla.swift", "capturas/leer.png").trim(); }),
+  texto: () => intenta(() => { ios.foto("capturas/leer.png"); return corre("capturas/leer_pantalla", "capturas/leer.png").trim(); }),
   porque: () => intenta(() => corre("xcrun", "simctl", "spawn", ios.equipo, "log", "show", "--last", "3m", "--style", "compact", "--predicate", 'process == "App"')).split("\n").filter((l) => /error|fatal|crash|exception|Capgo/i.test(l)).slice(-30).join("\n"),
 };
 const equipo = { android, ios }[sistema];
@@ -67,15 +68,10 @@ with zipfile.ZipFile("capturas/paquete.zip", "w", zipfile.ZIP_DEFLATED) as sale:
 `);
 const paquete = readFileSync("capturas/paquete.zip"), huella = corre("python3", "-c", "import hashlib; print(hashlib.sha256(open('capturas/paquete.zip','rb').read()).hexdigest())").trim();
 const minimo = JSON.parse(readFileSync("../configuracion.json", "utf-8")).app.instalador_minimo, pedidos = [];
-createServer((pide, da) => {
-  pedidos.push(pide.url.split("?")[0]);
-  da.setHeader("Access-Control-Allow-Origin", pide.headers.origin || "*");
-  da.setHeader("Access-Control-Allow-Headers", pide.headers["access-control-request-headers"] || "*");
-  da.setHeader("Access-Control-Allow-Private-Network", "true");
-  if (pide.url === "/api/v1/app/version") { da.setHeader("Content-Type", "application/json"); da.end(JSON.stringify({ version: "99.0.0", instalador_minimo: minimo, instalador: "", paquete: "http://127.0.0.1:" + PUERTO + "/paquete.zip", huella })); }
-  else if (pide.url === "/paquete.zip") { da.setHeader("Content-Type", "application/zip"); da.setHeader("Content-Length", paquete.length); da.end(paquete); }
-  else { da.statusCode = pide.method === "OPTIONS" || pide.url === "/estrenada" ? 204 : 404; da.end(); }
-}).listen(PUERTO, "0.0.0.0");
+// en su propio hilo: leer la pantalla tarda, y mientras tanto la app tiene que recibir respuesta
+const hilo = new Worker(new URL("./servidor.mjs", import.meta.url), { workerData: { puerto: PUERTO, paquete, huella, minimo } });
+hilo.on("message", (ruta) => pedidos.push(ruta));
+hilo.on("error", (e) => { nota("error", "El servidor de prueba: " + e.message); process.exit(1); });
 const veces = (ruta) => pedidos.filter((x) => x === ruta).length;
 async function llega(ruta, cuantas, segundos, que) {
   for (let i = 0; i < segundos; i++) { if (veces(ruta) >= cuantas) return; await espera(1); if (!equipo.viva()) throw new Error("La app se cerró sola: " + que); }
