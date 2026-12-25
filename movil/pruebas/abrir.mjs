@@ -14,7 +14,11 @@ const nota = (tipo, texto) => console.log("::" + tipo + " title=Abrir la app::" 
 mkdirSync("capturas", { recursive: true });
 
 const android = {
-  preparar: () => corre("adb", "reverse", "tcp:" + PUERTO, "tcp:" + PUERTO),
+  preparar: async () => {
+    corre("adb", "reverse", "tcp:" + PUERTO, "tcp:" + PUERTO);
+    corre("adb", "shell", "settings", "put", "global", "hide_error_dialogs", "1");   // los avisos del emulador («Pixel Launcher no responde») tapan la app
+    await espera(20);                                                                 // recien encendido va lento
+  },
   // Android cierra a la fuerza lo que se llame igual que una app recien desinstalada, y lo hace unos segundos despues: hay que esperar
   instalar: async (app) => { intenta(() => corre("adb", "uninstall", ID)); await espera(10); corre("adb", "logcat", "-b", "all", "-c"); corre("adb", "install", app); await espera(5); },
   abrir: () => corre("adb", "shell", "am", "start", "-W", "-n", ID + "/.MainActivity"),
@@ -83,14 +87,18 @@ async function seAbre(nombre) {
   equipo.abrir();
   for (let i = 0; i < 12; i++) { await espera(1); if (!equipo.viva()) throw new Error("La app se cerró sola a los " + (i + 1) + " s"); }
   let texto = "";
-  for (let i = 0; i < 8 && !/Urbánica|Reportar|reporte/i.test(texto); i++) { await espera(3); texto = equipo.texto(); }
+  for (let i = 0; i < 8 && !/Urbánica|Reportar|reporte/i.test(texto); i++) {
+    await espera(3);
+    if (i === 3 && sistema === "android") { intenta(() => corre("adb", "shell", "am", "broadcast", "-a", "android.intent.action.CLOSE_SYSTEM_DIALOGS")); equipo.abrir(); }   // por si algo quedo encima
+    texto = equipo.texto();
+  }
   equipo.foto("capturas/" + sistema + "-" + nombre + ".png");
   if (!/Urbánica|Reportar|reporte/i.test(texto)) throw new Error("Está abierta, pero no se ve la app. En pantalla: " + (texto || "(nada)"));
   if (!equipo.viva()) throw new Error("La app se cerró sola después de abrirse");
   return texto;
 }
 try {
-  equipo.preparar();
+  await equipo.preparar();
   if (sistema === "android") {
     paso = "abrir el APK que se publica";
     await equipo.instalar(apps[0]);

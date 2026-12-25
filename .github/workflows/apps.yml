@@ -113,6 +113,8 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          cores: 4
+          ram-size: 4096M
           disable-animations: true
           working-directory: movil
           script: node pruebas/abrir.mjs android salida/Urbanica-android.apk prueba.apk
